@@ -236,9 +236,13 @@ export class ContentLoaderService implements OnDestroy {
         cw = await this.networkService.getJson<PackedContentWrapperWithError>('/search/' + encodeURIComponent(queryStr), params);
       } catch (e) {
         if (this.finishRequest(request, generation) && !shown) {
-          this.setError(e?.code === ErrorCodes.LocationLookUp_ERROR
-            ? $localize`Cannot find location` + ': ' + e.message
-            : $localize`Could not load search results.`);
+          if (e?.code === ErrorCodes.LocationLookUp_ERROR) {
+            this.setError($localize`Cannot find location` + ': ' + e.message);
+          } else if (e?.code === ErrorCodes.SEARCH_QUERY_TOO_LARGE) {
+            this.setError($localize`This search is too large for the database. Use fewer items or a lower minimum in its "some of" parts.`);
+          } else {
+            this.setError($localize`Could not load search results.`);
+          }
         }
         return;
       }
