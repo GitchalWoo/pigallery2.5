@@ -341,47 +341,6 @@ export class Utils {
     return url.substring(0, url.length - 1);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  public static updateKeys(targetObject: any, sourceObject: any): void {
-    Object.keys(sourceObject).forEach((key): void => {
-      if (typeof targetObject[key] === 'undefined') {
-        return;
-      }
-      if (typeof targetObject[key] === 'object') {
-        Utils.updateKeys(targetObject[key], sourceObject[key]);
-      } else {
-        targetObject[key] = sourceObject[key];
-      }
-    });
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  public static setKeys(targetObject: any, sourceObject: any): void {
-    Object.keys(sourceObject).forEach((key): void => {
-      if (typeof targetObject[key] === 'object') {
-        Utils.setKeys(targetObject[key], sourceObject[key]);
-      } else {
-        targetObject[key] = sourceObject[key];
-      }
-    });
-  }
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  public static setKeysForced(targetObject: any, sourceObject: any): void {
-    Object.keys(sourceObject).forEach((key): void => {
-      if (typeof sourceObject[key] === 'object') {
-        if (typeof targetObject[key] === 'undefined') {
-          targetObject[key] = {};
-        }
-        Utils.setKeysForced(targetObject[key], sourceObject[key]);
-      } else {
-        targetObject[key] = sourceObject[key];
-      }
-    });
-  }
-
-
-
   public static findClosest(num: number, arr: number[]): number {
     let curr = arr[0];
     let diff = Math.abs(num - curr);
