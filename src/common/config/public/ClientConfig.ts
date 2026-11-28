@@ -364,6 +364,9 @@ export class ClientRandomPhotoConfig {
   enabled: boolean = true;
 }
 
+export const OPEN_STREET_MAP_TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const MAPBOX_TILE_ORIGIN = 'https://api.mapbox.com';
+
 @SubConfigClass({tags: {client: true}, softReadonly: true})
 export class MapLayers {
   @ConfigProperty({
@@ -378,7 +381,7 @@ export class MapLayers {
     tags:
       {
         priority: ConfigPriority.advanced,
-        hint: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+        hint: OPEN_STREET_MAP_TILES
       },
     description: $localize`Url of a map layer.`,
   })

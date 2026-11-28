@@ -1,0 +1,55 @@
+describe('HTTP security', () => {
+  const login = () => {
+    cy.visit('/login');
+    cy.get('#username').type('admin');
+    cy.get('#password').type('admin', {log: false});
+    cy.get('form#form button[type="submit"]').click();
+    cy.location('pathname').should('include', '/gallery');
+  };
+
+  it('serves the enforced policy and displays the gallery blog and map', () => {
+    cy.request('/login').its('headers').then(headers => {
+      expect(headers['content-security-policy']).to.contain("frame-ancestors 'self'");
+      expect(headers['content-security-policy-report-only']).to.be.undefined;
+      expect(headers['x-frame-options']).to.equal('SAMEORIGIN');
+    });
+    const galleryOrigin = new URL(Cypress.config('baseUrl')).origin;
+    cy.intercept('https://*.tile.openstreetmap.org/**', req => {
+      req.redirect(galleryOrigin + '/icon.png', 302);
+    }).as('tile');
+    login();
+    cy.get('app-gallery-blog .btn-blog-details').first().click();
+    cy.contains('app-gallery-blog markdown h1', 'Blog').should('be.visible');
+    cy.get('app-gallery-map').scrollIntoView();
+    cy.wait('@tile').its('request.headers.referer').should('eq', galleryOrigin + '/');
+    cy.get('app-gallery-map img.leaflet-tile-loaded').should('exist');
+  });
+
+  it('saves server settings with the browser CSRF token', () => {
+    login();
+    cy.visit('/admin');
+    const title = '#Server input[id$="page-title"]';
+    cy.intercept('PUT', '/pgapi/settings').as('settings');
+    cy.get(title).invoke('val').then(value => {
+      cy.get(title).clear().type('FI1 verification');
+      cy.contains('#Server button', 'Save').click();
+      cy.wait('@settings').its('response.statusCode').should('eq', 200);
+      cy.reload();
+      cy.get(title).should('have.value', 'FI1 verification').clear().type(String(value));
+      cy.contains('#Server button', 'Save').click();
+      cy.wait('@settings').its('response.statusCode').should('eq', 200);
+    });
+  });
+
+  it('uploads an image by drag-and-drop', () => {
+    login();
+    cy.visit('/gallery/emptydirectory');
+    cy.intercept('POST', '/pgapi/upload/emptydirectory').as('upload');
+    cy.get('app-gallery').selectFile({
+      contents: 'demo/images/IMG_1252.jpg',
+      fileName: `fi1-upload-${Date.now()}.jpg`,
+      mimeType: 'image/jpeg',
+    }, {action: 'drag-drop'});
+    cy.wait('@upload').its('response.statusCode').should('eq', 200);
+  });
+});

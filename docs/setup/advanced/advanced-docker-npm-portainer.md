@@ -197,7 +197,8 @@ location ~* ^/pgapi/(user|share)/login/?$ {
     limit_req zone=pigallery2_login burst=10 nodelay;
     proxy_pass http://pigallery2:80;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host "";
     # the client IP for PiGallery2's logs (e.g. failed logins), see Server.trustProxy
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -213,7 +214,8 @@ location /pgapi {
     limit_req zone=pigallery2_api burst=500 nodelay;
     proxy_pass http://pigallery2:80;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host "";
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
@@ -226,7 +228,8 @@ location / {
     limit_req zone=pigallery2_api burst=500 nodelay;
     proxy_pass http://pigallery2:80;
     proxy_http_version 1.1;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host "";
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
@@ -234,17 +237,11 @@ location / {
 
 **Note:** create `http_top.conf` first: without its zones nginx rejects the `limit_req` lines of the Advanced tab.
 
-#### Client IP in the logs
-PiGallery2 logs the IP of failed logins (useful e.g. for fail2ban). Behind a proxy it only sees the proxy's IP,
-unless you tell it to trust the proxy: set `Server.trustProxy` (Settings → Server, "Under the hood" mode) to `uniquelocal`.
-That trusts the `X-Forwarded-For` header from private network addresses, like the Docker network of NPM.
+#### Proxy trust and the external URL
 
-#### Client IP in the logs
-PiGallery2 logs the IP of failed logins (useful e.g. for Fail2Ban). Behind a proxy it only sees the proxy's IP,
-unless you tell it to trust the proxy. The compose file above does this with `Server-trustProxy=uniquelocal`
-(or set `Server.trustProxy` in Settings → Server, "Under the hood" mode).
-That trusts the `X-Forwarded-For` header from private network addresses, like the Docker network of NPM.
-Don't set it to `true`: then any client can fake its IP.
+PiGallery2 uses the proxy's forwarded client IP for failed-login logs and the external scheme and host to check write requests. The example uses `Server-trustProxy=uniquelocal` for a private Docker network. Restrict trust to the proxy's IP or subnet if other clients can connect to the backend. Keep the backend port private.
+
+Have nginx preserve the browser's `Host`, including any explicit port, and overwrite the incoming `X-Forwarded-For` and `X-Forwarded-Proto`. Clear `X-Forwarded-Host` when nginx already preserves `Host`. Configure the same public scheme and authority in the last hop's forwarded headers when running through multiple proxies. Restart PiGallery2 after changing proxy trust. [HTTP security settings](../../user-guide/configuration.md#http-security)
 
 ---
 

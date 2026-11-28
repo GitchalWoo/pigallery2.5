@@ -5,7 +5,7 @@ import {type MediaDTO, MediaDTOUtils,} from '../../../../../../common/entities/M
 import {type VideoDTO, type VideoMetadata,} from '../../../../../../common/entities/VideoDTO';
 import {Utils} from '../../../../../../common/Utils';
 import {QueryService} from '../../../../model/query.service';
-import {MapService} from '../../map/map.service';
+import {MAP_TILE_REFERRER_POLICY, MapService} from '../../map/map.service';
 import {
   type DistanceSearch, type DateSearch,
   SearchQueryTypes,
@@ -65,10 +65,12 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
     if (this.themeService.darkMode.value) {
       this.baseLayer = tileLayer(mapService.DarkMapLayer.url, {
         attribution: mapService.ShortAttributions,
+        referrerPolicy: MAP_TILE_REFERRER_POLICY,
       });
     } else {
       this.baseLayer = tileLayer(mapService.MapLayer.url, {
         attribution: mapService.ShortAttributions,
+        referrerPolicy: MAP_TILE_REFERRER_POLICY,
       });
     }
     this.mapOptions = {layers: [this.baseLayer], zoomControl: false};

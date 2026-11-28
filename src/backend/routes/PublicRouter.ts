@@ -2,6 +2,8 @@ import {PRISM_THEME} from '../../common/config/public/PrismTheme';
 import {Express, NextFunction, Request, Response} from 'express';
 import * as path from 'path';
 import * as ejs from 'ejs';
+import {promises as fs} from 'node:fs';
+import {randomBytes} from 'node:crypto';
 import {Config} from '../../common/config/private/Config';
 import {ProjectPath} from '../ProjectPath';
 import {AuthenticationMWs} from '../middlewares/user/AuthenticationMWs';
@@ -14,6 +16,7 @@ import {PhotoProcessing} from '../model/fileaccess/fileprocessing/PhotoProcessin
 import {ObjectManagers} from '../model/ObjectManagers';
 import {CSRFProtection} from '../middlewares/CSRFProtection';
 import {SafePath} from '../model/fileaccess/SafePath';
+import {HTTPSecurity} from '../middlewares/HTTPSecurity';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -52,17 +55,22 @@ export class PublicRouter {
     };
 
     // index.html should not be cached as it contains template that can change
-    const renderIndex = (req: Request, res: Response, next: NextFunction) => {
-      ejs.renderFile(
-        path.join(ProjectPath.FrontendFolder, req.localePath, 'index.html'),
-        res.tpl,
-        (err, str) => {
-          if (err) {
-            return next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, err.message));
-          }
-          res.send(str);
-        }
-      );
+    const renderIndex = async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const filename = path.join(ProjectPath.FrontendFolder, req.localePath, 'index.html');
+        const template = await fs.readFile(filename, 'utf8');
+        const nonce = randomBytes(24).toString('base64');
+        // Angular copies the marker to the scripts and styles it emits. Replace it before interpolating data.
+        const html = ejs.render(template.replaceAll('__PIGALLERY_CSP_NONCE__', nonce), {
+          ...res.tpl,
+          inlineJson: (value: unknown) => JSON.stringify(value).replaceAll('<', '\\u003c'),
+        }, {filename});
+        HTTPSecurity.setContentSecurityPolicy(res, nonce);
+        res.set('Cache-Control', 'private, no-store');
+        res.send(html);
+      } catch (err) {
+        next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, err.message));
+      }
     };
 
     // /<locale>/<page> links (e.g. from the language menu) set the language, then open the same page

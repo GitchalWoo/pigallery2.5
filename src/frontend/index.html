@@ -19,7 +19,7 @@
   <script src="browser-compatibility.js"></script>
 
   <script>
-    var ServerInject = {user:  <%- JSON.stringify(user); %>, ConfigInject: <%- JSON.stringify(Config); %>, UIExtensionConfigs:<%- JSON.stringify(UIExtensionConfigs); %>}
+    var ServerInject = {user:  <%- inlineJson(user); %>, ConfigInject: <%- inlineJson(Config); %>, UIExtensionConfigs:<%- inlineJson(UIExtensionConfigs); %>}
   </script>
 
   <script>
@@ -29,7 +29,7 @@
 </head>
 
 <body style="overflow-y: scroll; padding-right: 0 !important;">
-<app-pi-gallery2>
+<app-pi-gallery2 ngCspNonce="__PIGALLERY_CSP_NONCE__">
   <div style="position: absolute;
     top: 50%;
     transform: translate(-50%, -50%);

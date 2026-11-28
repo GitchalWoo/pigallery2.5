@@ -63,6 +63,11 @@ describe('GalleryMapComponent - markers', () => {
     component = fixture.componentInstance;
   });
 
+  it('sends only the gallery origin to cross-origin tile providers in both themes', () => {
+    expect(component.layers.light.options.referrerPolicy).toBe('strict-origin-when-cross-origin');
+    expect(component.layers.dark.options.referrerPolicy).toBe('strict-origin-when-cross-origin');
+  });
+
   it('should create markers for photos on the equator (lat 0) and prime meridian (lng 0)', () => {
     component.photos = [
       makePhoto('Greenwich.jpg', {latitude: 51.4779, longitude: 0}),

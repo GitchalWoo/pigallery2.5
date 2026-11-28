@@ -3,8 +3,11 @@ import {NetworkService} from '../../../model/network/network.service';
 import {type FileDTO} from '../../../../../common/entities/FileDTO';
 import {Utils} from '../../../../../common/Utils';
 import {Config} from '../../../../../common/config/public/Config';
-import {MapLayers, MapProviders,} from '../../../../../common/config/public/ClientConfig';
+import {MAPBOX_TILE_ORIGIN, MapLayers, MapProviders, OPEN_STREET_MAP_TILES} from '../../../../../common/config/public/ClientConfig';
 import {LatLng, type LatLngLiteral} from 'leaflet';
+
+// Tile providers can verify the requesting origin without receiving the gallery URL.
+export const MAP_TILE_REFERRER_POLICY = 'strict-origin-when-cross-origin';
 
 interface GpxStats {
   distance: number; // in meters
@@ -17,7 +20,7 @@ export class MapService {
   private static readonly OSMLAYERS: MapLayers[] = [
     {
       name: 'street',
-      url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      url: OPEN_STREET_MAP_TILES,
       darkLayer: false
     },
   ];
@@ -28,28 +31,28 @@ export class MapService {
       {
         name: $localize`street`,
         url:
-          'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token=' +
+          MAPBOX_TILE_ORIGIN + '/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}?access_token=' +
           Config.Map.mapboxAccessToken,
         darkLayer: false
       },
       {
         name: $localize`satellite`,
         url:
-          'https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/256/{z}/{x}/{y}?access_token=' +
+          MAPBOX_TILE_ORIGIN + '/styles/v1/mapbox/satellite-v9/tiles/256/{z}/{x}/{y}?access_token=' +
           Config.Map.mapboxAccessToken,
         darkLayer: false
       },
       {
         name: $localize`hybrid`,
         url:
-          'https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v12/tiles/256/{z}/{x}/{y}?access_token=' +
+          MAPBOX_TILE_ORIGIN + '/styles/v1/mapbox/satellite-streets-v12/tiles/256/{z}/{x}/{y}?access_token=' +
           Config.Map.mapboxAccessToken,
         darkLayer: false
       },
       {
         name: $localize`dark`,
         url:
-          'https://api.mapbox.com/styles/v1/mapbox/navigation-night-v1/tiles/256/{z}/{x}/{y}?access_token=' +
+          MAPBOX_TILE_ORIGIN + '/styles/v1/mapbox/navigation-night-v1/tiles/256/{z}/{x}/{y}?access_token=' +
           Config.Map.mapboxAccessToken,
         darkLayer: true
       },
