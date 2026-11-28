@@ -184,9 +184,8 @@ jobs:
             exit 1
           fi
 
-  # --- FORK IMAGE FOR THE HOMELAB RELEASE FLOW ---
-  # Publishes every verified master commit to GHCR. The test instance follows
-  # :master; production is promoted manually to a sha-<commit> digest.
+  # --- PUBLISH TO GHCR ---
+  # Publishes every verified master commit to the GitHub Container Registry.
   # See docs/fork-features/Container-Images.md.
   publish-ghcr:
     runs-on: ubuntu-latest

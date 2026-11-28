@@ -21,9 +21,15 @@ Pin deployments by digest (`ghcr.io/gitchalwoo/pigallery2.5@sha256:…`), not by
 the moving `master` tag.
 
 Pull requests and branches other than `master` publish nothing. The inherited
-`push-docker` job (Docker Hub, `*.*` tags) is unchanged; use tags without a dot
-for release markers, such as `prod-2026-11-28`.
+`push-docker` job (Docker Hub, `*.*` tags) is unchanged.
 
-The homelab test instance follows `:master`; production is promoted manually
-to a tested `sha-<commit>` digest. That flow is documented outside this
-repository.
+To run a published image:
+
+```bash
+docker pull ghcr.io/gitchalwoo/pigallery2.5:master
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
+  ghcr.io/gitchalwoo/pigallery2.5:master
+```
+
+The `docker/docker-compose` examples work with this image in place of
+`bpatrik/pigallery2`.
