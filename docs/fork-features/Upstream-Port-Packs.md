@@ -1,6 +1,6 @@
 # Upstream Port Packs
 
-Execution plan for porting every remaining upstream change from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) up to watermark `c36b1fdc` (2026-11-21), extended by later surveys up to `3b61ddc9` (2026-11-26; the current watermark is in the ledger). The plan is meant for an agent working **one pack at a time, one PR per pack**.
+Execution plan for porting every remaining upstream change from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) up to watermark `c36b1fdc` (2026-11-21), extended by later surveys up to `9cf64ad0` (2026-11-28; the current watermark is in the ledger). The plan is meant for an agent working **one pack at a time, one PR per pack**.
 
 - How to port (workflow, impact report, conflict rules, tests, PR process): [Upstream-Porting.md](Upstream-Porting.md).
 - Status of every upstream PR and commit: [Upstream-Ledger.md](Upstream-Ledger.md).
@@ -76,6 +76,7 @@ The workflow for every pack — presence check, impact report and approval, port
 | P15a | Stack-PR sweep, backend | S–M | P14 | Cache headers, language redirect |
 | P15b | Stack-PR sweep, frontend | S–M | P15a | — |
 | P16 | JPEG XL support | S | P15a (`SupportedFormats` fix), P15b (queue order) | — |
+| P17 | Search too large for the database (#1431) | S | P06 (error statuses), P11 (search error state) | — |
 
 P02 and P13 do not depend on other packs and can be done whenever convenient.
 
@@ -357,11 +358,21 @@ Branch `port/upstream-p16-jpeg-xl`, [PR #67](https://github.com/GitchalWoo/pigal
 | --- | --- | --- |
 | `03a6f7c7`, `4d12010d` | Add `.jxl` to supported photos and include a decoder probe fixture; docs | The upstream fixture decoded to PNG in the Debian 8086 test container (libvips 8.18.7). Before enabling the format by default, verify the fork's startup probe, indexing and metadata, thumbnails, and lightbox display in a browser. Verify codec detection in the supported Debian and Alpine images and confirm startup removes `.jxl` when a decoder is unavailable. Document the format requirements. |
 
+
+### P17 — Search too large for the database (S)
+
+Branch `port/upstream-p17-search-too-large`, [PR #TBD](https://github.com/GitchalWoo/pigallery2.5/pull/TBD). Survey of 2026-11-28.
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `1d8227db` (#1431) | `SearchQueryTooLargeException` turns SQLite/MySQL size-limit errors of a search into `SEARCH_QUERY_TOO_LARGE` (HTTP 400) with advice; the gallery and the saved-search album notification explain it | Keep the fork's P06 `RenderingMWs.httpStatus()` mapping (add the code to the 400 group). Adapt the frontend hunk to the P11 `ContentLoaderService` error states. Skip `RELEASE_NOTES.md` and `.xlf`. |
+| `8ce20533`, `ee81f370` (#1431) | Error status table test; the Mocha test runs on SQLite only | MariaDB has no parameter limit here (client-side interpolation). |
+
 ---
 
 ## 5. Finishing
 
-Status (2026-11-27): P16 was the final queued pack. The Planned queue is empty, Deferred is empty, and `node scripts/upstream-status.mjs --fetch --check` passes at watermark `cf3c5e2b`.
+Status (2026-11-28): P17 is the final queued pack. With it merged, the Planned queue is empty, Deferred is empty, and `node scripts/upstream-status.mjs --fetch --check` passes at watermark `9cf64ad0`.
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.
