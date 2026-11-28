@@ -22,6 +22,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Skipped upstream changes with user-visible impact | **Port them as U packs**, one PR each. | Audit of 2026-11-28: the upstream commits up to the watermark that change `src/` and have no port trailer in the fork (148). Most are framework work covered by S1–S4 or came with fork PR #45. P15 swept the runtime hunks of only some stack PRs; #1272, #1275 and #1299 were not swept, and the translation updates were skipped as translation-only although the fork's own files lack those translations. |
 | Zoneless | **Do it** (S4). | User decision: upstream has been zoneless since #1272 (`d2a4b3b8`), so future upstream frontend ports conflict less when the fork works the same way. Supersedes the F7 evaluation that kept Zone.js. |
 | Grid size menu on the Timeline | **Add it** (UX1), next after S0, reusing the existing components. | User request of 2026-11-29: the Timeline should offer the same grid size menu as the folder and search pages, on the right side. |
+| Optional login & gateway identity | **Do Optional login next (FI5); skip gateway header/JWT identity.** | User decision (2026-11-29): `Users.authenticationRequired = false` should mean login is optional rather than disabled, so visitors can browse with `unAuthenticatedUserRole` (e.g. `Guest`) while local/OIDC accounts (e.g. `Admin`) can still log in. No custom reverse-proxy header or gateway JWT auth path: keep security aligned with upstream. Candidate to offer upstream. |
 | `inject()` instead of constructor injection | **Skip.** | Style only; `prefer-inject` stays off. |
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
 | Same-path thumbnail refresh (upstream issue #1178) | **Not planned.** | User decision: not this deployment's case. The [Derivative Cache Freshness plan](Derivative-Cache-Freshness-and-Regeneration-Plan.md) stays a proposal. |
@@ -38,9 +39,10 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
-| FI2 | Access regression tests (album delete, covers) | S | — | **Yes** |
+| FI2 | Access regression tests (album delete, covers) (done, #77) | S | — | **Yes** |
 | FI3 | Thumbnail processing limits | S–M | — | Resource limits |
 | FI4 | MySQL/MariaDB startup readiness | S | — | — |
+| FI5 | Optional login (`authenticationRequired = false` keeps login available) | S–M | — | **Yes** |
 | S1a | Runtime dependency catch-up | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up | M | S1a | — |
 | S2 | Node 26 everywhere | S–M | S1a, S1b | Docker images |
@@ -48,7 +50,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4a | Signals for shared state (zoneless plan phases 0–5) | L | S3 | — |
 | S4b | Zoneless cutover (phase 6) | M | S4a | — |
 
-Suggested order: **S0 first**, then UX1 → U1 → U2 → FI2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S and U tracks do not depend on each other. S0 goes first because every later pack adds code that would otherwise need fixing again under strict. U1 and U2 are small, user-visible fixes; each gets its own PR. UX1 is next after S0 by user decision (2026-11-29), so its new code is written under strict.
+Suggested order: **FI5 next**, then **S0**, then UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S and U tracks do not depend on each other. FI5 is small and needed immediately; S0 follows so every later pack compiles under strict TypeScript. U1 and U2 are small, user-visible fixes; each gets its own PR. UX1 follows S0 by user decision (2026-11-29), so its new code is written under strict.
 
 ---
 
@@ -93,6 +95,15 @@ Branch `fork/fi4-db-startup`.
 - `docker/docker-compose/with-mysql/docker-compose.yml`: a MariaDB `healthcheck` (`healthcheck.sh --connect --innodb_initialized`) and `depends_on: condition: service_healthy`; keep `bin/wait-for` as a fallback for older Compose versions.
 - Backend: retry the first database connection with backoff (bounded attempts, logged), instead of exiting on `ECONNREFUSED` while the database starts.
 - Tests: Mocha for the retry (fails after the limit, succeeds when the database comes up); Compose check in the 8086 test container.
+
+### FI5 — Optional login (S–M, security)
+
+Branch `fork/fi5-optional-login`. Candidate to offer upstream.
+
+- **Backend**: when `Users.authenticationRequired === false`, `AuthenticationMWs.authenticate` and `tryAuthenticate` check `restoreSession(req)` (and sharing) first, falling back to `getUnAuthenticatedUser()` only when no session is active. Keep `POST /user/login`, `POST /user/logout`, OIDC login, and Admin user management available instead of returning `404`. Existing `unAuthenticatedUserRole: Admin` defaults continue to work unchanged.
+- **Security**: keep signed `httpOnly` `SameSite=Lax` cookies, `CSRFProtection`, `HTTPSecurity` origin/Fetch-Metadata checks, rate limits, and fail2ban logging active on login and authenticated writes; ensure `CSRFProtection` also covers any mutating requests allowed for the unauthenticated role. No reverse-proxy header or gateway JWT auth.
+- **Frontend**: when `authenticationRequired === false` and browsing as the unauthenticated fallback, show a **Log in** entry in the menu and allow `/login`; when signed in as a real user, show the user menu / **Log out** (returning to the unauthenticated role without a login-redirect loop) and enable Users settings for Admins. Guard `ErrorInterceptor` against 401/403 logout loops.
+- **Tests & gates**: Mocha (SQLite and MariaDB) for unauthenticated fallback (`Guest` and `Admin`), local login/logout and OIDC login while `authenticationRequired === false`, CSRF/origin checks, and role enforcement; Vitest for `AuthenticationService`, `ErrorInterceptor`, and menu UI; Cypress smoke + browser check; `ng lint` with 0 errors; container verification.
 
 ---
 
