@@ -361,7 +361,7 @@ Branch `port/upstream-p16-jpeg-xl`, [PR #67](https://github.com/GitchalWoo/pigal
 
 ### P17 — Search too large for the database (S)
 
-Branch `port/upstream-p17-search-too-large`, [PR #TBD](https://github.com/GitchalWoo/pigallery2.5/pull/TBD). Survey of 2026-11-28.
+Branch `port/upstream-p17-search-too-large`, [PR #72](https://github.com/GitchalWoo/pigallery2.5/pull/72). Survey of 2026-11-28.
 
 | Commit | Change | Notes |
 | --- | --- | --- |
