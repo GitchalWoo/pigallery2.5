@@ -1,7 +1,9 @@
 # Implement zoneless
 
-Status: **idea / proposed plan**, recorded 2026-10-09. This document does not
-authorize implementation or claim that the application is already zoneless.
+Status: **approved 2026-11-28** as [Fork-Packs](Fork-Packs.md) S4a (phases 0–5)
+and S4b (phase 6), because upstream has been zoneless since #1272 (`d2a4b3b8`);
+use upstream's signal commits (E1–E8) as the reference. Recorded 2026-10-09; the
+application is not zoneless yet.
 It is the component-level plan for F7 in [Techdebt.md](Techdebt.md), following
 the earlier evaluation recorded there and in [UPGRADE_PLAN.md](UPGRADE_PLAN.md).
 

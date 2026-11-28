@@ -11,7 +11,7 @@ Evergreen guide for porting changes from upstream [bpatrik/pigallery2](https://g
 - `origin` = `GitchalWoo/pigallery2.5` (target; open PRs against `origin`'s `master`).
 - `upstream` = `bpatrik/pigallery2` (source only; **never push** there).
 - Common ancestor: `dc456950` (2026-08-25). A whole-branch merge conflicts in ~260 files — always port **PR by PR** on dedicated branches.
-- Both repositories modernized independently (Angular 22, zoneless, Express 5, `openid-client` 6). When resolving conflicts, **preserve the fork's hardening**:
+- Both repositories modernized independently (Angular 22, Express 5, `openid-client` 6). Upstream is zoneless and signal-based (#1272); the fork still runs Zone.js until Fork-Packs S4 ([Fork-Packs.md](Fork-Packs.md)). When resolving conflicts, **preserve the fork's hardening**:
 
 | Area | Fork (`origin`) | Upstream (`upstream`) | Conflict Rule |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Evergreen guide for porting changes from upstream [bpatrik/pigallery2](https://g
 | First admin | Random bootstrap password written to `admin-bootstrap.txt` | `admin` / `admin` | Keep `admin-bootstrap.txt`. |
 | DB schema | `DatabaseMigrations` (in-place migrations with backup) | Drop and rebuild on version change | Keep `DatabaseMigrations`; never drop user DBs. |
 | Uploads | Streams to `TempFolder/upload` (P02), `Upload.maxFileSizeMB` default 50, 10 files, 5 concurrent, moves with `link()` / exclusive `wx` copy (never overwrites) | Temp-folder storage with `rename()` (#1378), 500 MB default | Keep `SafePath`, no-overwrite moves, concurrency semaphore and the 50 MB default. |
-| Frontend components | Constructor-injected with RxJS & `ChangeDetectionStrategy.Eager` (mostly) | Signals, `inject()`, `computed()` | Apply behavior changes in the fork's existing component style. |
+| Frontend components | Constructor-injected with RxJS & `ChangeDetectionStrategy.Eager` (mostly); moving to signals and zoneless in Fork-Packs S4 | Signals, `inject()`, `computed()`, zoneless | Apply behavior changes in the fork's existing component style. Keep constructor injection (`inject()` is skipped). |
 | Error codes | `DIRECTORY_NOT_FOUND` since P03a (#1205); `NOT_AUTHENTICATED_SHARING` only for requests with a sharing key | `DIRECTORY_NOT_FOUND` (#1205); `NOT_AUTHENTICATED_SHARING` for every unauthenticated request | Port `#1205`-dependent hunks. Keep `NOT_AUTHENTICATED` for requests without a sharing key. |
 | Tests | Mocha backend (SQLite + MariaDB), Vitest frontend, Cypress e2e | Mocha backend, Jasmine-style specs, Playwright e2e | Drop upstream Jasmine/Playwright specs; write Vitest/Mocha equivalents. |
 | Translations & release notes | Keep fork `.xlf` files; no `RELEASE_NOTES.md` | Updates `.xlf` and `RELEASE_NOTES.md` | `git rm RELEASE_NOTES.md`; `git checkout HEAD -- src/frontend/translate/` unless updating translations. |

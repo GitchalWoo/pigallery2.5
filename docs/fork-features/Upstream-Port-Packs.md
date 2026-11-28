@@ -378,3 +378,5 @@ After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.
 - `node scripts/upstream-status.mjs --fetch --check` passes.
 - Assign new upstream commits found after the ledger watermark to a pack during the next survey.
+
+Follow-up work (Fork-Inclusions candidates and the stack commits reopened on 2026-11-28) is planned in [Fork-Packs.md](Fork-Packs.md).

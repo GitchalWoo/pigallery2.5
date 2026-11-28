@@ -15,6 +15,8 @@ This document tracks security findings, automated scanner alerts (e.g. CodeQL, D
 | **Search Integrity (B8)** | 1 closed (B8) | 0 open |
 | **Dependabot Alerts** | Alert #5 (`proxy-addr`) resolved via override | Alerts #2, #3, #6 eliminated with Karma removal in F6 |
 
+Planned hardening (2026-11-28), see [Fork-Packs.md](Fork-Packs.md): **FI1** baseline security headers, a Content-Security-Policy (report-only first), opt-in HSTS and an `Origin` check on mutating requests (in addition to S1's CSRF token); **FI2** regression tests for album deletion by non-admins and for folder covers under directory lists and shares.
+
 ---
 
 ## 2. Master Tracking Matrix

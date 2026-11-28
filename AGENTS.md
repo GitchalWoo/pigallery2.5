@@ -4,14 +4,15 @@
 
 - Keep this fork as the integration base when bringing in useful upstream changes.
 - Follow [Upstream-Porting.md](docs/fork-features/Upstream-Porting.md) for conflict rules, commit attribution (`cherry-pick -x` / `adapted from`), mandatory test coverage (Mocha SQLite + MariaDB for backend, Vitest for any hand-adapted frontend code), and container verification.
-- Port upstream work pack by pack (one branch and one PR per pack, in order) following [Upstream-Port-Packs.md](docs/fork-features/Upstream-Port-Packs.md). The packs up to P17 are done and the Planned queue is empty; new upstream commits after the ledger watermark get a new pack during the next survey. Before changing code in a pack, post the impact report described in Upstream-Porting.md and wait for user approval.
+- Port upstream work pack by pack (one branch and one PR per pack, in order) following [Upstream-Port-Packs.md](docs/fork-features/Upstream-Port-Packs.md). The packs up to P17 are done; new upstream commits after the ledger watermark get a new pack during the next survey.
+- The next work is in [Fork-Packs.md](docs/fork-features/Fork-Packs.md): FI1–FI4 (security headers, CSP and origin check; access tests; thumbnail processing limits; database startup) and S1–S4 (stack commits reopened from the upstream stack PRs: dependencies, Node 26, dropping `ngx-cookie-service`/`ngx-toastr`, signals and zoneless). Its decisions are already made. Before changing code in a pack, post the impact report described in Upstream-Porting.md and wait for user approval.
 - Track upstream `bpatrik/pigallery2` commits and PRs (Ported / Planned / Deferred / Obsolete) in [Upstream-Ledger.md](docs/fork-features/Upstream-Ledger.md). Run `node scripts/upstream-status.mjs --fetch` to check for new upstream commits since the last watermark, and update the ledger in every port PR.
 - Preserve existing fork commits and uncommitted user changes. Validate each port with focused and full tests before considering it complete.
 
 ## Upgrade Status
 
 - Upstream porting rules & workflow: [Upstream-Porting.md](docs/fork-features/Upstream-Porting.md).
-- Upstream port packs (scope, order, decisions): [Upstream-Port-Packs.md](docs/fork-features/Upstream-Port-Packs.md).
+- Upstream port packs (scope, order, decisions): [Upstream-Port-Packs.md](docs/fork-features/Upstream-Port-Packs.md). Follow-up fork packs: [Fork-Packs.md](docs/fork-features/Fork-Packs.md).
 - Upstream commit/PR ledger: [Upstream-Ledger.md](docs/fork-features/Upstream-Ledger.md) (plus non-upstream fork ideas in [Fork-Inclusions.md](docs/fork-features/Fork-Inclusions.md)).
 - Upgrade history and completed step validation are tracked in [UPGRADE_PLAN.md](docs/fork-features/UPGRADE_PLAN.md).
 - Security audit fixes and hardening are tracked in [Security-Updates.md](docs/fork-features/Security-Updates.md).
@@ -40,7 +41,7 @@
 - `DBTestHelper.initDB`, `clearDB` and `setUpTestGallery` are bound: pass them to Mocha hooks directly (`after(sqlHelper.clearDB)`). `persistTestDir` keeps managers that the caller already initialised. MySQL resets only empty the tables while the schema still matches the freshly built one (columns, indexes, foreign keys, version row). A spec that alters the schema, such as a migration fixture, makes the next reset drop and rebuild `pigallery2_test` automatically.
 - `.mocharc.js` loads `test/root-hooks.cjs` to reset shared managers and close the remaining database pool. The cleanup batch passed 740 tests on SQLite/MariaDB and exited naturally. Keep the root hook when bypassing Mocha config. `npm run test-backend-coverage` collects V8 coverage with c8; `npm run coverage` regenerates LCOV.
 - Frontend (Vitest & JSDOM): run unit tests via `npm run test-frontend` (or `npx ng test --watch=false`). Narrow with `--include='src/frontend/app/ui/timeline/**/*.spec.ts'`. Vitest runs headlessly in JSDOM and does not require Chrome/Brave or an X11/Xvfb display.
-- Vitest setup and Angular zoneless support: `src/frontend/test-setup.ts` initializes JSDOM stubs (`window.matchMedia`, `canvas.getContext('2d')`). With the F7 zoneless migration, tests run natively without Zone.js or `ProxyZone`; async tests use native `async/await` and Vitest fake timers (`vi.advanceTimersByTimeAsync()`).
+- Vitest setup: `src/frontend/test-setup.ts` initializes JSDOM stubs (`window.matchMedia`, `canvas.getContext('2d')`). The app still runs with Zone.js (zoneless is planned as Fork-Packs S4), but the unit tests do not depend on it: no `fakeAsync` or `ProxyZone`; async tests use native `async/await` and Vitest fake timers (`vi.advanceTimersByTimeAsync()`).
 - Type-check frontend specs with `npx tsc -p src/frontend/tsconfig.spec.json --noEmit` (templates are not checked; `npm run build-en` covers them).
 - End-to-End (Cypress):
   - `start-e2e-server` runs on port 8090 (`node ./test/folder-reset test/e2e && DISABLE_RATE_LIMITING=true node ./src/backend/index --config-path=test/e2e/config.json --Database-dbFolder=test/e2e --Server-port=8090 --Users.suppressDefUserWarn=true`).
@@ -77,7 +78,7 @@
   - Shared options are in `tsconfig.base.json`. Frontend app/spec configs inherit that base independently of backend settings and use `bundler`/`ES2022`. Keep strict Angular template checking in the frontend config and frontend sources excluded from the backend compile.
   - TS 6 defaults differ: retain explicit `rootDir`, `types`, and `strict: false` alongside the existing `noImplicitAny: true`. Callable CommonJS modules need default imports; mocks must mutate the module itself, rather than the read-only namespace wrapper. `tslib` is a direct runtime dependency for emitted helpers.
 - **Angular 22 & Zone.js / ngx-bootstrap**:
-  - Keep `provideZoneChangeDetection()` and explicit `ChangeDetectionStrategy.Eager` to preserve the app's rendering behavior across async RxJS subscriptions, media load events, and router navigation. Keep `withXhr()` for upload progress; Angular 22 otherwise defaults to fetch.
+  - Keep `provideZoneChangeDetection()` and explicit `ChangeDetectionStrategy.Eager` to preserve the app's rendering behavior across async RxJS subscriptions, media load events, and router navigation, until the zoneless cutover (Fork-Packs S4b, following [ZONELESS_MIGRATION_PLAN.md](docs/fork-features/ZONELESS_MIGRATION_PLAN.md)). New frontend state should already use signals or explicit notifications. Keep `withXhr()` for upload progress; Angular 22 otherwise defaults to fetch.
   - ngx-bootstrap **22.0.0** uses signal inputs and direct module imports (no `forRoot()`). It works seamlessly with Zone.js.
   - Do not revert to ngx-bootstrap 21.0.1 on Angular 22: its `ComponentFactoryResolver` dependency was removed. ngx-toastr **20.0.5** still needs a scoped Angular common/core peer override; verify a visible toast and remove the override when a compatible release exists.
 - **Angular Tooling Dependency Pins**:

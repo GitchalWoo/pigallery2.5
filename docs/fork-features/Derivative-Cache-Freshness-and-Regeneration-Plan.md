@@ -1,7 +1,7 @@
 # Derivative Cache Freshness and Regeneration Plan
 
 Date: 2026-10-09  
-Status: Proposed; implementation and validation are not complete.
+Status: Proposed; implementation and validation are not complete. Not scheduled: same-path refresh is not this deployment's case (2026-11-28, [Fork-Packs](Fork-Packs.md)); only the animated-image limits and failed-thumbnail retry are planned, as FI3.
 
 ## Objective
 
@@ -21,7 +21,7 @@ This implements the cache-correctness work identified in [Backend Audit, B2](Bac
 | Publication | `PhotoWorker` writes to the final output path | Readers can encounter an incomplete output; failures can leave residue |
 | Indexing | Incremental indexing can skip directories based on directory timestamps | In-place file edits can escape detection; full indexing still does not invalidate derivative files |
 | Cleanup | `TempFolderCleaningJob` traverses transcoded files but preserves/skips the faces directory | Versioning face filenames alone leaves old crops behind |
-| Browser cache | `RenderingMWs.renderFile` sets a one-year private freshness lifetime; frontend media URLs have no revision | Changing backend filenames alone cannot refresh already-cached browser images |
+| Browser cache | Since P15a `RenderingMWs.renderFile` caches thumbnails and previews `private, max-age=86400` (person thumbnails revalidate); frontend media URLs have no revision | Changing backend filenames alone cannot refresh already-cached browser images |
 | Scheduling | Default cleanup follows the indexing/conversion job chain; indexing defaults to a never trigger | Existing job definitions do not guarantee cleanup will run after deployment |
 
 Relevant implementation: `PhotoProcessing.ts`, `PhotoWorker.ts`, `ThumbnailGeneratorMWs.ts`, `PhotoConvertingJob.ts`, `IndexingJob.ts`, `TempFolderCleaningJob.ts`, `RenderingMWs.ts`, frontend `MediaIcon.ts`, `Media.ts`, `Person.ts`, and the lightbox media component.
@@ -133,7 +133,7 @@ Determine whether multiple backend processes may share a cache. If supported, ad
 
 - Add a server-derived revision to generated media URLs, for example `/pgapi/gallery/content/IMG_3495.CR2/540?v=<revision>`.
 - Cover viewer images and preloads, thumbnails, replacement thumbnails, icons, directory/album covers and person crops. Audit original-media URLs for the same source-change caching problem.
-- Keep existing routes usable. Unversioned URLs should revalidate rather than receive the current long freshness lifetime.
+- Keep existing routes usable. Unversioned URLs should revalidate rather than receive the current one-day freshness lifetime.
 - The backend determines identity; arbitrary query values must not generate arbitrary new cache entries or bypass authorization.
 - Serve a long-lived versioned response only when the requested revision matches the representation. Define stale-token behavior explicitly; never cache new bytes for a year under an old identity.
 - Refresh revision-bearing listing data and relevant frontend caches. RAW renderer revision changes must reach URLs without requiring a database reset or source modification.
