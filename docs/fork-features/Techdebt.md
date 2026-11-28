@@ -24,6 +24,12 @@ later, **L** = cleanup.
 |---|---|---|---|
 | S4 | Tooling / devDependency advisories | M | Both `npm audit` and `npm audit --omit=dev` report 0 vulnerabilities. All 6 transitive dev advisories eliminated with Karma removal in F6. |
 
+## Documentation
+
+| # | Item | Priority | Notes |
+|---|---|---|---|
+| D1 | Directory lists: an exact match does not hide what is below it | M | Found in FI2 (2026-11-29). `SearchQueryUtils.matchDirectorySearch` compares the full path for an exact match, so blocking `private folder` hides only `/private folder`: its subfolders (`/private folder/2024`) and a folder with the same name elsewhere (`/trips/private folder`) stay visible, with their photos and covers. This is intended, but [user-rights.md](../user-guide/user-rights.md#directory-searches) only says "only `/photos/2024`". Add a warning there and in the `Users.blockDirectoryList` setting description: use a glob (`/private folder/*`) to block a folder with everything below it, and a like match or a glob with a leading `*` (`*/private folder/*`) to block a name at any depth. Consider a startup or settings hint when a block list contains only exact matches whose folders have subfolders. |
+
 ## Tooling / repo hygiene
 
 | # | Item | Priority | Notes |
