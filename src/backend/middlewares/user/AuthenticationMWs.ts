@@ -14,6 +14,7 @@ import {NotificationManager} from '../../model/NotifocationManager';
 import {OIDCAuthService} from './OIDCAuthService';
 import {Brackets} from 'typeorm';
 import {DirectoryAccess, DirectoryAccessTypes} from '../../model/DirectoryAccess';
+import {CSRFProtection} from '../CSRFProtection';
 
 const LOG_TAG = 'AuthenticationMWs';
 
@@ -53,22 +54,12 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (Config.Users.authenticationRequired === false) {
-      const user = ObjectManagers.getInstance().UserManager.getUnAuthenticatedUser();
-      req.session.context = await ObjectManagers.getInstance().SessionManager.buildContext(user);
-      return next();
-    }
     try {
-      // the page rendering uses the session user too
-      if (await AuthenticationMWs.restoreSession(req)) {
-        return next();
+      if (!await AuthenticationMWs.restoreSession(req)) {
+        await AuthenticationMWs.establishContext(req);
       }
-      const user = await AuthenticationMWs.getSharingUser(req);
-      if (user) {
-        await AuthenticationMWs.startSession(req, user);
-      }
-      // eslint-disable-next-line no-empty
     } catch {
+      AuthenticationMWs.clearSession(req);
     }
 
     return next();
@@ -79,48 +70,46 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (Config.Users.authenticationRequired === false) {
-      const user = ObjectManagers.getInstance().UserManager.getUnAuthenticatedUser();
-      req.session.context = await ObjectManagers.getInstance().SessionManager.buildContext(user);
-      return next();
-    }
-
     try {
-      // if already authenticated, do not try to use sharing authentication
       if (await AuthenticationMWs.restoreSession(req)) {
         return next();
       }
-    } catch (err) {
-      res.status(500);
-      return next(new ErrorDTO(ErrorCodes.INTERNAL, null, err));
-    }
-
-    let user;
-    try {
-      user = await AuthenticationMWs.getSharingUser(req);
-    } catch {
-      // no valid sharing: checked below as no user
-    }
-
-    if (!user) {
-      res.status(401);
-      // no sharing user yet (eg.: its password protected). The client needs to know it, so it does not log out in a loop
-      if (Config.Sharing.enabled && AuthenticationMWs.getSharingKey(req)) {
-        return next(
-          new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED_SHARING, 'Not authenticated sharing')
-        );
+      if (await AuthenticationMWs.establishContext(req)) {
+        // The global CSRF middleware ran before the new context was available.
+        return CSRFProtection.validateToken(req, res, next);
       }
-      return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Not authenticated'));
-    }
-
-
-    try {
-      await AuthenticationMWs.startSession(req, user);
     } catch (err) {
       res.status(500);
       return next(new ErrorDTO(ErrorCodes.INTERNAL, null, err));
     }
-    return next();
+
+    res.status(401);
+    if (AuthenticationMWs.isSharingRequest(req)) {
+      return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED_SHARING, 'Not authenticated sharing'));
+    }
+    return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Not authenticated'));
+  }
+
+  private static async establishContext(req: Request): Promise<boolean> {
+    const user = await AuthenticationMWs.getSharingUser(req).catch((): null => null);
+    if (user) {
+      await AuthenticationMWs.startSession(req, user);
+      return true;
+    }
+
+    if (Config.Users.authenticationRequired || AuthenticationMWs.isSharingRequest(req)) {
+      return false;
+    }
+    const managers = ObjectManagers.getInstance();
+    const context = await managers.SessionManager.buildContext(managers.UserManager.getUnAuthenticatedUser());
+    // Middleware needs the context for this request. Cookie-session only serializes
+    // enumerable properties, so a visitor does not acquire a persistent identity.
+    Object.defineProperty(req.session, 'context', {value: context, configurable: true, writable: true});
+    return true;
+  }
+
+  private static isSharingRequest(req: Request): boolean {
+    return Config.Sharing.enabled && !!AuthenticationMWs.getSharingKey(req);
   }
 
   public static normalizePathParam(
@@ -335,10 +324,7 @@ export class AuthenticationMWs {
     req: Request,
     res: Response,
     next: NextFunction
-  ): Promise<void | Response> {
-    if (Config.Users.authenticationRequired === false) {
-      return res.sendStatus(404);
-    }
+  ): Promise<void> {
     AuthenticationMWs.warnIfBehindUntrustedProxy(req);
 
     // not enough parameters
@@ -418,11 +404,15 @@ export class AuthenticationMWs {
   }
 
   public static logout(req: Request, res: Response, next: NextFunction): void {
+    AuthenticationMWs.clearSession(req);
+    return next();
+  }
+
+  private static clearSession(req: Request): void {
     delete req.session.context;
     delete req.session.stamp;
     delete req.session.rememberMe;
     delete req.session.expires;
-    return next();
   }
 
   /**
@@ -459,10 +449,7 @@ export class AuthenticationMWs {
     const differentShare = usedKey && typeof requestedKey === 'string' && requestedKey && requestedKey !== usedKey;
     if (!context?.user || differentShare || !(req.session.expires > Date.now()) || !req.session.stamp ||
       req.session.stamp !== await ObjectManagers.getInstance().SessionManager.getSessionStamp(context.user)) {
-      delete req.session.context;
-      delete req.session.stamp;
-      delete req.session.rememberMe;
-      delete req.session.expires;
+      AuthenticationMWs.clearSession(req);
       return false;
     }
     // fix context. projectionQuery gets lost in the session between calls

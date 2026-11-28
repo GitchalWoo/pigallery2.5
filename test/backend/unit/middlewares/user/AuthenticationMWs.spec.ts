@@ -365,7 +365,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
 
     const authenticate = async (session: any, sharingKey?: string) => {
       const req: any = {
-        session, sessionOptions: {}, params: {},
+        method: 'GET', session, sessionOptions: {}, params: {},
         query: sharingKey ? {[QueryParams.gallery.sharingKey_query]: sharingKey} : {}
       };
       let status: number = null;

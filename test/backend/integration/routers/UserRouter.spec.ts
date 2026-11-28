@@ -81,12 +81,9 @@ describe('UserRouter', () => {
       await login(server);
 
     });
-    it('it skip login', async () => {
+    it('logs in when authentication is optional', async () => {
       Config.Users.authenticationRequired = false;
-      const result = await request.execute(server.Server)
-        .post(Config.Server.apiPath + '/user/login');
-
-      result.should.have.status(404);
+      await login(server);
     });
 
     // #1305: renderError keeps the status of the rate limiter, it is not the 500 of GENERAL_ERROR
@@ -161,8 +158,8 @@ describe('UserRouter', () => {
     beforeEach(setUp);
     afterEach(tearDown);
 
-    it('logs in with the generated admin-bootstrap.txt password, not admin/admin', async () => {
-      Config.Users.authenticationRequired = true;
+    it('logs in with the generated admin-bootstrap.txt password on an optional-login install', async () => {
+      Config.Users.authenticationRequired = false;
       const bootstrapFile = path.join(ProjectPath.getAbsolutePath(Config.Database.dbFolder), 'admin-bootstrap.txt');
       fs.rmSync(bootstrapFile, {force: true});
       await (await SQLConnection.getConnection()).getRepository(UserEntity).clear();

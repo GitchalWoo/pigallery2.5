@@ -214,23 +214,18 @@ export class SessionManager {
   }
 
   async getAvailableUserSessions(): Promise<SessionContext[]> {
-    // If authentication is not required, expose the unauthenticated session only
+    const userManager = ObjectManagers.getInstance().UserManager;
+    const sessions: SessionContext[] = [];
     if (Config.Users.authenticationRequired === false) {
-      const user = ObjectManagers.getInstance().UserManager.getUnAuthenticatedUser();
-      const ctx = await this.buildContext(user as unknown as SessionUser);
-      return [ctx];
+      sessions.push(await this.buildContext(userManager.getUnAuthenticatedUser()));
     }
 
-    // List all users and build a session context for each
-    const users = await ObjectManagers.getInstance().UserManager.find({} as any);
-    const sessions: SessionContext[] = [];
-    for (const u of users as unknown as SessionUser[]) {
+    const users = await userManager.find({});
+    for (const user of users) {
       try {
-        const ctx = await this.buildContext(u);
-        sessions.push(ctx);
+        sessions.push(await this.buildContext(user));
       } catch (e) {
-        // Log and continue on individual user context build failure to ensure we return other sessions
-        Logger.warn(LOG_TAG, 'Failed to build session context for user id=' + (u as any)?.id + ': ' + (e as Error)?.message);
+        Logger.warn(LOG_TAG, 'Failed to build session context for user id=' + user.id + ': ' + (e as Error)?.message);
       }
     }
     return sessions;

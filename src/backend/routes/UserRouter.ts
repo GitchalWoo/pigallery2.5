@@ -10,6 +10,12 @@ import {RateLimiter} from '../middlewares/RateLimiter';
 import {CSRFProtection} from '../middlewares/CSRFProtection';
 
 export class UserRouter {
+  private static readonly accountManagement = [
+    AuthenticationMWs.authenticate,
+    AuthenticationMWs.authorise(UserRoles.Admin),
+    UserMWs.requireAccount,
+  ];
+
   public static route(app: Express): void {
     this.addLogin(app);
     this.addLogout(app);
@@ -57,8 +63,7 @@ export class UserRouter {
   private static addCreateUser(app: Express): void {
     app.put(
         Config.Server.apiPath + '/user',
-        AuthenticationMWs.authenticate,
-        AuthenticationMWs.authorise(UserRoles.Admin),
+        this.accountManagement,
         UserMWs.createUser,
         ServerTimingMWs.addServerTiming,
         RenderingMWs.renderOK
@@ -68,8 +73,7 @@ export class UserRouter {
   private static addDeleteUser(app: Express): void {
     app.delete(
         Config.Server.apiPath + '/user/:id',
-        AuthenticationMWs.authenticate,
-        AuthenticationMWs.authorise(UserRoles.Admin),
+        this.accountManagement,
         UserRequestConstrainsMWs.notSelfRequest,
         UserRequestConstrainsMWs.notAboveOwnRole,
         UserMWs.deleteUser,
@@ -81,8 +85,7 @@ export class UserRouter {
   private static addListUsers(app: Express): void {
     app.get(
         Config.Server.apiPath + '/user/list',
-        AuthenticationMWs.authenticate,
-        AuthenticationMWs.authorise(UserRoles.Admin),
+        this.accountManagement,
         UserMWs.listUsers,
         ServerTimingMWs.addServerTiming,
         RenderingMWs.renderResult
@@ -92,8 +95,7 @@ export class UserRouter {
   private static addChangeRole(app: Express): void {
     app.post(
         Config.Server.apiPath + '/user/:id/role',
-        AuthenticationMWs.authenticate,
-        AuthenticationMWs.authorise(UserRoles.Admin),
+        this.accountManagement,
         // an admin can't lower their own role, not even when there is an other admin (#1315)
         UserRequestConstrainsMWs.notSelfRequest,
         UserRequestConstrainsMWs.notAboveOwnRole,
@@ -107,8 +109,7 @@ export class UserRouter {
   private static addChangeSettings(app: Express): void {
     app.post(
         Config.Server.apiPath + '/user/:id/settings',
-        AuthenticationMWs.authenticate,
-        AuthenticationMWs.authorise(UserRoles.Admin),
+        this.accountManagement,
         UserRequestConstrainsMWs.notAboveOwnRole,
         UserMWs.updateSettings,
         AuthenticationMWs.refreshSession,
@@ -120,8 +121,7 @@ export class UserRouter {
   private static addUnlinkOidc(app: Express): void {
     app.delete(
         Config.Server.apiPath + '/user/:id/oidc',
-        AuthenticationMWs.authenticate,
-        AuthenticationMWs.authorise(UserRoles.Admin),
+        this.accountManagement,
         UserRequestConstrainsMWs.notSelfRequest,
         UserRequestConstrainsMWs.notAboveOwnRole,
         UserMWs.unlinkOidc,

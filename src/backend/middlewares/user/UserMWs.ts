@@ -2,11 +2,17 @@ import {NextFunction, Request, Response} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ObjectManagers} from '../../model/ObjectManagers';
 import {Utils} from '../../../common/Utils';
-import {Config} from '../../../common/config/private/Config';
 
 import {UserRoles} from '../../../common/entities/UserDTO';
 
 export class UserMWs {
+  public static requireAccount(req: Request, _res: Response, next: NextFunction): void {
+    if (typeof req.session.context?.user?.id !== 'number') {
+      return next(new ErrorDTO(ErrorCodes.USER_MANAGEMENT_DISABLED));
+    }
+    next();
+  }
+
   private static grantableRole(req: Request, value: unknown): UserRoles | null {
     // HTML selects submit their enum keys as strings.
     const role = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
@@ -22,9 +28,6 @@ export class UserMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (Config.Users.authenticationRequired === false) {
-      return next(new ErrorDTO(ErrorCodes.USER_MANAGEMENT_DISABLED));
-    }
     if (
       typeof req.body === 'undefined' ||
       typeof req.body.newUser === 'undefined'
@@ -50,9 +53,6 @@ export class UserMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (Config.Users.authenticationRequired === false) {
-      return next(new ErrorDTO(ErrorCodes.USER_MANAGEMENT_DISABLED));
-    }
     if (
       typeof req.params === 'undefined' ||
       typeof req.params.id === 'undefined'
@@ -76,9 +76,6 @@ export class UserMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (Config.Users.authenticationRequired === false) {
-      return next(new ErrorDTO(ErrorCodes.USER_MANAGEMENT_DISABLED));
-    }
     if (
       typeof req.params === 'undefined' ||
       typeof req.params.id === 'undefined' ||
@@ -108,9 +105,6 @@ export class UserMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (Config.Users.authenticationRequired === false) {
-      return next(new ErrorDTO(ErrorCodes.USER_MANAGEMENT_DISABLED));
-    }
     if (
       typeof req.params === 'undefined' ||
       typeof req.params.id === 'undefined' ||
@@ -136,9 +130,6 @@ export class UserMWs {
   }
 
   public static async unlinkOidc(req: Request, res: Response, next: NextFunction): Promise<void> {
-    if (!Config.Users.authenticationRequired) {
-      return next(new ErrorDTO(ErrorCodes.USER_MANAGEMENT_DISABLED));
-    }
     try {
       await ObjectManagers.getInstance().UserManager.unlinkOidc(Number(req.params.id), req.session.context.user.role);
       return next();
@@ -152,9 +143,6 @@ export class UserMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (Config.Users.authenticationRequired === false) {
-      return next(new ErrorDTO(ErrorCodes.USER_MANAGEMENT_DISABLED));
-    }
 
     try {
       let result = await ObjectManagers.getInstance().UserManager.find({});

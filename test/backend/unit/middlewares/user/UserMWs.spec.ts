@@ -119,13 +119,6 @@ describe('UserMWs session updates', () => {
     expect(req.session.stamp).to.equal('fresh-stamp');
   });
 
-  it('rejects management when authentication is disabled', async () => {
-    Config.Users.authenticationRequired = false;
-    await invoke(UserMWs.deleteUser, {params: {id: '1'}, session: {}});
-    expect(errors[0]).to.be.instanceOf(ErrorDTO);
-    expect(errors[0].code).to.equal(ErrorCodes.USER_MANAGEMENT_DISABLED);
-  });
-
   it('converts manager failures without replacing the session context', async () => {
     (managers as any).UserManager.changeRole = async () => { throw new Error('write failed'); };
     const originalContext = {user: {id: 1, role: UserRoles.Admin}};

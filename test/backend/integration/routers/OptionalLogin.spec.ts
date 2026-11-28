@@ -1,0 +1,155 @@
+import {expect} from 'chai';
+import {setTimeout as delay} from 'node:timers/promises';
+import {request} from 'chai-http';
+import {Config} from '../../../../src/common/config/private/Config';
+import {CustomHeaders} from '../../../../src/common/CustomHeaders';
+import {ErrorCodes} from '../../../../src/common/entities/Error';
+import {QueryParams} from '../../../../src/common/QueryParams';
+import {SearchQueryTypes, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {UserRoles} from '../../../../src/common/entities/UserDTO';
+import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
+import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
+import {Server} from '../../../../src/backend/server';
+import {DBTestHelper} from '../../DBTestHelper';
+import {RouteTestingHelper} from './RouteTestingHelper';
+
+DBTestHelper.describe()('Optional login', (db) => {
+  let server: Server;
+  const credentials = {username: 'optional-account', password: 'optional-test-password'};
+  const api = (path: string) => Config.Server.apiPath + path;
+
+  beforeEach(async () => {
+    await db.initDB();
+    RateLimiter.reset();
+    Config.Users.authenticationRequired = false;
+    Config.Users.unAuthenticatedUserRole = UserRoles.Guest;
+    server = new Server(false);
+    await server.onStarted.wait();
+  });
+  afterEach(db.clearDB);
+
+  const createAccount = (role: UserRoles) => ObjectManagers.getInstance().UserManager.createUser({
+    id: null, name: credentials.username, password: credentials.password, role,
+  });
+
+  for (const role of [UserRoles.Guest, UserRoles.Admin]) {
+    it('restores the account and returns to visitor ' + UserRoles[role] + ' after logout', async () => {
+      Config.Users.unAuthenticatedUserRole = role;
+      await createAccount(UserRoles.Admin);
+      const agent = request.agent(server.Server);
+      try {
+        const visitor = await agent.get(api('/user/me'));
+        expect(visitor.status).to.equal(200);
+        expect(visitor.body.result).to.include({name: UserRoles[role], role});
+        expect(visitor.body.result).not.to.have.property('id');
+        expect((await agent.get(api('/user/list'))).status).to.equal(403);
+
+        const login = await agent.post(api('/user/login')).send({loginCredential: credentials});
+        expect(login.status).to.equal(200);
+        expect(login.body.result).to.include({name: credentials.username, role: UserRoles.Admin});
+        expect(login.body.result.id).to.be.a('number');
+        expect((await agent.get(api('/user/me'))).body.result).to.deep.equal(login.body.result);
+        expect((await agent.get(api('/user/list'))).status).to.equal(200);
+
+        expect((await agent.post(api('/user/logout'))).status).to.equal(403);
+        const token = RouteTestingHelper.getCsrfToken(login);
+        expect((await agent.post(api('/user/logout')).set(CustomHeaders.csrfToken, token)).status).to.equal(200);
+        expect((await agent.get(api('/user/me'))).body.result).to.deep.equal(visitor.body.result);
+        expect((await agent.get(api('/user/list'))).status).to.equal(403);
+      } finally {
+        await agent.close();
+      }
+    });
+  }
+
+  it('uses a signed-in account’s role even when a visitor would have more rights', async () => {
+    Config.Users.unAuthenticatedUserRole = UserRoles.Admin;
+    await createAccount(UserRoles.User);
+    const agent = request.agent(server.Server);
+    try {
+      expect((await agent.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
+      expect((await agent.get(api('/user/me'))).body.result.role).to.equal(UserRoles.User);
+      const list = await agent.get(api('/user/list'));
+      expect(list.status).to.equal(403);
+      expect(list.body.error.code).to.equal(ErrorCodes.NOT_AUTHORISED);
+    } finally {
+      await agent.close();
+    }
+  });
+
+  it('enforces CSRF and request origin on writes allowed to the visitor role', async () => {
+    Config.Users.unAuthenticatedUserRole = UserRoles.Admin;
+    const agent = request.agent(server.Server);
+    const endpoint = api('/albums/saved-searches');
+    try {
+      const firstWrite = await agent.put(endpoint);
+      expect(firstWrite.status).to.equal(403);
+      expect(firstWrite.body.error.message).to.include('CSRF');
+      const me = await agent.get(api('/user/me'));
+      const token = RouteTestingHelper.getCsrfToken(me);
+      expect(token).not.to.be.empty;
+      expect((await agent.put(endpoint).set(CustomHeaders.csrfToken, 'incorrect')).status).to.equal(403);
+      expect((await agent.put(endpoint).set(CustomHeaders.csrfToken, token).set('Sec-Fetch-Site', 'cross-site')).status).to.equal(403);
+      // With a valid token the request reaches the album handler and gets its input error.
+      const permitted = await agent.put(endpoint).set(CustomHeaders.csrfToken, token);
+      expect(permitted.status).to.equal(400);
+      expect(permitted.body.error.code).to.equal(ErrorCodes.INPUT_ERROR);
+      expect((await agent.post(api('/user/login')).set('Origin', 'https://other.example')).status).to.equal(403);
+    } finally {
+      await agent.close();
+    }
+  });
+
+  it('falls back after an expired or revoked account session', async () => {
+    const account = await createAccount(UserRoles.Admin);
+    const expires = request.agent(server.Server);
+    const revoked = request.agent(server.Server);
+    const timeout = Config.Server.sessionTimeout;
+    try {
+      Config.Server.sessionTimeout = 1;
+      expect((await expires.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
+      await delay(5);
+      Config.Server.sessionTimeout = timeout;
+      expect((await expires.get(api('/user/me'))).body.result.role).to.equal(UserRoles.Guest);
+
+      expect((await revoked.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
+      await ObjectManagers.getInstance().UserManager.updateSettings(account.id, {newPassword: 'changed'}, UserRoles.Admin);
+      expect((await revoked.get(api('/user/me'))).body.result.role).to.equal(UserRoles.Guest);
+    } finally {
+      Config.Server.sessionTimeout = timeout;
+      await expires.close();
+      await revoked.close();
+    }
+  });
+
+  it('requires the correct share session for an explicit password-protected link when sharing is enabled', async () => {
+    Config.Users.unAuthenticatedUserRole = UserRoles.Admin;
+    Config.Sharing.enabled = true;
+    const account = await createAccount(UserRoles.Admin);
+    const sharing = await ObjectManagers.getInstance().SharingManager.createSharing({
+      id: null,
+      sharingKey: 'optional-test-share',
+      creator: account,
+      expires: Date.now() + 60_000,
+      timeStamp: Date.now(),
+      password: 'share-password',
+      preventDownload: true,
+      searchQuery: null,
+      directoryQuery: {type: SearchQueryTypes.directory, value: 'test', matchType: TextSearchQueryMatchTypes.exact_match},
+    });
+    const share = '?' + QueryParams.gallery.sharingKey_query + '=' + sharing.sharingKey;
+    const agent = request.agent(server.Server);
+    try {
+      const missing = await agent.get(api('/user/me') + share);
+      expect(missing.status).to.equal(401);
+      expect(missing.body.error.code).to.equal(ErrorCodes.NOT_AUTHENTICATED_SHARING);
+
+      const login = await agent.post(api('/share/login') + share).send({password: 'share-password'});
+      expect(login.status).to.equal(200);
+      const me = await agent.get(api('/user/me') + share);
+      expect(me.body.result).to.include({usedSharingKey: sharing.sharingKey, role: UserRoles.LimitedGuest, preventDownload: true});
+    } finally {
+      await agent.close();
+    }
+  });
+});
