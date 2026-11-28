@@ -1,7 +1,7 @@
 import {BehaviorSubject} from 'rxjs';
 import {ErrorCodes} from '../../../../common/entities/Error';
 import {ContentLoaderService} from './contentLoader.service';
-import {SearchQueryTypes} from '../../../../common/entities/SearchQueryDTO';
+import {SearchQueryTypes, type SomeOfSearchQuery} from '../../../../common/entities/SearchQueryDTO';
 import {NotificationService} from '../../model/notification.service';
 import {ContentWrapperUtils, type PackedContentWrapper} from '../../../../common/entities/ContentWrapper';
 import {type PhotoDTO} from '../../../../common/entities/PhotoDTO';
@@ -215,6 +215,17 @@ describe('ContentLoaderService', () => {
     expect(service.content.value.error).toBe('This search link is broken.');
     expect(service.canRetry).toBe(false);
     expect(getJson).toHaveBeenCalledOnce();
+    expect(cache.setSearch).not.toHaveBeenCalled();
+    service.ngOnDestroy();
+  });
+
+  it('tells why a too large search failed (upstream #1431)', async () => {
+    const {service, getJson, cache} = setup();
+    getJson.mockRejectedValueOnce({code: ErrorCodes.SEARCH_QUERY_TOO_LARGE, message: 'too large'});
+    const query: SomeOfSearchQuery = {type: SearchQueryTypes.SOME_OF, min: 4, list: []};
+    await service.search(query);
+    expect(service.content.value.error).toBe('This search is too large for the database. ' +
+      'Use fewer items or a lower minimum in its "some of" parts.');
     expect(cache.setSearch).not.toHaveBeenCalled();
     service.ngOnDestroy();
   });
