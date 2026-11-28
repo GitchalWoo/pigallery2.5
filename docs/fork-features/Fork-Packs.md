@@ -3,7 +3,7 @@
 Plan of 2026-11-28 for the work after the upstream port queue (P01–P17) was emptied. It has two parts:
 
 - **FI packs**: the [Fork-Inclusions](Fork-Inclusions.md) candidates that still need work.
-- **S packs**: the parts of the upstream stack PRs (#1220–#1303) that the fork skipped but can still use. The ledger had marked them **Obsolete / Skipped**; the commits listed here are now **Planned** there.
+- **S packs**: the parts of the upstream stack PRs (#1220–#1303) that the fork skipped but can still use. S0 (strict TypeScript) was added later the same day with first priority. The ledger had marked them **Obsolete / Skipped**; the commits listed here are now **Planned** there.
 
 The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branch per pack (`fork/<pack>-<topic>` for FI packs, `port/upstream-<pack>-<topic>` for S packs), an impact report and user approval before code changes, Mocha on SQLite and MariaDB for backend changes, Vitest for frontend changes, Cypress where the UI changes, `ng lint` with 0 errors, and container verification for runtime or Docker changes. Packs done one after another may go into **one PR to `master`** (CI only runs on PRs to `master`). Upstream commits used in an S pack get `cherry-pick -x` or an `adapted from` trailer, and the ledger row moves to **Ported**.
 
@@ -17,6 +17,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Request limits | **Already done** (Security-Updates S2). | Login 10/min, share login 15/min, OIDC 20/min, zip 20/min, and 600/min for any visitor who isn't logged in. A per-account lockout is optional and not planned. |
 | Content-Security-Policy | **Part of FI1.** | User decision. Start as `Content-Security-Policy-Report-Only`, then enforce in the same pack once the browser checks pass. |
 | Node 26 | **Move everything to Node 26** (development, CI and Docker images) once the tests pass on it. | User decision. Node 26 became LTS in October 2026. Upstream supports `^24.15.0 \|\| ^26.12.0` and builds its images on Node 26 (#1295). |
+| Strict TypeScript | **Do it first** (S0). | User decision after upstream PR #1433: a validator that compiled in the fork failed upstream's strict build (a signal checked without being called, `null` returned as `ValidationErrors`). The fork skipped upstream's strict commits of #1301 as typing only, so its compiler misses null and `undefined` bugs that upstream's catches, and fork code offered upstream can fail there. |
 | Zoneless | **Do it** (S4). | User decision: upstream has been zoneless since #1272 (`d2a4b3b8`), so future upstream frontend ports conflict less when the fork works the same way. Supersedes the F7 evaluation that kept Zone.js. |
 | `inject()` instead of constructor injection | **Skip.** | Style only; `prefer-inject` stays off. |
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
@@ -29,7 +30,8 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 
 | Pack | Topic | Size | Depends on | Security review |
 | --- | --- | --- | --- | --- |
-| FI1 | HTTP hardening: security headers, CSP, origin check | M | — | **Yes** |
+| S0 | Strict TypeScript and type-aware lint, as upstream | L | — | — |
+| FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
 | FI2 | Access regression tests (album delete, covers) | S | — | **Yes** |
 | FI3 | Thumbnail processing limits | S–M | — | Resource limits |
 | FI4 | MySQL/MariaDB startup readiness | S | — | — |
@@ -40,7 +42,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4a | Signals for shared state (zoneless plan phases 0–5) | L | S3 | — |
 | S4b | Zoneless cutover (phase 6) | M | S4a | — |
 
-Suggested order: FI1 → FI2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI and S tracks do not depend on each other.
+Suggested order: **S0 first**, then FI2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI and S tracks do not depend on each other. S0 goes first because every later pack adds code that would otherwise need fixing again under strict.
 
 ---
 
@@ -89,6 +91,41 @@ Branch `fork/fi4-db-startup`.
 ---
 
 ## 4. S packs (from the upstream stack PRs)
+
+### S0 — Strict TypeScript and type-aware lint (L, first priority)
+
+Branch `port/upstream-s0-strict` (one PR; split per phase if the review gets too large). Upstream did this in its quality phases Q1–Q4 (#1287, #1292, #1293, #1294, merged with #1301). Upstream's per-area commits are the reference; the fork fixes its own code, it does not copy upstream files.
+
+Errors the fork has today (`tsc --noEmit` with one flag added, master `cd6b339f`, 2026-11-28):
+
+| Flag | Backend, common, tests (`tsconfig.json`) | Frontend app | Frontend specs (includes the app) |
+| --- | --- | --- | --- |
+| `strict` (all below) | 1390 | 721 | 869 |
+| `strictNullChecks` | 1114 | 554 | 695 |
+| `strictPropertyInitialization` (with `strictNullChecks`) | 1267 | 695 | 838 |
+| `useUnknownInCatchVariables` | 77 | 14 | 14 |
+| `strictFunctionTypes` | 22 | 2 | 7 |
+| `noImplicitThis` / `strictBindCallApply` | 5 / 1 | 0 / 0 | 0 / 0 |
+| `noImplicitOverride` | 68 | 19 | 19 |
+| `noImplicitReturns` | 2 | 9 | 9 |
+| `noPropertyAccessFromIndexSignature` | 92 | 28 | 28 |
+
+Phases, in upstream's order. Each phase turns its flag on in `tsconfig.base.json` (or the frontend configs) so it cannot regress:
+
+1. `noImplicitReturns`, `noImplicitOverride` (upstream Q1, `c0a5dd1f`, whose file count fix the fork already has from P15a). Optional: `node:` imports for Node built-ins with upstream's `no-restricted-imports` rule (`10475fca`).
+2. `strictNullChecks` for common, the database managers, file access, middlewares and routes, jobs, then tests (upstream Q2: `8d178692`, `a464166c`, `7f795348`, `026570c6`, `a73b9657`, `a32cac79`; the runtime hunks are already in the fork from P15a).
+3. `strictPropertyInitialization`, `useUnknownInCatchVariables`, the rest of `strict`, then `strict: true` (upstream Q3: `e051726f`, `7ab2c443`, `240d31b0`). Remove `strict: false` and the separate `noImplicitAny` from `tsconfig.base.json`.
+4. Frontend strict (upstream `e8b0138f`; its error toasts are already in the fork from P15b). Drop the `nullishCoalescingNotNullable` / `optionalChainNotNullable` suppressions in `tsconfig.app.json` if strict makes them useful again.
+5. `noPropertyAccessFromIndexSignature` (upstream `57840980`).
+6. Type-aware lint: `tseslint.configs.recommendedTypeChecked` with `projectService`, upstream's `only-throw-error` (allow `ErrorDTO`), `unbound-method` off for routers, then `no-explicit-any` as an error once the explicit `any` are replaced (upstream Q3/Q4: `41b5be03`, `c001fc8f`, `8431eb7c`, `63ef0332`, `4b463730`, `fe289501`). This closes Techdebt T8's `any` cleanup. Upstream's modernisation guardrails (`prefer-inject`, `prefer-signals`, OnPush) stay out: see the decisions above and S4.
+
+Rules for the pack:
+
+- Fix types, not behaviour. Where a null check reveals a real bug, fix it in its own commit with a test, and list it in the PR.
+- Prefer narrowing and explicit `| null` / `| undefined` over non-null assertions (`!`); every remaining `!` needs a reason the reviewer can check.
+- Gates: `tsc` for backend, frontend app and specs; `npm run build-en`; `ng lint` with 0 errors; full Mocha on SQLite and MariaDB; full Vitest; Cypress smoke (`bootstrap.cy.ts`, `share.cy.ts`, `gallery.cy.ts`); a run of the 8086 container.
+- Update AGENTS.md (the `strict: false` note under "Root `tsconfig.json` vs CommonJS Backend"), [UPGRADE_PLAN.md](UPGRADE_PLAN.md) and [Techdebt.md](Techdebt.md) T8.
+- Not taken: `f6401c05` (backend `nodenext`; the fork has used NodeNext since its upgrade Step 3).
 
 ### S1a — Runtime dependency catch-up (S)
 
