@@ -26,6 +26,7 @@ import {GalleryService} from '../gallery/gallery.service';
 import {UploaderService} from '../gallery/uploader/uploader.service';
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
 import {TopLoadingBarComponent} from '../top-loading-bar/top-loading-bar.component';
+import {NavigationService} from '../../model/navigation.service';
 
 @Component({
   selector: 'app-frame',
@@ -82,6 +83,7 @@ export class FrameComponent {
     public notificationService: NotificationService,
     public queryService: QueryService,
     private router: Router,
+    private navigation: NavigationService,
     public themeService: ThemeService,
     private deviceService: DeviceService,
     public loadingBarService: LoadingBarService,
@@ -138,8 +140,16 @@ export class FrameComponent {
     return false;
   }
 
+  get hasSession(): boolean {
+    return this.authService.hasSession();
+  }
+
+  login(): void {
+    this.navigation.toLogin(this.router.url).catch(console.error);
+  }
+
   logout(): void {
-    this.authService.logout();
+    this.authService.logout().catch(console.error);
   }
 
   isAlbumsAvailable(): boolean {

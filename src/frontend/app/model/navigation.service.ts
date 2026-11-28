@@ -219,6 +219,11 @@ export class NavigationService {
     }
   }
 
+  public toVisitorView(): void {
+    // Start a new document so even a reused gallery route discards the previous account's content.
+    window.location.replace(Config.Server.getAppUrl());
+  }
+
   public async toGallery(): Promise<boolean> {
     await this.shareService.wait();
     if (this.shareService.isSharing()) {

@@ -17,7 +17,7 @@ describe('ShareGuard', () => {
   let sharing: {wait: () => Promise<void>; sharingIsValid: BehaviorSubject<boolean>; getPublicSharing: ReturnType<typeof vi.fn>};
   let authentication: {
     user: BehaviorSubject<{usedSharingKey: string}>;
-    isAuthenticated: ReturnType<typeof vi.fn>;
+    hasSession: ReturnType<typeof vi.fn>;
     getSessionUser: ReturnType<typeof vi.fn>;
   };
 
@@ -30,7 +30,7 @@ describe('ShareGuard', () => {
     };
     authentication = {
       user: new BehaviorSubject(null),
-      isAuthenticated: vi.fn().mockReturnValue(false),
+      hasSession: vi.fn().mockReturnValue(false),
       getSessionUser: vi.fn().mockResolvedValue(null),
     };
     TestBed.configureTestingModule({
@@ -77,7 +77,7 @@ describe('ShareGuard', () => {
 
   it('checks the new share when the guest still has an earlier share session', async () => {
     sharing.getPublicSharing.mockResolvedValue({passwordProtected: true});
-    authentication.isAuthenticated.mockReturnValue(true);
+    authentication.hasSession.mockReturnValue(true);
     authentication.user.next({usedSharingKey: 'different'});
     await RouterTestingHarness.create('/share/key');
     expect(authentication.getSessionUser).toHaveBeenCalledOnce();

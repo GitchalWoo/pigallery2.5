@@ -32,14 +32,22 @@ export class AppComponent implements OnInit, OnDestroy {
     this.title.setTitle(Config.Server.applicationTitle);
     await this.shareService.wait();
     // The share guard handles the first unauthenticated entry, before Router has committed the URL.
-    const guardHandlesEntry = this.shareService.isSharing() && !this.authenticationService.isAuthenticated();
+    const guardHandlesEntry = this.shareService.isSharing() && !this.authenticationService.hasSession();
+    let hadSession = this.authenticationService.hasSession();
     this.subscription = this.authenticationService.user.pipe(skip(guardHandlesEntry ? 1 : 0)).subscribe(() => {
+      const hasSession = this.authenticationService.hasSession();
+      const sessionEnded = hadSession && !hasSession;
+      hadSession = hasSession;
       if(this.navigation.isErrorPage()){ //stay on the error page, do not auto navigate
         return;
       }
-      if (this.authenticationService.isAuthenticated()) {
+      if (hasSession) {
         if (this.navigation.isLoginPage()) {
           return this.navigation.toAfterLogin();
+        }
+      } else if (!Config.Users.authenticationRequired && !this.shareService.isSharing()) {
+        if (sessionEnded && this.navigation.hasNavigated()) {
+          this.navigation.toVisitorView();
         }
       } else {
         // before the first page, the guards send the user to the login page (with the url they opened)

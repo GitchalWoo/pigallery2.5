@@ -32,7 +32,7 @@ export class ShareGuard implements CanActivate {
     }
     const previousKey = this.authentication.user.value?.usedSharingKey;
     const differentShare = previousKey && previousKey !== key;
-    if (this.authentication.isAuthenticated() && !differentShare) {
+    if (this.authentication.hasSession() && !differentShare) {
       return true;
     }
     if (differentShare || !info.passwordProtected) {

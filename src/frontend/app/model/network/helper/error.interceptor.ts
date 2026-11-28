@@ -24,7 +24,7 @@ export class ErrorInterceptor implements HttpInterceptor {
    * logout() asks /user/me for the sharing session, so logging out on their error would loop.
    */
   private canLogOut(request: HttpRequest<unknown>): boolean {
-    return this.authenticationService.isAuthenticated() &&
+    return this.authenticationService.hasSession() &&
       !request.url.includes('/user/me') &&
       !request.url.includes('/login') &&
       !request.url.includes('/logout') &&

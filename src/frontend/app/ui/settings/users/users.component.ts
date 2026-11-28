@@ -2,12 +2,10 @@ import {Component, type OnInit, ViewChild, ChangeDetectionStrategy} from '@angul
 import {ModalDirective} from 'ngx-bootstrap/modal';
 import {type UserDTO, UserRoles} from '../../../../../common/entities/UserDTO';
 import {AuthenticationService} from '../../../model/network/authentication.service';
-import {NavigationService} from '../../../model/navigation.service';
 import {NotificationService} from '../../../model/notification.service';
 import {Utils} from '../../../../../common/Utils';
 import {ErrorCodes, ErrorDTO} from '../../../../../common/entities/Error';
 import {UsersSettingsService} from './users.service';
-import {SettingsService} from '../settings.service';
 import { NgClass } from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {NgIconComponent} from '@ng-icons/core';
@@ -58,19 +56,13 @@ export class UsersComponent implements OnInit {
 
   constructor(
     private authService: AuthenticationService,
-    private navigation: NavigationService,
     private userSettings: UsersSettingsService,
-    private settingsService: SettingsService,
     private notification: NotificationService
   ) {
   }
 
   ngOnInit(): void {
-    if (
-      !this.authService.isAuthenticated() ||
-      this.authService.user.value.role < UserRoles.Admin
-    ) {
-      this.navigation.toLogin();
+    if (!this.Enabled) {
       return;
     }
     this.userRoles = Utils.enumToArray(UserRoles)
@@ -125,7 +117,7 @@ export class UsersComponent implements OnInit {
   }
 
   get Enabled(): boolean {
-    return this.settingsService.settings.value.Users.authenticationRequired;
+    return this.authService.hasAccount() && this.authService.isAuthorized(UserRoles.Admin);
   }
 
 

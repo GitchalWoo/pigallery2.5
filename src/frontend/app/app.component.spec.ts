@@ -1,14 +1,15 @@
 import {BehaviorSubject} from 'rxjs';
 import {AppComponent} from './app.component';
-import {UserDTO} from '../../common/entities/UserDTO';
+import {UserDTO, UserRoles} from '../../common/entities/UserDTO';
+import {Config} from '../../common/config/public/Config';
 
 // #1306: the login page knows where to go back to
 describe('AppComponent', () => {
   const setUp = async (options: { navigated?: boolean, loginPage?: boolean } = {}) => {
-    const user = new BehaviorSubject<UserDTO>({name: 'u'} as UserDTO);
+    const user = new BehaviorSubject<UserDTO>({id: 1, name: 'u', role: UserRoles.Admin});
     const authenticationService = {
       user,
-      isAuthenticated: () => !!user.value,
+      hasSession: () => !!user.value?.id,
       loggedOutByUser: false
     };
     const navigation = {
@@ -18,6 +19,7 @@ describe('AppComponent', () => {
       url: () => '/gallery/deep/folder?p=1',
       toLogin: vi.fn().mockResolvedValue(true),
       toAfterLogin: vi.fn().mockResolvedValue(true),
+      toVisitorView: vi.fn(),
     };
     const shareService = {wait: () => Promise.resolve(), isSharing: () => false};
     const themeService = {init: vi.fn()};
@@ -57,5 +59,21 @@ describe('AppComponent', () => {
     user.next(null);
     expect(navigation.toLogin).not.toHaveBeenCalled();
     component.ngOnDestroy();
+  });
+
+  it('opens a clean visitor view once when the optional account session ends', async () => {
+    const original = Config.Users.authenticationRequired;
+    try {
+      Config.Users.authenticationRequired = false;
+      const {user, navigation, component} = await setUp();
+      const visitor = {name: 'Guest', role: UserRoles.Guest} as UserDTO;
+      user.next(visitor);
+      user.next(visitor);
+      expect(navigation.toVisitorView).toHaveBeenCalledOnce();
+      expect(navigation.toLogin).not.toHaveBeenCalled();
+      component.ngOnDestroy();
+    } finally {
+      Config.Users.authenticationRequired = original;
+    }
   });
 });

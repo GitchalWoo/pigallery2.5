@@ -13,7 +13,7 @@ describe('UsersComponent OIDC unlink', () => {
     const network = {deleteJson: vi.fn().mockResolvedValue(undefined), getJson: vi.fn().mockResolvedValue([remaining])};
     const service = new UsersSettingsService(network as unknown as NetworkService);
     const auth = {user: {value: current}} as unknown as AuthenticationService;
-    const component = new UsersComponent(auth, null, service, null, null);
+    const component = new UsersComponent(auth, service, null);
 
     expect(component.canUnlinkOidc(linked)).toBe(true);
     for (const blocked of [remaining, {...linked, id: current.id, name: current.name}, {...linked, role: UserRoles.Developer}]) {
@@ -32,8 +32,24 @@ describe('UsersComponent OIDC unlink', () => {
     const auth = {user: {value: {id: 1, name: 'manager', role: UserRoles.Admin}}} as unknown as AuthenticationService;
     const service = {unlinkOidc: vi.fn().mockRejectedValue(new Error('Failed'))} as unknown as UsersSettingsService;
     const notification = {error: vi.fn()};
-    const component = new UsersComponent(auth, null, service, null, notification as unknown as NotificationService);
+    const component = new UsersComponent(auth, service, notification as unknown as NotificationService);
     await component.unlinkOidc(user);
     expect(notification.error).toHaveBeenCalledWith('Could not unlink OIDC identity');
+  });
+
+  it('only loads the list for administrators with an account', () => {
+    const getUsers = vi.fn().mockResolvedValue([]);
+    const service = {getUsers} as unknown as UsersSettingsService;
+    for (const [hasAccount, role] of [[false, UserRoles.Admin], [true, UserRoles.User], [true, UserRoles.Admin]] as const) {
+      const auth = {
+        user: {value: {role}},
+        hasAccount: () => hasAccount,
+        isAuthorized: (minimumRole: UserRoles) => role >= minimumRole,
+      } as unknown as AuthenticationService;
+      const component = new UsersComponent(auth, service, null);
+      component.ngOnInit();
+      expect(component.Enabled).toBe(hasAccount && role >= UserRoles.Admin);
+    }
+    expect(getUsers).toHaveBeenCalledOnce();
   });
 });

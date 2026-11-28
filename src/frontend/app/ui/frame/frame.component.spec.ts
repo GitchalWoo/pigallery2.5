@@ -14,13 +14,16 @@ import {GalleryShareComponent} from '../gallery/share/share.gallery.component';
 import {UploaderService} from '../gallery/uploader/uploader.service';
 import {LanguageComponent} from '../language/language.component';
 import {FrameComponent} from './frame.component';
+import {Config} from '../../../../common/config/public/Config';
+import {NavigationService} from '../../model/navigation.service';
 
 describe('FrameComponent navbar', () => {
-  function render() {
+  function render(session = new BehaviorSubject({id: 1, role: UserRoles.Admin}), navigation = {toLogin: vi.fn().mockResolvedValue(true)}) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        {provide: AuthenticationService, useValue: {user: new BehaviorSubject({role: UserRoles.Admin})}},
+        {provide: AuthenticationService, useValue: {user: session, hasSession: () => !!session.value.id}},
+        {provide: NavigationService, useValue: navigation},
         {provide: NotificationService, useValue: {numberOfNotifications: new BehaviorSubject(0)}},
         {provide: QueryService, useValue: {getParams: () => ({})}},
         {provide: ThemeService, useValue: {toggleMode: vi.fn()}},
@@ -37,6 +40,32 @@ describe('FrameComponent navbar', () => {
     return fixture;
   }
 
+  it('shows a login action for a visitor and logout for an account with the same role', async () => {
+    const original = Config.Users.authenticationRequired;
+    try {
+      Config.Users.authenticationRequired = false;
+      const session = new BehaviorSubject({id: undefined as number, role: UserRoles.Admin});
+      const navigation = {toLogin: vi.fn().mockResolvedValue(true)};
+      const fixture = render(session, navigation);
+      const toggle = fixture.nativeElement.querySelector('#button-frame-menu') as HTMLButtonElement;
+      toggle.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const menu = document.querySelector('#dropdown-frame-menu');
+      const loginButton = Array.from(menu.querySelectorAll('button')).find(button => button.textContent.trim() === 'Log in');
+      expect(menu.textContent).not.toContain('Logout');
+      expect(loginButton).toBeTruthy();
+      loginButton.click();
+      expect(navigation.toLogin).toHaveBeenCalledWith('/');
+
+      session.next({id: 1, role: UserRoles.Admin});
+      fixture.detectChanges();
+      expect(menu.textContent).not.toContain('Log in');
+      expect(menu.textContent).toContain('Logout');
+    } finally {
+      Config.Users.authenticationRequired = original;
+    }
+  });
   it('leaves navbar search visible to assistive technology', () => {
     const navbar = (render().nativeElement as HTMLElement).querySelector<HTMLElement>('#navbarCollapse');
     expect(navbar.getAttribute('aria-hidden')).toBeNull();

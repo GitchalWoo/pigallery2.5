@@ -1762,7 +1762,7 @@ export class ClientUserConfig {
       uiResetNeeded: {server: true},
       name: $localize`Password protection`,
     },
-    description: $localize`Enables user management with login to password protect the gallery.`,
+    description: $localize`Requires visitors to log in. When disabled, visitors can browse with the default user right and still log in.`,
   })
   authenticationRequired: boolean = true;
 
@@ -1773,7 +1773,7 @@ export class ClientUserConfig {
       uiResetNeeded: {server: true},
       relevant: (c: any) => c.authenticationRequired === false
     },
-    description: $localize`Default user right when password protection is disabled.`,
+    description: $localize`Applies to visitors who browse without logging in.`,
   })
   unAuthenticatedUserRole: UserRoles = UserRoles.Admin;
 

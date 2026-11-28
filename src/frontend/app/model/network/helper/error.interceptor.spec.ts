@@ -5,7 +5,7 @@ import {ErrorCodes} from '../../../../../common/entities/Error';
 
 describe('ErrorInterceptor', () => {
   const setUp = (authenticated: boolean) => {
-    const authenticationService = {isAuthenticated: () => authenticated, logout: vi.fn().mockResolvedValue(undefined)};
+    const authenticationService = {hasSession: () => authenticated, logout: vi.fn().mockResolvedValue(undefined)};
     const navigationService = {toError: vi.fn(), toShareProblem: vi.fn().mockResolvedValue(true)};
     const shareService = {
       isSharing: vi.fn().mockReturnValue(false),
@@ -51,6 +51,7 @@ describe('ErrorInterceptor', () => {
     expect(authenticationService.logout).not.toHaveBeenCalled();
     const notLoggedIn = setUp(false);
     await notLoggedIn.fail('/api/gallery/content/', unauthorized(ErrorCodes.NOT_AUTHENTICATED));
+    await notLoggedIn.fail('/api/admin/settings', forbidden(ErrorCodes.NOT_AUTHORISED));
     expect(notLoggedIn.authenticationService.logout).not.toHaveBeenCalled();
   });
 

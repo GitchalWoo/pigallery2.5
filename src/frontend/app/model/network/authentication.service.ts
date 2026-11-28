@@ -6,9 +6,7 @@ import {LoginCredential} from '../../../../common/entities/LoginCredential';
 import {Config} from '../../../../common/config/public/Config';
 import {NetworkService} from './network.service';
 import {ErrorCodes, ErrorDTO} from '../../../../common/entities/Error';
-import {CookieNames} from '../../../../common/CookieNames';
 import {ShareService} from '../../ui/gallery/share.service';
-import {CookieService} from 'ngx-cookie-service';
 
 /* Injected config / user from server side */
 // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -21,39 +19,24 @@ export class AuthenticationService {
   public readonly user: BehaviorSubject<UserDTO>;
   // the user logged out (not: the session ended), so the login page does not take them back to where they were
   public loggedOutByUser = false;
+  private sessionVersion = 0;
+  private logoutRequest: Promise<void>;
 
   constructor(
     private userService: UserService,
     networkService: NetworkService,
-    private shareService: ShareService,
-    private cookieService: CookieService
+    private shareService: ShareService
   ) {
-    this.user = new BehaviorSubject(null);
-
-    // picking up session..
-    if (
-      this.isAuthenticated() === false &&
-      this.cookieService.get(CookieNames.session) != null
-    ) {
-      if (
-        typeof ServerInject !== 'undefined' &&
-        typeof ServerInject.user !== 'undefined'
-      ) {
-        this.user.next(ServerInject.user);
-      }
-      this.getSessionUser().catch(console.error);
-    } else {
-      if (Config.Users.authenticationRequired === false) {
-        this.user.next({
-          name: UserRoles[Config.Users.unAuthenticatedUserRole],
-          role: Config.Users.unAuthenticatedUserRole,
-        } as UserDTO);
-      }
-    }
+    // The server has already checked its HttpOnly session cookie when rendering the page.
+    this.user = new BehaviorSubject(typeof ServerInject === 'undefined'
+      ? this.visitor()
+      : ServerInject.user);
 
     networkService.addGlobalErrorHandler((error: ErrorDTO) => {
       if (error.code === ErrorCodes.NOT_AUTHENTICATED) {
-        this.user.next(null);
+        if (!this.logoutRequest) {
+          this.user.next(this.visitor());
+        }
         return true;
       }
       if (error.code === ErrorCodes.NOT_AUTHORISED) {
@@ -62,6 +45,8 @@ export class AuthenticationService {
       }
       return false;
     });
+
+    void this.getSessionUser();
 
     // TODO: refactor architecture remove shareService dependency
     window.setTimeout(() => {
@@ -73,6 +58,7 @@ export class AuthenticationService {
 
   public async login(credential: LoginCredential): Promise<UserDTO> {
     const user = await this.userService.login(credential);
+    this.sessionVersion++;
     this.loggedOutByUser = false;
     this.user.next(user);
     return user;
@@ -80,15 +66,23 @@ export class AuthenticationService {
 
   public async shareLogin(password: string): Promise<UserDTO> {
     const user = await this.userService.shareLogin(password);
+    this.sessionVersion++;
     this.user.next(user);
     return user;
   }
 
+  /** Whether the current visitor can enter the ordinary gallery routes. */
   public isAuthenticated(): boolean {
-    if (Config.Users.authenticationRequired === false) {
-      return true;
-    }
-    return !!this.user.value;
+    return !Config.Users.authenticationRequired || !!this.user.value;
+  }
+
+  public hasSession(): boolean {
+    const user = this.user.value;
+    return this.hasAccount() || !!user?.usedSharingKey;
+  }
+
+  public hasAccount(): boolean {
+    return typeof this.user.value?.id === 'number';
   }
 
   public isAuthorized(role: UserRoles): boolean {
@@ -108,25 +102,43 @@ export class AuthenticationService {
    * @param sessionEnded the session ended (e.g. a 401, also without an error code), so the login takes the user back
    * to the page; not when the user logs out or after an illegal move (NOT_AUTHORISED)
    */
-  public async logout(reason?: ErrorCodes, sessionEnded = reason !== undefined): Promise<void> {
+  public logout(reason?: ErrorCodes, sessionEnded = reason !== undefined): Promise<void> {
+    this.logoutRequest ??= this.endSession(reason, sessionEnded).finally(() => {
+      this.logoutRequest = null;
+    });
+    return this.logoutRequest;
+  }
+
+  private async endSession(reason: ErrorCodes, sessionEnded: boolean): Promise<void> {
     this.loggedOutByUser = !sessionEnded;
     await this.userService.logout();
+    this.sessionVersion++;
     await this.shareService.wait();
     const resumeSharing = this.shareService.isSharing() && reason !== ErrorCodes.NOT_AUTHENTICATED_SHARING;
     const publicSharing = resumeSharing ? await this.shareService.getPublicSharing() : null;
     if (publicSharing?.passwordProtected === false) {
       this.shareService.dropSharing();
     }
-    this.user.next(null);
     if (resumeSharing && this.shareService.isSharing()) {
+      this.user.next(null);
       await this.getSessionUser();
+    } else if (!this.shareService.isSharing() && Config.Users.authenticationRequired === false) {
+      const visitor = await this.getSessionUser();
+      if (!visitor) {
+        this.user.next(this.visitor());
+      }
+    } else {
+      this.user.next(null);
     }
   }
 
   public async getSessionUser(): Promise<UserDTO> {
+    const version = this.sessionVersion;
     try {
       const user = await this.userService.getSessionUser();
-      this.user.next(user);
+      if (version === this.sessionVersion) {
+        this.user.next(user ?? this.visitor());
+      }
       return user;
     } catch (error) {
       if (error?.code !== ErrorCodes.NOT_AUTHENTICATED_SHARING) {
@@ -134,5 +146,12 @@ export class AuthenticationService {
       }
       return null;
     }
+  }
+
+  private visitor(): UserDTO {
+    if (Config.Users.authenticationRequired || this.shareService.isSharing()) {
+      return null;
+    }
+    return {name: UserRoles[Config.Users.unAuthenticatedUserRole], role: Config.Users.unAuthenticatedUserRole} as UserDTO;
   }
 }

@@ -37,7 +37,7 @@ export class LoginComponent implements OnInit {
   constructor(
     private authService: AuthenticationService,
     private navigation: NavigationService,
-    route: ActivatedRoute
+    private route: ActivatedRoute
   ) {
     this.loginCredential = new LoginCredential();
     this.title = Config.Server.applicationTitle;
@@ -48,8 +48,10 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.authService.isAuthenticated()) {
+    if (this.authService.hasSession()) {
       this.navigation.toAfterLogin().catch(console.error);
+    } else if (this.route.snapshot?.data?.['defaultEntry']) {
+      this.navigation.toDefault().catch(console.error);
     }
   }
 

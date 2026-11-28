@@ -12,6 +12,7 @@ import { AdminGuard, AuthGuard } from './model/network/helper/auth.guard';
 import { ErrorComponent } from './ui/error/error.component';
 import {ShareGuard} from './model/network/helper/share.guard';
 import {NavigationService} from './model/navigation.service';
+import {Config} from '../../common/config/public/Config';
 
 export function galleryMatcherFunction(
   segments: UrlSegment[]
@@ -107,6 +108,13 @@ const routes: Routes = [
       ),
     canActivate: [ShareGuard],
     runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+  },
+  {
+    path: '',
+    pathMatch: 'full',
+    canMatch: [() => !Config.Users.authenticationRequired],
+    loadComponent: loadLoginComponent,
+    data: {defaultEntry: true},
   },
   { path: '', redirectTo: '/login', pathMatch: 'full' },
   {

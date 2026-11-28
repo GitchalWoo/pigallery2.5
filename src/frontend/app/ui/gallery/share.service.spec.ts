@@ -113,8 +113,7 @@ describe('AuthenticationService.logout of a sharing', () => {
       getPublicSharing: vi.fn().mockResolvedValue({passwordProtected}),
       dropSharing: vi.fn(() => { sharing = false; }),
     };
-    const cookieService = {get: (): string => null};
-    const service = new AuthenticationService(userService as any, networkService as any, shareService as any, cookieService as any);
+    const service = new AuthenticationService(userService as any, networkService as any, shareService as any);
     userService.getSessionUser.mockClear();
     return {service, userService, shareService};
   };
