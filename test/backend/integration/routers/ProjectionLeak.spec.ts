@@ -49,6 +49,11 @@ declare const it: any;
  * The same checks run for the guest of a sharing of 'shared folder/' (created by the admin): for the guest,
  * everything outside the shared folder is hidden, also visible.jpg.
  * The admin asks first, so the checks also cover the projected caches (one cache entry per projection).
+ *
+ * Folder covers (FI2): two visible folders whose admin cover is hidden content:
+ *  - 'cover parent/' has no media of its own, only the blocked 'cover parent/hidden child/deep.jpg'
+ *  - 'mixed folder/blocked.jpg' is hidden by the media block list; 'mixed folder/open sub/open.jpg' is visible
+ * Covers are cached per projection (ProjectedCacheManager), so they must never come from hidden content.
  */
 const tmpDescribe = describe;
 describe = DBTestHelper.describe();
@@ -60,9 +65,14 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
   const HIDDEN_DIR = 'private folder';
   const HIDDEN_KEYWORD = 'USA Road trip';
   const HIDDEN_ALBUM = 'album of Bambi';
+  const COVER_PARENT = 'cover parent';
+  const HIDDEN_CHILD = 'hidden child';
+  const MIXED_DIR = 'mixed folder';
+  const OPEN_SUB_DIR = 'open sub';
+  const HIDDEN_COVERS = ['deep.jpg', 'blocked.jpg'];
   // what should never reach the restricted user
-  const HIDDEN_FILES = ['secret.jpg', 'Portrait.jpg', 'video.mp4', 'track.gpx'];
-  const HIDDEN = [...HIDDEN_FILES, HIDDEN_DIR, HIDDEN_KEYWORD, 'Bambi', 'Joe'];
+  const HIDDEN_FILES = ['secret.jpg', 'Portrait.jpg', 'video.mp4', 'track.gpx', ...HIDDEN_COVERS];
+  const HIDDEN = [...HIDDEN_FILES, HIDDEN_DIR, HIDDEN_CHILD, HIDDEN_KEYWORD, 'Bambi', 'Joe'];
 
   type TestUser = Omit<UserDTO, 'id'>;
   const admin: TestUser = {name: 'test-admin', password: 'test-admin', role: UserRoles.Admin};
@@ -72,8 +82,14 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
     role: UserRoles.User,
     overrideAllowBlockList: true,
     blockQuery: {type: SearchQueryTypes.keyword, value: HIDDEN_KEYWORD, matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch,
-    blockDirectoryList: [{type: SearchQueryTypes.directory, value: HIDDEN_DIR, matchType: TextSearchQueryMatchTypes.exact_match} as DirectorySearch]
+    blockDirectoryList: [
+      {type: SearchQueryTypes.directory, value: HIDDEN_DIR, matchType: TextSearchQueryMatchTypes.exact_match} as DirectorySearch,
+      // an exact match blocks only this folder: its parent stays visible
+      {type: SearchQueryTypes.directory, value: COVER_PARENT + '/' + HIDDEN_CHILD, matchType: TextSearchQueryMatchTypes.exact_match} as DirectorySearch
+    ]
   };
+  // no lists: only the role differs from the admin
+  const guestUser: TestUser = {name: 'guest-user', password: 'guest-user', role: UserRoles.Guest};
   // the allow list covers the hidden folder too, but the block list wins
   const allowAndBlock: TestUser = {
     name: 'allow-and-block',
@@ -90,6 +106,9 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
   // the guest of a sharing of SHARED_DIR, without its subfolders; logs in with the password of the sharing (name: only the key of its agent)
   const sharingGuest: TestUser = {name: 'sharing guest', password: 'sharing-password', role: UserRoles.LimitedGuest};
   const restrictedGuest: TestUser = {...sharingGuest, name: 'preview-only guest'};
+  // guests of recursive sharings of COVER_PARENT, created by the admin and by the restricted user
+  const adminShareGuest: TestUser = {name: 'guest of the admin sharing', password: 'sharing-password', role: UserRoles.LimitedGuest};
+  const restrictedShareGuest: TestUser = {name: 'guest of the restricted sharing', password: 'sharing-password', role: UserRoles.LimitedGuest};
 
   // a query that matches every hidden media
   const hiddenQuery: ORSearchQuery = {
@@ -119,6 +138,12 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
     fs.writeFileSync(path.join(folder, HIDDEN_DIR, 'track.gpx'),
       '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="test"><trk><trkseg>' +
       '<trkpt lat="37.7" lon="-122.4"></trkpt><trkpt lat="34.0" lon="-118.2"></trkpt></trkseg></trk></gpx>');
+    fs.mkdirSync(path.join(folder, COVER_PARENT, HIDDEN_CHILD), {recursive: true});
+    fs.copyFileSync(path.join(assets, 'orientation/Portrait_1.jpg'), path.join(folder, COVER_PARENT, HIDDEN_CHILD, 'deep.jpg'));
+    fs.mkdirSync(path.join(folder, MIXED_DIR, OPEN_SUB_DIR), {recursive: true});
+    // same keyword as secret.jpg: hidden by the media block list
+    fs.copyFileSync(path.join(assets, 'edge_case_exif_data/before_epoch.jpg'), path.join(folder, MIXED_DIR, 'blocked.jpg'));
+    fs.copyFileSync(path.join(assets, 'exiftool.jpg'), path.join(folder, MIXED_DIR, OPEN_SUB_DIR, 'open.jpg'));
   };
 
   let server: Server;
@@ -155,8 +180,12 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
     await om.IndexingManager.indexDirectory(HIDDEN_DIR, true);
     await om.IndexingManager.indexDirectory(SHARED_DIR, true);
     await om.IndexingManager.indexDirectory(path.join(SHARED_DIR, SHARED_SUB_DIR), true);
+    await om.IndexingManager.indexDirectory(COVER_PARENT, true);
+    await om.IndexingManager.indexDirectory(path.join(COVER_PARENT, HIDDEN_CHILD), true);
+    await om.IndexingManager.indexDirectory(MIXED_DIR, true);
+    await om.IndexingManager.indexDirectory(path.join(MIXED_DIR, OPEN_SUB_DIR), true);
     await om.AlbumManager.addSavedSearch(HIDDEN_ALBUM, {type: SearchQueryTypes.person, value: 'Bambi'} as TextSearch);
-    for (const user of [admin, restricted, allowAndBlock]) {
+    for (const user of [admin, restricted, allowAndBlock, guestUser]) {
       await om.UserManager.createUser(Utils.clone(user) as UserDTO);
       const agent = request.agent(server.Server);
       const res = await agent.post(Config.Server.apiPath + '/user/login')
@@ -182,6 +211,25 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
       sharing.body.result.sharingKey).send({password: sharingGuest.password});
     expect(guestLogin.body.error, 'guest login').to.equal(null);
     agents[sharingGuest.name] = guestAgent;
+    csrfTokens[sharingGuest.name] = RouteTestingHelper.getCsrfToken(guestLogin);
+
+    // recursive sharings of COVER_PARENT: the guest inherits the lists of the creator
+    for (const [creator, guest] of [[admin, adminShareGuest], [restricted, restrictedShareGuest]] as const) {
+      const share = await agents[creator.name].post(Config.Server.apiPath + '/share/')
+        .set(CustomHeaders.csrfToken, csrfTokens[creator.name]).send({
+          createSharing: {
+            valid: 60 * 60 * 1000,
+            password: guest.password,
+            directoryQuery: {type: SearchQueryTypes.directory, value: COVER_PARENT + '/*', matchType: TextSearchQueryMatchTypes.globMatch}
+          }
+        });
+      expect(share.body.error, 'creating the sharing of ' + creator.name).to.equal(null);
+      const agent = request.agent(server.Server);
+      const login = await agent.post(Config.Server.apiPath + '/share/login?' + QueryParams.gallery.sharingKey_query + '=' +
+        share.body.result.sharingKey).send({password: guest.password});
+      expect(login.body.error, 'login of ' + guest.name).to.equal(null);
+      agents[guest.name] = agent;
+    }
   });
 
   after(async () => {
@@ -362,7 +410,7 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
       name: 'search',
       leaks: async (u) => hiddenInResult(await get(u, '/search/' + q(hiddenQuery)))
     },
-    ...['Bam', 'Jo', 'secr', 'Portr', 'USA R', 'priv'].map(text => ({
+    ...['Bam', 'Jo', 'secr', 'Portr', 'USA R', 'priv', 'hidden ch', 'deep', 'blocked'].map(text => ({
       name: 'autocomplete of "' + text + '"',
       leaks: async (u: TestUser) => hiddenInResult(await get(u, '/autocomplete/' + encodeURIComponent(text)))
     })),
@@ -389,6 +437,24 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
           ...(album!.cache?.cover ? ['cover: ' + album!.cache.cover.name] : []),
         ];
       }
+    },
+    {
+      name: 'folder covers (root listing)',
+      leaks: async (u) => hiddenInResult(await get(u, '/gallery/content/'), HIDDEN_COVERS)
+    },
+    {
+      name: 'folder covers (listing of a parent of a blocked folder)',
+      leaks: async (u) => hiddenInResult(await get(u, '/gallery/content/' + encodeURIComponent(COVER_PARENT)), [HIDDEN_CHILD, 'deep.jpg'])
+    },
+    {
+      name: 'folder covers (search)',
+      leaks: async (u) => hiddenInResult(await get(u, '/search/' + q({
+        type: SearchQueryTypes.OR,
+        list: [
+          {type: SearchQueryTypes.directory, value: COVER_PARENT} as TextSearch,
+          {type: SearchQueryTypes.directory, value: MIXED_DIR} as TextSearch,
+        ]
+      } as ORSearchQuery)), [HIDDEN_CHILD, ...HIDDEN_COVERS])
     },
     {
       name: 'zip',
@@ -431,6 +497,85 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
       expect(await check.leaks(sharingGuest), 'what the sharing guest sees').to.be.empty;
     });
   }
+
+  describe('folder covers', () => {
+    const listing = (u: TestUser, dir = ''): Promise<Response> => get(u, '/gallery/content/' + encodeURIComponent(dir));
+
+    it('should fall back to visible media and not reuse the cover cached for another projection', async () => {
+      // the restricted user fills its cache first this time
+      await ObjectManagers.getInstance().CoverManager.resetCovers();
+      for (const u of [restricted, admin, restricted]) {
+        const res = await listing(u);
+        expect(json(res).error, u.name).to.equal(null);
+        if (u === admin) {
+          expect(hiddenInResult(res, HIDDEN_COVERS), 'the admin covers').to.have.members(HIDDEN_COVERS);
+        } else {
+          expect(hiddenInResult(res, HIDDEN_COVERS), 'the covers of the restricted user').to.be.empty;
+          // the cover of the mixed folder comes from its visible subfolder, so the covers were computed
+          expect(hiddenInResult(res, ['open.jpg']), 'the fallback cover').to.deep.equal(['open.jpg']);
+        }
+      }
+    });
+
+    it('should not take the cover of a shared folder from a folder the sharing creator cannot see', async () => {
+      const adminView = await listing(adminShareGuest, COVER_PARENT);
+      expect(json(adminView).error).to.equal(null);
+      expect(hiddenInResult(adminView, [HIDDEN_CHILD, 'deep.jpg']), 'the guest of the admin sharing (the check works)')
+        .to.have.members([HIDDEN_CHILD, 'deep.jpg']);
+
+      const restrictedView = await listing(restrictedShareGuest, COVER_PARENT);
+      expect(json(restrictedView).error).to.equal(null);
+      expect(hiddenInResult(restrictedView, [HIDDEN_CHILD, 'deep.jpg']), 'the guest of the restricted sharing').to.be.empty;
+      const child = await listing(restrictedShareGuest, COVER_PARENT + '/' + HIDDEN_CHILD);
+      expect(child.status).to.equal(404);
+      expect(json(child).error).to.have.property('code', ErrorCodes.DIRECTORY_NOT_FOUND);
+      expect(servedFile(await get(restrictedShareGuest, '/gallery/content/' + encodeURIComponent(COVER_PARENT) + '/' +
+        encodeURIComponent(HIDDEN_CHILD) + '/deep.jpg/icon')), 'the cover thumbnail').to.be.empty;
+    });
+  });
+
+  describe('album delete', () => {
+    const albumId = async (name: string): Promise<number> => {
+      const albums = json(await get(admin, '/albums')).result as AlbumBaseDTO[];
+      return albums.find(a => a.name === name)?.id;
+    };
+    const del = (u: TestUser, id: number) => agents[u.name].delete(Config.Server.apiPath + '/albums/' + id)
+      .set(CustomHeaders.csrfToken, csrfTokens[u.name] || '');
+
+    for (const u of [restricted, guestUser, sharingGuest]) {
+      it('should not let a ' + UserRoles[u.role] + ' (' + u.name + ') delete an album', async () => {
+        const id = await albumId(HIDDEN_ALBUM);
+        expect(id, 'the album exists').to.be.a('number');
+        expect(csrfTokens[u.name], 'a CSRF token, so the role is what is refused').to.not.be.empty;
+        const res = await del(u, id);
+        expect(res.status).to.equal(403);
+        expect(res.body.error.code).to.equal(ErrorCodes.NOT_AUTHORISED);
+        expect(res.body.error.message || '', 'refused by the role, not by the CSRF check').to.not.contain('CSRF');
+        expect(await albumId(HIDDEN_ALBUM), 'the album still exists').to.equal(id);
+      });
+    }
+
+    it('should not let a visitor who is not logged in delete an album', async () => {
+      const id = await albumId(HIDDEN_ALBUM);
+      const agent = request.agent(server.Server);
+      // closing an agent stops the server: it is closed with the others in after()
+      agents['anonymous'] = agent;
+      const res = await agent.delete(Config.Server.apiPath + '/albums/' + id);
+      expect(res.status).to.be.oneOf([401, 403]);
+      expect(await albumId(HIDDEN_ALBUM), 'the album still exists').to.equal(id);
+    });
+
+    it('should let the admin delete an album (the requests above can work)', async () => {
+      await ObjectManagers.getInstance().AlbumManager.addSavedSearch('deletable album',
+        {type: SearchQueryTypes.file_name, value: 'visible.jpg'} as TextSearch);
+      const id = await albumId('deletable album');
+      expect(id).to.be.a('number');
+      const res = await del(admin, id);
+      expect(res.status).to.equal(200);
+      expect(await albumId('deletable album')).to.equal(undefined);
+      expect(await albumId(HIDDEN_ALBUM), 'the other album stays').to.be.a('number');
+    });
+  });
 
   describe('sharing guest', () => {
     // so the checks above can't pass because the guest's session does not work
