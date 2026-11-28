@@ -3,7 +3,8 @@
 Plan of 2026-11-28 for the work after the upstream port queue (P01–P17) was emptied. It has two parts:
 
 - **FI packs**: the [Fork-Inclusions](Fork-Inclusions.md) candidates that still need work.
-- **S packs**: the parts of the upstream stack PRs (#1220–#1303) that the fork skipped but can still use. S0 (strict TypeScript) was added later the same day with first priority. The ledger had marked them **Obsolete / Skipped**; the commits listed here are now **Planned** there.
+- **S packs**: the parts of the upstream stack PRs (#1220–#1303) that the fork skipped but can still use. S0 (strict TypeScript) was added later the same day with first priority.
+- **U packs**: upstream fixes the fork missed because they sat in skipped commits, found by an audit on 2026-11-28 (below). The ledger had marked them **Obsolete / Skipped**; the commits listed here are now **Planned** there.
 
 The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branch per pack (`fork/<pack>-<topic>` for FI packs, `port/upstream-<pack>-<topic>` for S packs), an impact report and user approval before code changes, Mocha on SQLite and MariaDB for backend changes, Vitest for frontend changes, Cypress where the UI changes, `ng lint` with 0 errors, and container verification for runtime or Docker changes. Packs done one after another may go into **one PR to `master`** (CI only runs on PRs to `master`). Upstream commits used in an S pack get `cherry-pick -x` or an `adapted from` trailer, and the ledger row moves to **Ported**.
 
@@ -18,6 +19,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Content-Security-Policy | **Part of FI1.** | User decision. Start as `Content-Security-Policy-Report-Only`, then enforce in the same pack once the browser checks pass. |
 | Node 26 | **Move everything to Node 26** (development, CI and Docker images) once the tests pass on it. | User decision. Node 26 became LTS in October 2026. Upstream supports `^24.15.0 \|\| ^26.12.0` and builds its images on Node 26 (#1295). |
 | Strict TypeScript | **Do it first** (S0). | User decision after upstream PR #1433: a validator that compiled in the fork failed upstream's strict build (a signal checked without being called, `null` returned as `ValidationErrors`). The fork skipped upstream's strict commits of #1301 as typing only, so its compiler misses null and `undefined` bugs that upstream's catches, and fork code offered upstream can fail there. |
+| Skipped upstream changes with user-visible impact | **Port them as U packs**, one PR each. | Audit of 2026-11-28: the upstream commits up to the watermark that change `src/` and have no port trailer in the fork (148). Most are framework work covered by S1–S4 or came with fork PR #45. P15 swept the runtime hunks of only some stack PRs; #1272, #1275 and #1299 were not swept, and the translation updates were skipped as translation-only although the fork's own files lack those translations. |
 | Zoneless | **Do it** (S4). | User decision: upstream has been zoneless since #1272 (`d2a4b3b8`), so future upstream frontend ports conflict less when the fork works the same way. Supersedes the F7 evaluation that kept Zone.js. |
 | `inject()` instead of constructor injection | **Skip.** | Style only; `prefer-inject` stays off. |
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
@@ -31,6 +33,8 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Pack | Topic | Size | Depends on | Security review |
 | --- | --- | --- | --- | --- |
 | S0 | Strict TypeScript and type-aware lint, as upstream | L | — | — |
+| U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
+| U2 | Translations from upstream's `.xlf` files | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
 | FI2 | Access regression tests (album delete, covers) | S | — | **Yes** |
 | FI3 | Thumbnail processing limits | S–M | — | Resource limits |
@@ -42,7 +46,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4a | Signals for shared state (zoneless plan phases 0–5) | L | S3 | — |
 | S4b | Zoneless cutover (phase 6) | M | S4a | — |
 
-Suggested order: **S0 first**, then FI2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI and S tracks do not depend on each other. S0 goes first because every later pack adds code that would otherwise need fixing again under strict.
+Suggested order: **S0 first**, then U1 → U2 → FI2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S and U tracks do not depend on each other. S0 goes first because every later pack adds code that would otherwise need fixing again under strict. U1 and U2 are small, user-visible fixes; each gets its own PR.
 
 ---
 
@@ -174,13 +178,53 @@ Branch `port/upstream-s4a-signals` (may be split per phase). Follows [ZONELESS_M
 Branch `port/upstream-s4b-zoneless`. Adapted from `d2a4b3b8` (#1248).
 
 - `provideZonelessChangeDetection()`, remove `zone.js` from the polyfills and dependencies.
+- `provideBrowserGlobalErrorListeners()` (adapted from `0724813b`, #1266 via #1275): without Zone.js, Angular no longer sees errors thrown outside its own callbacks unless these listeners are provided.
 - Gates: full Vitest suite, `npm run build-en`, full Cypress suite (including `bootstrap.cy.ts` for the date and time pickers), and browser checks of thumbnail loading, Timeline scrolling and Back restore, lightbox navigation and slideshow, uploads, map and settings.
 - Update AGENTS.md (Angular 22 notes), [Upstream-Porting.md](Upstream-Porting.md) (frontend component row), [Techdebt.md](Techdebt.md) F7 and the zoneless plan's status.
 
 ---
 
-## 5. Done when
+## 5. U packs (upstream fixes missed by skip decisions)
+
+### U1 — Search query builder Add icon (S)
+
+Branch `port/upstream-u1-add-icon`. Adapted from `2372ee00` (#1272, not swept in P15).
+
+- `query-entry.search.gallery.component.html` binds `[name]="'ionAddOutline'+id"`, a name that is never registered, so the query builder's **Add** button has no icon. Use `name="ionAddOutline"`. Upstream added a Vitest spec for it; adapt it to the fork's setup.
+- Extend `test/common/unit/TemplateIcons.spec.ts` so it fails on an icon name built from a string and another value (`'ion…' +`). Today it only checks whole literals, which is why it missed this one. It is the only such binding in the fork (checked 2026-11-28).
+- Gates: Vitest, Mocha `Frontend icons`, `ng lint`, `npm run build-en`; check the Add button in the search query builder in a browser.
+
+### U2 — Translations from upstream (M)
+
+Branch `port/upstream-u2-translations`. Replaces the earlier skip of upstream's translation-only commits (ledger, **Obsolete / Skipped**).
+
+The fork's `.xlf` files show English for many strings that upstream has translated (measured 2026-11-28 on the fork's master and upstream `9cf64ad0`; "English" means target equals source):
+
+| Locale | English in the fork | Translation in upstream (same ID and same English source) | English in upstream |
+| --- | --- | --- | --- |
+| pl | 640 of 895 | 597 | 18 |
+| de | 570 | 520 | 28 |
+| fr | 613 | 553 | 39 |
+| es | 646 | 606 | 16 |
+| it | 662 | 601 | 37 |
+| ru | 727 | 682 | 16 |
+| pt-br | 765 | 711 | 26 |
+| ro | 718 | 661 | 29 |
+| sv | 650 | 599 | 26 |
+| id | 618 | 564 | 30 |
+| nl | 335 | 281 | 34 |
+| da | 293 | 240 | 32 |
+| sk | 271 | 229 | 19 |
+| cn | 272 | 238 | 12 |
+| hu | 228 | 195 | 16 |
+
+- Add a script under `scripts/` that copies the upstream `<target>` for every trans-unit whose ID **and** English source match the fork's, and whose fork target is still the English source. It never overwrites a fork translation and never touches fork-only units. Keep the placeholders (`<x id=…/>`) as upstream has them, and check that every copied target has the same placeholders as its source.
+- The rest (fork-only strings and strings the fork reworded) stay English; machine-translating them with the fork's `xlf-google-translate` setup is optional and goes in a separate commit.
+- Gates: `npm run build` (all 16 locales), a Vitest/Mocha check that each locale keeps its placeholders, and a browser look at the Polish settings and gallery pages.
+- Record the source (upstream commit of the `.xlf` files) in the PR and in the ledger.
+
+## 6. Done when
 
 - Every FI row in [Fork-Inclusions.md](Fork-Inclusions.md) is closed or has a recorded decision.
-- Every S commit in the ledger's **Planned** section is **Ported** or moved back to **Obsolete / Skipped** with a reason.
+- Every S and U commit in the ledger's **Planned** section is **Ported** or moved back to **Obsolete / Skipped** with a reason.
 - `node scripts/upstream-status.mjs --fetch --check` passes.

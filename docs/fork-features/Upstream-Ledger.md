@@ -69,6 +69,9 @@ On 2026-11-28 these commits of the stack PRs, previously skipped, were reopened 
 | `d2a4b3b8` ([#1272](https://github.com/bpatrik/pigallery2/pull/1272)) | Zoneless change detection | S4b |
 | `10475fca`, `8d178692`, `a32cac79`, `e051726f`, `240d31b0`, `57840980`, `41b5be03`, `8431eb7c`, `63ef0332`, `fe289501` ([#1301](https://github.com/bpatrik/pigallery2/pull/1301): #1287, #1292, #1293, #1294) | Strict TypeScript (`strictNullChecks`, `strictPropertyInitialization`, unknown catch variables, `strict`), `noPropertyAccessFromIndexSignature`, `node:` imports, type-aware lint and `no-explicit-any` as an error. Reopened on 2026-11-28 after upstream PR #1433 failed upstream's strict build. **First priority.** | S0 |
 | `5496711a`, `c130fa7c`, `19a6d925`, `22fae144`, `7304b2fc`, `dc075edc`, `9fb6ee41`, `a7de6637`, `50ddc912` (#1249), `98977646` (#1266), merged with [#1275](https://github.com/bpatrik/pigallery2/pull/1275) | Frontend `strictNullChecks` per area and the TypeScript flags of a new Angular project. | S0 |
+| `2372ee00` ([#1272](https://github.com/bpatrik/pigallery2/pull/1272)) | Search query builder Add icon (not swept in P15; found by the 2026-11-28 audit). | U1 |
+| `573d26d9`, `05b85d27`, `c554295a`, `69c4e894`, `342c3990`, `b54f951f`, `135f6930`, `786428fd`, `abca752c`, `94b9eee2`, `67706f08`, `9f79f90f`, `93e44868`, `4967cedd`, `09d710b8`, `dad6e63a`, `667795bf` and the translation hunks of other upstream commits | Upstream translations of strings the fork shares: copied per trans-unit from upstream's `.xlf` files, not by cherry-pick. | U2 |
+| `0724813b` (#1266, merged with [#1275](https://github.com/bpatrik/pigallery2/pull/1275)) | `provideBrowserGlobalErrorListeners()` for zoneless change detection. | S4b |
 
 ---
 
@@ -167,4 +170,4 @@ The planned queue gives each open item its pack. Update the selective PR rows wh
 | `1ce8b347`, `97c1946b`, `52fa08aa`, `b68d9106`, `9b2cb664` | Upstream CI stages, test credentials and reporting conventions. |
 | `c622ca96`, `2d3bcb2d`, `ce8d0c93`, `9234ba24`, `d62a4299`, `e92fe158`, `fc0ddfe8`, `b8283858`, `8a242f13`, `20d77a48`, `5619b2a4` | Upstream contributor and agent instructions. This fork maintains its own guide. |
 | #1406, #1407, `3efcea85`, `e062a0d4`, `8db90ffa`, `1cf4a425`, `e2abb5e3`, `f7c5a394`, `cf3c5e2b` | Upstream releases, checklists, screenshot recording and GPS edits to upstream demo photos. |
-| `573d26d9`, `05b85d27`, `c554295a`, `69c4e894`, `342c3990`, `b54f951f`, `135f6930`, `786428fd`, `abca752c`, `94b9eee2`, `67706f08`, `9f79f90f`, `93e44868`, `4967cedd`, `09d710b8`, `dad6e63a`, `667795bf` | Translation-only updates for upstream strings. |
+| `573d26d9`, `05b85d27`, `c554295a`, `69c4e894`, `342c3990`, `b54f951f`, `135f6930`, `786428fd`, `abca752c`, `94b9eee2`, `67706f08`, `9f79f90f`, `93e44868`, `4967cedd`, `09d710b8`, `dad6e63a`, `667795bf` | Translation-only updates for upstream strings. **Reopened as U2** (2026-11-28): the fork's own files lack these translations; U2 copies them per trans-unit. |
