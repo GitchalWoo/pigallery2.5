@@ -21,6 +21,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Strict TypeScript | **Do it first** (S0). | User decision after upstream PR #1433: a validator that compiled in the fork failed upstream's strict build (a signal checked without being called, `null` returned as `ValidationErrors`). The fork skipped upstream's strict commits of #1301 as typing only, so its compiler misses null and `undefined` bugs that upstream's catches, and fork code offered upstream can fail there. |
 | Skipped upstream changes with user-visible impact | **Port them as U packs**, one PR each. | Audit of 2026-11-28: the upstream commits up to the watermark that change `src/` and have no port trailer in the fork (148). Most are framework work covered by S1–S4 or came with fork PR #45. P15 swept the runtime hunks of only some stack PRs; #1272, #1275 and #1299 were not swept, and the translation updates were skipped as translation-only although the fork's own files lack those translations. |
 | Zoneless | **Do it** (S4). | User decision: upstream has been zoneless since #1272 (`d2a4b3b8`), so future upstream frontend ports conflict less when the fork works the same way. Supersedes the F7 evaluation that kept Zone.js. |
+| Grid size menu on the Timeline | **Add it** (UX1), next after S0, reusing the existing components. | User request of 2026-11-29: the Timeline should offer the same grid size menu as the folder and search pages, on the right side. |
 | `inject()` instead of constructor injection | **Skip.** | Style only; `prefer-inject` stays off. |
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
 | Same-path thumbnail refresh (upstream issue #1178) | **Not planned.** | User decision: not this deployment's case. The [Derivative Cache Freshness plan](Derivative-Cache-Freshness-and-Regeneration-Plan.md) stays a proposal. |
@@ -33,6 +34,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Pack | Topic | Size | Depends on | Security review |
 | --- | --- | --- | --- | --- |
 | S0 | Strict TypeScript and type-aware lint, as upstream | L | — | — |
+| UX1 | Grid size menu on the Timeline | S–M | S0 | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
@@ -46,7 +48,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4a | Signals for shared state (zoneless plan phases 0–5) | L | S3 | — |
 | S4b | Zoneless cutover (phase 6) | M | S4a | — |
 
-Suggested order: **S0 first**, then U1 → U2 → FI2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S and U tracks do not depend on each other. S0 goes first because every later pack adds code that would otherwise need fixing again under strict. U1 and U2 are small, user-visible fixes; each gets its own PR.
+Suggested order: **S0 first**, then UX1 → U1 → U2 → FI2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S and U tracks do not depend on each other. S0 goes first because every later pack adds code that would otherwise need fixing again under strict. U1 and U2 are small, user-visible fixes; each gets its own PR. UX1 is next after S0 by user decision (2026-11-29), so its new code is written under strict.
 
 ---
 
@@ -223,7 +225,25 @@ The fork's `.xlf` files show English for many strings that upstream has translat
 - Gates: `npm run build` (all 16 locales), a Vitest/Mocha check that each locale keeps its placeholders, and a browser look at the Polish settings and gallery pages.
 - Record the source (upstream commit of the `.xlf` files) in the PR and in the ledger.
 
-## 6. Done when
+## 6. UX packs (fork features)
+
+### UX1 — Grid size menu on the Timeline (S–M)
+
+Branch `fork/ux1-timeline-grid-size`. User request of 2026-11-29: the Timeline gets the grid size menu of the folder and search pages, on the right side. **Reuse the existing components and styles; add only what the Timeline lacks.**
+
+Today the menu is written inline in the gallery navigator ([navigator.gallery.component.html](../../src/frontend/app/ui/gallery/navigator/navigator.gallery.component.html), the `Grid size` dropdown). The size lives in the root `GalleryNavigatorService.girdSize`, which the shared `GalleryGridComponent` already follows on the Timeline too. `setGridSize()` saves the size for the current folder or search (`GalleryCacheService`, `GRID_SIZE:` keys). On the Timeline that content is still the last opened folder, so reusing the menu unchanged would save the Timeline's choice for that folder.
+
+| Item | Reuse | Add or change |
+| --- | --- | --- |
+| Menu | The dropdown markup, `GridSizeIconComponent`, the `stringifyGridSize` pipe, the `btn-navigator` / `sorting-grouping-item` classes and the active/default highlighting | Move the dropdown into one standalone grid size menu component (current size, default flag, size change output). The gallery navigator uses it with no visible change; its Vitest spec keeps passing. Move only the CSS the menu needs into the new component. |
+| Timeline bar | The frame's `navbar-appendix` slot and the shared `collection-navbar` class, as on the Albums page (`albums.component.html`): it already has the Classic and Prism styles and the frame's auto-hide/sticky behavior | `<div navbar-appendix class="collection-navbar">` in `timeline.component.html`, with the "Timeline" title on the left and the menu on the right (`ms-auto`, like the Faces bar). Keep it clear of the scrubber rail on the right edge. |
+| Saved size | `GalleryNavigatorService` and `GalleryCacheService` | A Timeline key next to the folder and search keys (e.g. `GRID_SIZE:timeline`) and a way for the Timeline to read and set its size through the service, without writing the last folder's key. Returning to a folder or search must show that view's own size again; if the content stream does not emit again on return, restore the size when the gallery route is entered. |
+| Grid | `GalleryGridComponent.keepFirstVisibleMedia()` and the Timeline's `keepContentAnchor` | Check that a size change keeps the same photo on screen, also next to grey placeholder days and while the scrubber is in use. |
+| Labels | The existing `EnumTranslations` strings | None. U2 brings upstream's Polish (and other) translations of "Grid size" and the five sizes; check them in the Polish build. |
+
+Tests: Vitest for the menu component (render, active item, output), for the navigator still using it, and for the Timeline's saved size (default, saved, not written to a folder key). Cypress: change the size on the Timeline, open a folder and come back; each view keeps its own size, also after a reload. Gates: `ng lint` (template accessibility: the items stay buttons), `npm run build-en`, the Classic and Prism themes at phone and desktop width.
+
+## 7. Done when
 
 - Every FI row in [Fork-Inclusions.md](Fork-Inclusions.md) is closed or has a recorded decision.
 - Every S and U commit in the ledger's **Planned** section is **Ported** or moved back to **Obsolete / Skipped** with a reason.
