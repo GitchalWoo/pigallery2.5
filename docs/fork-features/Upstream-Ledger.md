@@ -76,6 +76,16 @@ No deferred items.
 
 ---
 
+## Fork fixes offered upstream
+
+Fixes made in the fork for bugs that upstream still has. Update the status when the upstream PR is opened, merged or closed; once upstream merges it, the next survey records its commit as obsolete (already in the fork).
+
+| Fork PR | Summary | Upstream PR | Status |
+| --- | --- | --- | --- |
+| [#75](https://github.com/GitchalWoo/pigallery2.5/pull/75) | Empty optional settings blocked saving ("Can't save: invalid form."): `Server.Log.file` (from upstream `d80050bb`, P01) and the SMTP `host`/`user`/`password` (upstream since 2023) lacked `uiOptional`. Adds a `Config UI` test for empty defaults and makes the sorting-method entry validate its value. | [#1433](https://github.com/bpatrik/pigallery2/pull/1433) | Open (2026-11-28). Bug present in upstream master at `9cf64ad0`. |
+
+---
+
 ## Obsolete / Skipped
 
 Items reviewed and intentionally **not** ported (so future sweeps do not re-evaluate them):
