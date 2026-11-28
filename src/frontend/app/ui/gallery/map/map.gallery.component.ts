@@ -3,7 +3,7 @@ import {type PhotoDTO} from '../../../../../common/entities/PhotoDTO';
 import {type Dimension, type IRenderable} from '../../../model/IRenderable';
 import {GalleryMapLightboxComponent} from './lightbox/lightbox.map.gallery.component';
 import {type FileDTO} from '../../../../../common/entities/FileDTO';
-import {MapService} from './map.service';
+import {MAP_TILE_REFERRER_POLICY, MapService} from './map.service';
 import {Config} from '../../../../../common/config/public/Config';
 import {type LatLngLiteral, Map, type MapOptions, Marker, marker, tileLayer, TileLayer} from 'leaflet';
 import {ThemeService} from '../../../model/theme.service';
@@ -58,10 +58,12 @@ export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
     this.layers = {
       'light': tileLayer(this.mapService.MapLayer.url, {
         attribution: this.mapService.ShortAttributions,
+        referrerPolicy: MAP_TILE_REFERRER_POLICY,
       }),
       'dark':
         tileLayer(this.mapService.DarkMapLayer.url, {
           attribution: this.mapService.ShortAttributions,
+          referrerPolicy: MAP_TILE_REFERRER_POLICY,
         })
     };
     if (this.themeService.darkMode.value) {

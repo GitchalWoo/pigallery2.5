@@ -1259,6 +1259,33 @@ export class ServerMediaConfig extends ClientMediaConfig {
   Photo: ServerPhotoConfig = new ServerPhotoConfig();
 }
 
+export enum CSPMode {
+  off = 0,
+  'report-only' = 1,
+  enforce = 2,
+}
+
+@SubConfigClass({softReadonly: true})
+export class CSPExtraOriginsConfig {
+  @ConfigProperty({arrayType: 'string', tags: {name: 'Image origins'}, description: 'Additional HTTP(S) origins allowed to serve images.'})
+  imageOrigins: string[] = [];
+
+  @ConfigProperty({arrayType: 'string', tags: {name: 'Script origins'}, description: 'Additional HTTP(S) origins allowed to serve scripts.'})
+  scriptOrigins: string[] = [];
+
+  @ConfigProperty({arrayType: 'string', tags: {name: 'Stylesheet origins'}, description: 'Additional HTTP(S) origins allowed to serve stylesheets.'})
+  styleOrigins: string[] = [];
+
+  @ConfigProperty({arrayType: 'string', tags: {name: 'Font origins'}, description: 'Additional HTTP(S) origins allowed to serve fonts.'})
+  fontOrigins: string[] = [];
+
+  @ConfigProperty({arrayType: 'string', tags: {name: 'Connection origins'}, description: 'Additional HTTP(S) origins allowed for network requests.'})
+  connectOrigins: string[] = [];
+
+  @ConfigProperty({arrayType: 'string', tags: {name: 'Media origins'}, description: 'Additional HTTP(S) origins allowed to serve audio and video.'})
+  mediaOrigins: string[] = [];
+}
+
 @SubConfigClass({softReadonly: true})
 export class ServerServiceConfig extends ClientServiceConfig {
   @ConfigProperty({
@@ -1287,9 +1314,21 @@ export class ServerServiceConfig extends ClientServiceConfig {
       priority: ConfigPriority.underTheHood,
       githubIssue: 1014
     },
-    description: $localize`Should the backend trust proxies to extract remote Client IP. See express docs, for valid values: https://expressjs.com/en/guide/behind-proxies.html`,
+    description: 'Which reverse proxies may supply the client IP and the external protocol and host. See https://expressjs.com/en/guide/behind-proxies.html for valid values.',
   })
   trustProxy: string = 'false';
+
+  @ConfigProperty({tags: {name: 'Browser security headers', priority: ConfigPriority.underTheHood}, description: 'Send the baseline browser security headers.'})
+  securityHeaders: boolean = true;
+
+  @ConfigProperty({tags: {name: 'HSTS', priority: ConfigPriority.underTheHood}, description: 'Send Strict-Transport-Security on HTTPS requests.'})
+  hsts: boolean = false;
+
+  @ConfigProperty({type: CSPMode, tags: {name: 'Content Security Policy mode', priority: ConfigPriority.underTheHood}, description: 'Content Security Policy mode for the gallery pages.'})
+  cspMode: CSPMode = CSPMode.enforce;
+
+  @ConfigProperty({tags: {name: 'Content Security Policy origins', priority: ConfigPriority.underTheHood}, description: 'Additional trusted origins for Content Security Policy directives.'})
+  CSP: CSPExtraOriginsConfig = new CSPExtraOriginsConfig();
 
   @ConfigProperty({
     tags: {

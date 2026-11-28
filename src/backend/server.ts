@@ -18,6 +18,8 @@ import {Event} from '../common/event/Event';
 import {ConfigClassBuilder} from 'typeconfig/node';
 import {ConfigClassOptions} from 'typeconfig/src/decorators/class/IConfigClass';
 import {ServerConfig} from '../common/config/private/PrivateConfig';
+import {HTTPSecurity} from './middlewares/HTTPSecurity';
+import {CSRFProtection} from './middlewares/CSRFProtection';
 
 import session from 'cookie-session';
 
@@ -81,6 +83,14 @@ export class Server {
       return v;
     }, 2));
 
+    // Resolve the external protocol and host before running any request middleware.
+    this.app.set('trust proxy', Server.getAppTrustProxyConfig());
+    if (Config.Server.trustProxy === 'true') {
+      Logger.warn(LOG_TAG, 'Server.trustProxy is "true": forwarded IP, host and protocol are trusted from every client. ' +
+        'Restrict trust to the reverse proxy and have it overwrite forwarded headers.');
+    }
+    this.app.use(HTTPSecurity.setHeaders);
+    this.app.use(Config.Server.apiPath, HTTPSecurity.checkOrigin);
 
     /**
      * Session above all
@@ -118,7 +128,7 @@ export class Server {
       next();
     });
     await ObjectManagers.getInstance().init();
-    this.app.use(ExtensionManager.EXTENSION_API_PATH, (req, res, next) => {
+    this.app.use(ExtensionManager.EXTENSION_API_PATH, CSRFProtection.validateToken, (req, res, next) => {
       const manager = ObjectManagers.getInstance().ExtensionManager;
       if (manager) {
         manager.handleRequest(req, res, next);
@@ -126,15 +136,6 @@ export class Server {
         next();
       }
     });
-
-    // Set express 'trust proxy' setting to extract Remote Client IP
-    // from optional reverse proxies trusted headers
-    // See https://expressjs.com/en/guide/behind-proxies.html
-    this.app.set('trust proxy', Server.getAppTrustProxyConfig());
-    if (Config.Server.trustProxy === 'true') {
-      Logger.warn(LOG_TAG, 'Server.trustProxy is "true": every client can fake its IP with an X-Forwarded-For header, also in the failed login logs that fail2ban reads. ' +
-        'Behind a reverse proxy on a private network use "uniquelocal" instead.');
-    }
 
     Router.route(this.app);
 

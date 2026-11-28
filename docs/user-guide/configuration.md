@@ -36,7 +36,16 @@ App CLI options:
   --Server-reloadClientOnServerUpdate                                       If set the UI will auto reload when client related config changed or the app was restarted (except when the UI shows the settings page). (default: true)
   --Server-sessionSecret                                                     (default: [])
   --Server-sessionTimeout                                                   Users kept logged in for this long time. (default: 604800000)
-  --Server-trustProxy                                                       Which reverse proxies to trust for the client IP (X-Forwarded-For header), e.g. to log the real IP of failed logins for fail2ban. Behind a proxy on a private network (Docker, nginx, Nginx Proxy Manager) use "uniquelocal". "true" trusts every client, so anyone can fake their IP. For all valid values see: https://expressjs.com/en/guide/behind-proxies.html (default: 'false')
+  --Server-trustProxy                                                       Which reverse proxies may supply the client IP and the external protocol and host. See https://expressjs.com/en/guide/behind-proxies.html for valid values. (default: 'false')
+  --Server-securityHeaders                                                  Send the baseline browser security headers. (default: true)
+  --Server-hsts                                                             Send Strict-Transport-Security on HTTPS requests. (default: false)
+  --Server-cspMode                                                          Content Security Policy mode for the gallery pages. (default: 'enforce')
+  --Server-CSP-imageOrigins                                                 Additional HTTP(S) origins allowed to serve images. (default: [])
+  --Server-CSP-scriptOrigins                                                Additional HTTP(S) origins allowed to serve scripts. (default: [])
+  --Server-CSP-styleOrigins                                                 Additional HTTP(S) origins allowed to serve stylesheets. (default: [])
+  --Server-CSP-fontOrigins                                                  Additional HTTP(S) origins allowed to serve fonts. (default: [])
+  --Server-CSP-connectOrigins                                               Additional HTTP(S) origins allowed for network requests. (default: [])
+  --Server-CSP-mediaOrigins                                                 Additional HTTP(S) origins allowed to serve audio and video. (default: [])
   --Server-port                                                             Port number. Port 80 is usually what you need. (default: 80)
   --Server-host                                                             Server will accept connections from this IPv6 or IPv4 address. (default: '0.0.0.0')
   --Server-Log-level                                                        Logging level. (default: 'info')
@@ -228,7 +237,16 @@ Environmental variables:
   Server-reloadClientOnServerUpdate                                     If set the UI will auto reload when client related config changed or the app was restarted (except when the UI shows the settings page). (default: true)
   Server-sessionSecret                                                   (default: [])
   Server-sessionTimeout                                                 Users kept logged in for this long time. (default: 604800000)
-  Server-trustProxy                                                     Which reverse proxies to trust for the client IP (X-Forwarded-For header), e.g. to log the real IP of failed logins for fail2ban. Behind a proxy on a private network (Docker, nginx, Nginx Proxy Manager) use "uniquelocal". "true" trusts every client, so anyone can fake their IP. For all valid values see: https://expressjs.com/en/guide/behind-proxies.html (default: 'false')
+  Server-trustProxy                                                     Which reverse proxies may supply the client IP and the external protocol and host. See https://expressjs.com/en/guide/behind-proxies.html for valid values. (default: 'false')
+  Server-securityHeaders                                                Send the baseline browser security headers. (default: true)
+  Server-hsts                                                           Send Strict-Transport-Security on HTTPS requests. (default: false)
+  Server-cspMode                                                        Content Security Policy mode for the gallery pages. (default: 'enforce')
+  Server-CSP-imageOrigins                                               Additional HTTP(S) origins allowed to serve images. (default: [])
+  Server-CSP-scriptOrigins                                              Additional HTTP(S) origins allowed to serve scripts. (default: [])
+  Server-CSP-styleOrigins                                               Additional HTTP(S) origins allowed to serve stylesheets. (default: [])
+  Server-CSP-fontOrigins                                                Additional HTTP(S) origins allowed to serve fonts. (default: [])
+  Server-CSP-connectOrigins                                             Additional HTTP(S) origins allowed for network requests. (default: [])
+  Server-CSP-mediaOrigins                                               Additional HTTP(S) origins allowed to serve audio and video. (default: [])
   Server-port                                                           Port number. Port 80 is usually what you need. (default: 80)
   PORT                                                                   same as Server-port
   Server-host                                                           Server will accept connections from this IPv6 or IPv4 address. (default: '0.0.0.0')
@@ -442,8 +460,29 @@ Environmental variables:
         "sessionSecret": [],
         "//[sessionTimeout]": "Users kept logged in for this long time.",
         "sessionTimeout": 604800000,
-        "//[trustProxy]": "Which reverse proxies to trust for the client IP (X-Forwarded-For header), e.g. to log the real IP of failed logins for fail2ban. Behind a proxy on a private network (Docker, nginx, Nginx Proxy Manager) use \"uniquelocal\". \"true\" trusts every client, so anyone can fake their IP. For all valid values see: https://expressjs.com/en/guide/behind-proxies.html",
+        "//[trustProxy]": "Which reverse proxies may supply the client IP and the external protocol and host. See https://expressjs.com/en/guide/behind-proxies.html for valid values.",
         "trustProxy": "false",
+        "//[securityHeaders]": "Send the baseline browser security headers.",
+        "securityHeaders": true,
+        "//[hsts]": "Send Strict-Transport-Security on HTTPS requests.",
+        "hsts": false,
+        "//[cspMode]": "Content Security Policy mode for the gallery pages.",
+        "cspMode": "enforce",
+        "//[CSP]": "Additional trusted origins for Content Security Policy directives.",
+        "CSP": {
+            "//[imageOrigins]": "Additional HTTP(S) origins allowed to serve images.",
+            "imageOrigins": [],
+            "//[scriptOrigins]": "Additional HTTP(S) origins allowed to serve scripts.",
+            "scriptOrigins": [],
+            "//[styleOrigins]": "Additional HTTP(S) origins allowed to serve stylesheets.",
+            "styleOrigins": [],
+            "//[fontOrigins]": "Additional HTTP(S) origins allowed to serve fonts.",
+            "fontOrigins": [],
+            "//[connectOrigins]": "Additional HTTP(S) origins allowed for network requests.",
+            "connectOrigins": [],
+            "//[mediaOrigins]": "Additional HTTP(S) origins allowed to serve audio and video.",
+            "mediaOrigins": []
+        },
         "//[port]": "Port number. Port 80 is usually what you need.",
         "port": 80,
         "//[host]": "Server will accept connections from this IPv6 or IPv4 address.",
@@ -1292,6 +1331,17 @@ Only letters with a combining accent are folded, the same as MySQL/MariaDB: `ł`
 PiGallery2 binds provider identities by issuer and subject. By default, an existing Guest or User account can link by matching the configured username claim, or by matching the email's local part when no username is supplied. Enable `Users.oidc.strictSecurity` to require a verified full email for the email fallback and enforce `Users.oidc.strictLinkMaxRole` on initial linking. Admin and Developer accounts cannot be automatically linked by name in either mode. In the Users settings, an administrator can unlink another account at or below their own role. Unlinking ends the affected account's current sessions.
 
 Use HTTPS for the issuer in deployed environments. The settings page warns when the issuer uses HTTP. When `Server.urlBase` is set, include the prefix in the registered OIDC callback URI and configure the reverse proxy to strip the prefix from requests it forwards.
+
+## HTTP security
+
+- `Server.securityHeaders` enables the baseline browser headers. Gallery links, including photo-frame links, can open directly or inside a same-origin frame. The CSP enforces the same framing rule independently.
+- `Server.hsts` defaults to `false`. Enable it for an HTTPS-only hostname if PiGallery2 owns the HSTS header. The server sends it with a one-year lifetime on secure requests. The nginx Compose examples set HSTS and `X-Content-Type-Options` at the HTTPS proxy. HSTS applies to the hostname, including other paths served on that hostname.
+- `Server.cspMode` defaults to `enforce`. Use `report-only` to see policy violations in the browser developer console while checking a deployment's custom resources. `off` disables the CSP header.
+- In `Server.CSP`, add exact HTTP(S) origins to the array for the relevant resource, such as `imageOrigins` for remote Markdown images, `scriptOrigins` for external scripts or `connectOrigins` for requests from a script. Use the scheme, host and non-default port when applicable. Entries with paths, wildcards or other invalid values are ignored. PiGallery2 adds the configured Leaflet tile origins to the image policy. HTTPS pages still follow the browser's mixed-content rules.
+
+API `POST`, `PUT` and `DELETE` compare the browser's Origin with the external scheme, host and port, and reject requests marked `cross-site`. Clients that omit both headers still need the existing CSRF token for authenticated session writes, including extension API requests. The OIDC callback keeps its normal validation.
+
+When a proxy terminates TLS, set `Server.trustProxy` to the proxy's IP or subnet. The proxy should overwrite `X-Forwarded-Proto` and either preserve the original `Host` and clear `X-Forwarded-Host`, or overwrite `X-Forwarded-Host` with the original authority. Include the external port when it is non-default. Restart PiGallery2 after changing proxy trust. If you set `Server.urlBase`, have the proxy strip that path prefix upstream. [Express proxy guide](https://expressjs.com/en/5x/guide/behind-proxies/)
 
 ## Supported Directory Configuration (`.pg2conf`) Files
 

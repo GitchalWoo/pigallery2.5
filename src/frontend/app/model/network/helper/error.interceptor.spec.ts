@@ -97,7 +97,7 @@ describe('ErrorInterceptor', () => {
 
   it('keeps the logout loop guard on NOT_AUTHORISED too', async () => {
     const {authenticationService, fail} = setUp(true);
-    for (const url of ['/api/user/me', '/api/user/login', '/api/share/key/login', '/api/user/logout', '/api/share/key/publicInfo']) {
+    for (const url of ['/api/user/me', '/api/user/login', '/api/share/login', '/api/user/logout', '/api/share/key/publicInfo']) {
       await fail(url, forbidden(ErrorCodes.NOT_AUTHORISED));
     }
     expect(authenticationService.logout).not.toHaveBeenCalled();

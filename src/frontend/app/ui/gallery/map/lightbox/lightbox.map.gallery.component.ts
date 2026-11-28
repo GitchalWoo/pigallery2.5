@@ -9,7 +9,7 @@ import {PageHelper} from '../../../../model/page.helper';
 import {type FileDTO} from '../../../../../../common/entities/FileDTO';
 import {Utils} from '../../../../../../common/Utils';
 import {Config} from '../../../../../../common/config/public/Config';
-import {MapService} from '../map.service';
+import {MAP_TILE_REFERRER_POLICY, MapService} from '../map.service';
 import {
   control,
   Control,
@@ -157,7 +157,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     this.mapOptions.layers = [this.mapLayersControlOption.overlays.Photos];
     this.pathLayersConfigOrdered.forEach(pl => this.mapOptions.layers.push(pl.layer));
     for (const l of mapService.Layers) {
-      const tl = tileLayer(l.url, {attribution: mapService.Attributions});
+      const tl = tileLayer(l.url, {attribution: mapService.Attributions, referrerPolicy: MAP_TILE_REFERRER_POLICY});
       if (l.url === mapService.MapLayer.url) {
         this.defLayer = tl;
       }

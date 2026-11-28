@@ -1,6 +1,7 @@
 import {defineConfig} from 'cypress';
 
 export default defineConfig({
+  experimentalCspAllowList: ['default-src', 'script-src', 'frame-src', 'form-action'],
 
   e2e: {
     baseUrl: 'http://localhost:8090',
