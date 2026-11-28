@@ -16,6 +16,7 @@
 - Upgrade history and completed step validation are tracked in [UPGRADE_PLAN.md](docs/fork-features/UPGRADE_PLAN.md).
 - Security audit fixes and hardening are tracked in [Security-Updates.md](docs/fork-features/Security-Updates.md).
 - Known debt and post-upgrade modernization items are tracked in [Techdebt.md](docs/fork-features/Techdebt.md).
+- Published container images (GHCR, `publish-ghcr` job on `master`): [Container-Images.md](docs/fork-features/Container-Images.md).
 
 ## Project Setup
 

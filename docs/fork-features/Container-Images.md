@@ -1,0 +1,29 @@
+# Container images
+
+Every push to `master` that passes the `test` and `build-verify-docker` jobs
+publishes the `debian-trixie` image (`linux/amd64`) to the GitHub Container
+Registry:
+
+| Tag | Meaning |
+|---|---|
+| `ghcr.io/gitchalwoo/pigallery2.5:sha-<commit>` | The image of one `master` commit. Never moved. |
+| `ghcr.io/gitchalwoo/pigallery2.5:master` | The latest published `master` commit. |
+
+The `publish-ghcr` job in `.github/workflows/build.yml` builds from the same
+release artifact and reuses the build cache of the verification job, so the
+pushed image matches the one that was verified. It authenticates with the
+workflow's `GITHUB_TOKEN`; no registry secret is needed. Forks of this
+repository skip the job.
+
+Each image carries the labels `org.opencontainers.image.revision` (the commit)
+and `org.opencontainers.image.source`. The workflow summary lists the digest.
+Pin deployments by digest (`ghcr.io/gitchalwoo/pigallery2.5@sha256:…`), not by
+the moving `master` tag.
+
+Pull requests and branches other than `master` publish nothing. The inherited
+`push-docker` job (Docker Hub, `*.*` tags) is unchanged; use tags without a dot
+for release markers, such as `prod-2026-11-28`.
+
+The homelab test instance follows `:master`; production is promoted manually
+to a tested `sha-<commit>` digest. That flow is documented outside this
+repository.
