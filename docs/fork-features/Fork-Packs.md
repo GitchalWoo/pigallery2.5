@@ -94,7 +94,7 @@ Branch `fork/fi4-db-startup`.
 
 ### S0 — Strict TypeScript and type-aware lint (L, first priority)
 
-Branch `port/upstream-s0-strict` (one PR; split per phase if the review gets too large). Upstream did this in its quality phases Q1–Q4 (#1287, #1292, #1293, #1294, merged with #1301). Upstream's per-area commits are the reference; the fork fixes its own code, it does not copy upstream files.
+Branch `port/upstream-s0-strict` (one PR; split per phase if the review gets too large). Upstream did this for the frontend in F1/F4 (#1249, #1266, merged with #1275) and for the backend, common code and tests in its quality phases Q1–Q4 (#1287, #1292, #1293, #1294, merged with #1301). Upstream's per-area commits are the reference; the fork fixes its own code, it does not copy upstream files.
 
 Errors the fork has today (`tsc --noEmit` with one flag added, master `cd6b339f`, 2026-11-28):
 
@@ -115,7 +115,7 @@ Phases, in upstream's order. Each phase turns its flag on in `tsconfig.base.json
 1. `noImplicitReturns`, `noImplicitOverride` (upstream Q1, `c0a5dd1f`, whose file count fix the fork already has from P15a). Optional: `node:` imports for Node built-ins with upstream's `no-restricted-imports` rule (`10475fca`).
 2. `strictNullChecks` for common, the database managers, file access, middlewares and routes, jobs, then tests (upstream Q2: `8d178692`, `a464166c`, `7f795348`, `026570c6`, `a73b9657`, `a32cac79`; the runtime hunks are already in the fork from P15a).
 3. `strictPropertyInitialization`, `useUnknownInCatchVariables`, the rest of `strict`, then `strict: true` (upstream Q3: `e051726f`, `7ab2c443`, `240d31b0`). Remove `strict: false` and the separate `noImplicitAny` from `tsconfig.base.json`.
-4. Frontend strict (upstream `e8b0138f`; its error toasts are already in the fork from P15b). Drop the `nullishCoalescingNotNullable` / `optionalChainNotNullable` suppressions in `tsconfig.app.json` if strict makes them useful again.
+4. Frontend strict: `strictNullChecks` per area, then the specs (upstream F1: `5496711a` shared code, `c130fa7c` services, `19a6d925` gallery, `22fae144` lightbox and map, `7304b2fc` settings and admin, `dc075edc` settings config state, `9fb6ee41` rest of the UI, `a7de6637`, `50ddc912`), the new-project flags `noImplicitOverride`, `noImplicitReturns`, `noPropertyAccessFromIndexSignature` for the frontend (F4 `98977646`), then full `strict` (`e8b0138f`; its error toasts are already in the fork from P15b). Upstream's F1 commits have no descriptions: list any behaviour fix found in them separately in the PR. Drop the `nullishCoalescingNotNullable` / `optionalChainNotNullable` suppressions in `tsconfig.app.json` if strict makes them useful again.
 5. `noPropertyAccessFromIndexSignature` (upstream `57840980`).
 6. Type-aware lint: `tseslint.configs.recommendedTypeChecked` with `projectService`, upstream's `only-throw-error` (allow `ErrorDTO`), `unbound-method` off for routers, then `no-explicit-any` as an error once the explicit `any` are replaced (upstream Q3/Q4: `41b5be03`, `c001fc8f`, `8431eb7c`, `63ef0332`, `4b463730`, `fe289501`). This closes Techdebt T8's `any` cleanup. Upstream's modernisation guardrails (`prefer-inject`, `prefer-signals`, OnPush) stay out: see the decisions above and S4.
 

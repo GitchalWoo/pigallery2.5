@@ -68,6 +68,7 @@ On 2026-11-28 these commits of the stack PRs, previously skipped, were reopened 
 | `11aee6f0`, `874c5152`, `28994f9b`, `6a4b1df0`, `516486d8`, `ed93fc37`, `2cacf685`, `7286b06f` ([#1272](https://github.com/bpatrik/pigallery2/pull/1272)) | Signals for auth, gallery content, settings and remaining services; template bindings; lightbox decoupled from the grid. OnPush commits of #1272 decided per area. | S4a |
 | `d2a4b3b8` ([#1272](https://github.com/bpatrik/pigallery2/pull/1272)) | Zoneless change detection | S4b |
 | `10475fca`, `8d178692`, `a32cac79`, `e051726f`, `240d31b0`, `57840980`, `41b5be03`, `8431eb7c`, `63ef0332`, `fe289501` ([#1301](https://github.com/bpatrik/pigallery2/pull/1301): #1287, #1292, #1293, #1294) | Strict TypeScript (`strictNullChecks`, `strictPropertyInitialization`, unknown catch variables, `strict`), `noPropertyAccessFromIndexSignature`, `node:` imports, type-aware lint and `no-explicit-any` as an error. Reopened on 2026-11-28 after upstream PR #1433 failed upstream's strict build. **First priority.** | S0 |
+| `5496711a`, `c130fa7c`, `19a6d925`, `22fae144`, `7304b2fc`, `dc075edc`, `9fb6ee41`, `a7de6637`, `50ddc912` (#1249), `98977646` (#1266), merged with [#1275](https://github.com/bpatrik/pigallery2/pull/1275) | Frontend `strictNullChecks` per area and the TypeScript flags of a new Angular project. | S0 |
 
 ---
 
