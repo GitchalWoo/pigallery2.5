@@ -28,7 +28,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
 | Same-path thumbnail refresh (upstream issue #1178) | **Not planned.** | User decision: not this deployment's case. The [Derivative Cache Freshness plan](Derivative-Cache-Freshness-and-Regeneration-Plan.md) stays a proposal. |
 | `fluent-ffmpeg` replacement (`f9476a3c`) | **Obsolete.** | The fork already runs ffmpeg through its own `spawn` wrapper (`FFmpegFactory`). |
-| Agent and CI guardrails | **Do G1–G4 next, together in one PR, before UX1.** | User decision (2026-11-29). UX1 and every later pack are then written under the new lint and spec checks, the agent permissions and `npm run verify`. One commit per pack; G4 goes last so it can be dropped from the PR if its results need more work. Handover: [G-Packs-Handover.md](G-Packs-Handover.md). |
+| Agent and CI guardrails | **Do G1–G5 next, together in one PR, before UX1.** | User decision (2026-11-29). UX1 and every later pack are then written under the new lint and spec checks, the agent permissions and `npm run verify`. One commit per pack. G4 does not depend on the others, so it can be dropped from the PR if its results need more work. G5 (ESLint 10) moved out of S1b on the same day: it does not depend on S1a, and right after G1 its new findings are fixed together with the lint changes. Handover: [G-Packs-Handover.md](G-Packs-Handover.md). |
 | Monorepo tooling (pnpm workspaces, Nx, Turborepo), a `packages/contracts` package | **Skip.** | Single-package application. Backend and frontend already share DTOs through `src/common/entities/`. |
 | Zod / OpenAPI contracts, `Result` objects, `pino` | **Skip.** | `typeconfig` validates and types the config; `ErrorDTO` / `ErrorCodes` are the failure contract (with `httpStatus` since P06); the zero-dependency `Logger` fits low-memory installs. A second style for each would split the code base and diverge from upstream. Request correlation IDs, PII redaction and idempotency keys do not fit a single-process gallery; the in-memory upload semaphore stays. |
 | File and function length limits (400 / 75 lines) | **Skip as a lint gate.** | More than 30 files are over 400 lines (`ClientConfig.ts` 1,947, `SearchManager.ts` 1,509), most of them from upstream. Splitting them conflicts with every later port. |
@@ -51,7 +51,8 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | G2 | Agent permissions, verify scripts, shorter AGENTS.md | S | G1 | Agent permissions |
 | G3 | Timeouts on outbound requests | XS | — | Resource limits |
 | G4 | `knip` audit of dependencies and fork-owned code | S | — | — |
-| UX1 | Grid size menu on the Timeline | S–M | S0, G1–G4 | — |
+| G5 | ESLint 10 | XS | G1 | — |
+| UX1 | Grid size menu on the Timeline | S–M | S0, G1–G5 | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
@@ -67,12 +68,12 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-S0 is done (#81). Suggested order: **G1–G4 (one PR)** → UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 is done (#81). Suggested order: **G1–G5 (one PR)** → UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
-- G1–G4 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 still comes before any other feature work.
+- G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 still comes before any other feature work.
 - U1 and U2 are small, user-visible fixes; each gets its own PR.
-- S1b's ESLint 10 upgrade keeps the plugin that G1 adds: `@eslint-community/eslint-plugin-eslint-comments` 4.8.1 accepts ESLint 9 and 10.
+- ESLint 10 moved from S1b to G5 (user decision, 2026-11-29); S1b keeps the test tooling.
 
 ---
 
@@ -183,7 +184,7 @@ Compare upstream's tests of `da27bf81` (email, zip and `index.html` before the u
 
 Branch `port/upstream-s1b-test-tooling`. Adapted from `d08f1559` (#1296) and `5b98e12f` (#1265).
 
-mocha 11 → 12, chai 5 → 6, deep-equal-in-any-order 2.2, jsdom 31, eslint 9 → 10 (with `@eslint/js` and plugins that support it; check angular-eslint and typescript-eslint), xlf-google-translate 2, Cypress 15 → 16. Keep c8, `test/root-hooks.cjs` and the Chokidar 6 pin; run `npm ls --all` after the lockfile changes. The full Mocha suite (both engines), Vitest, Cypress and `ng lint` must pass unchanged.
+mocha 11 → 12, chai 5 → 6, deep-equal-in-any-order 2.2, jsdom 31 (ESLint 10 moved to G5), xlf-google-translate 2, Cypress 15 → 16. Keep c8, `test/root-hooks.cjs` and the Chokidar 6 pin; run `npm ls --all` after the lockfile changes. The full Mocha suite (both engines), Vitest, Cypress and `ng lint` must pass unchanged.
 
 ### S2 — Node 26 everywhere (S–M)
 
@@ -302,7 +303,7 @@ From the assessment of 2026-11-29 (decisions in section 1). The aim is that an a
 
 ### G1 — Lint and CI guardrails (XS)
 
-Branch `fork/g-guardrails` (one PR for G1–G4, one commit per pack), right after S0.
+Branch `fork/g-guardrails` (one PR for G1–G5, one commit per pack), right after S0.
 
 | Item | Change | Why |
 | --- | --- | --- |
@@ -338,11 +339,20 @@ Same branch, after G2.
 
 ### G4 — `knip` audit (S)
 
-Same branch, last commit, so it can be dropped from the PR. A one-off audit, not a CI gate (decision in section 1).
+Same branch, after G3. It does not depend on the other packs, so it can be dropped from the PR. A one-off audit, not a CI gate (decision in section 1).
 
 - Run `knip` with the real entry points (`src/backend/index.ts`, `src/frontend/main.ts`, `scripts/**`, `extension/**`, `test/**`, the lazy `loadComponent` routes).
 - Remove unused `package.json` dependencies and unused fork-owned files and exports. Files that came from upstream keep their dead code unless upstream removes it too; list it in the PR instead.
 - Do not commit a `knip` config unless the result is clean enough to run in CI without exceptions.
+
+### G5 — ESLint 10 (XS)
+
+Same branch, last commit. Moved here from S1b (decision in section 1). Adapted from the ESLint part of upstream `d08f1559` (#1296): give the commit an `adapted from` trailer and note in the ledger that S1b keeps the rest of that commit.
+
+- `eslint` 9.32 → 10 and `@eslint/js` to the same major. The other lint packages already accept ESLint 10 (checked 2026-11-29): `typescript-eslint` 8.73.0, `angular-eslint` 22.8.0 (plugin, template plugin and builder), `eslint-plugin-chai-friendly` 1.1.0 and `@eslint-community/eslint-plugin-eslint-comments` 4.8.1 from G1.
+- The repo already uses flat config, the only format ESLint 10 reads. Read the ESLint 10 migration guide: fix the findings of rules newly added to `eslint:recommended` in the same commit (no new disable comments to silence them), and check any changed defaults against `eslint.config.mjs`.
+- Run `npm ls --all` after the lockfile change (keep the Chokidar 6 pin).
+- Gates: `ng lint` with 0 errors, `npm run build-en`, `npm run verify` from G2, CI on the PR.
 
 ## 9. Done when
 

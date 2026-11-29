@@ -1,10 +1,10 @@
-# Handover: G1–G4 guardrail packs (one PR)
+# Handover: G1–G5 guardrail packs (one PR)
 
 Written 2026-11-29 for the agent that implements the G packs. The scope and the decisions are in [Fork-Packs.md](Fork-Packs.md), section 8 (packs) and section 1 (decisions, including the ideas that were skipped). Read both, and [AGENTS.md](../../AGENTS.md), before starting. This file only adds the starting state and the order of work.
 
 ## Goal
 
-An agent should find its own mistakes locally, before a PR, and should not be able to make a check pass by weakening it without saying so. UX1 and every later pack are written under these checks, so G1–G4 come first.
+An agent should find its own mistakes locally, before a PR, and should not be able to make a check pass by weakening it without saying so. UX1 and every later pack are written under these checks, so G1–G5 come first.
 
 ## State at handover
 
@@ -17,13 +17,14 @@ An agent should find its own mistakes locally, before a PR, and should not be ab
   - `.gitignore` ignores neither `.env*` nor `.claude/settings.local.json`; `test/dex.yaml` is ignored.
   - No committed `.claude/settings.json`.
   - `fetch()` without a timeout: `src/backend/model/extension/ExtensionManager.ts` (extension download) and `ExtensionRepository.ts` (repository list). `EmailMessenger.ts` sets no nodemailer timeouts. The OIDC and geocoding requests were not checked.
-  - `@eslint-community/eslint-plugin-eslint-comments` is not installed; version 4.8.1 accepts ESLint 9 and 10, so S1b's ESLint 10 upgrade can keep it.
+  - `@eslint-community/eslint-plugin-eslint-comments` is not installed; version 4.8.1 accepts ESLint 9 and 10.
+  - `eslint` is 9.32.0; ESLint 10 is current. `typescript-eslint` 8.73.0, `angular-eslint` 22.8.0 and `eslint-plugin-chai-friendly` 1.1.0 already accept ESLint 10.
 
 ## How to run it
 
-1. **Impact report first.** Post one impact report for G1–G4 (format in [Upstream-Porting.md](Upstream-Porting.md)) and wait for user approval before changing code.
-2. **Branch** `fork/g-guardrails` from `master`. **One commit per pack**, in order G1 → G2 → G3 → G4 (more commits per pack are fine; keep pack boundaries clear). G4 is last so it can be dropped from the PR if its findings need more work.
-3. **One PR to `master`** with `--repo GitchalWoo/pigallery2.5` (the `gh` default is upstream). Title it as the G1–G4 guardrails; list each pack's changes and gates in the description.
+1. **Impact report first.** Post one impact report for G1–G5 (format in [Upstream-Porting.md](Upstream-Porting.md)) and wait for user approval before changing code.
+2. **Branch** `fork/g-guardrails` from `master`. **One commit per pack**, in order G1 → G2 → G3 → G4 → G5 (more commits per pack are fine; keep pack boundaries clear). G4 does not depend on the others, so it can be dropped from the PR if its findings need more work; G5 does not depend on G4.
+3. **One PR to `master`** with `--repo GitchalWoo/pigallery2.5` (the `gh` default is upstream). Title it as the G1–G5 guardrails; list each pack's changes and gates in the description.
 
 ## Per-pack notes
 
@@ -31,6 +32,7 @@ An agent should find its own mistakes locally, before a PR, and should not be ab
 - **G2** — Permissions are **ask**, not **deny**, for guardrail files (packs must still be able to edit them). `npm run verify` must stop at the first failure and must not need MariaDB. The `pretest-backend` checks must not break CI: CI builds `dist/en` before the backend tests and uses the `.nvmrc` Node. When shortening AGENTS.md, move content, do not lose it: framework-upgrade history goes to [UPGRADE_PLAN.md](UPGRADE_PLAN.md) or [Techdebt.md](Techdebt.md); keep every current rule and gotcha.
 - **G3** — Pick timeouts that work on a Raspberry Pi over a slow link (tens of seconds, not a few). Test with a local server that accepts the connection and never answers.
 - **G4** — Audit only; no `knip` config or CI step unless the result is clean. Do not delete dead code in files that came from upstream: list it in the PR.
+- **G5** — `eslint` and `@eslint/js` to 10 together. Fix the findings of the rules ESLint 10 adds to `recommended` instead of disabling them; with G1's rules in place, any disable needs a reason anyway. Run `npm ls --all` after the lockfile change.
 
 ## Gates (whole PR)
 
@@ -43,5 +45,5 @@ An agent should find its own mistakes locally, before a PR, and should not be ab
 ## Done when
 
 - The PR is merged with the four pack commits.
-- Fork-Packs.md marks G1–G4 done with the PR number; AGENTS.md's ESLint note and "Main Goal" bullet point to UX1 as next.
+- Fork-Packs.md marks G1–G5 done with the PR number; AGENTS.md's ESLint note and "Main Goal" bullet point to UX1 as next.
 - No upstream commits are involved, so the ledger is unchanged.
