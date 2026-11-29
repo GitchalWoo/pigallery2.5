@@ -55,14 +55,15 @@ describe('Filesystem containment at resource boundaries', () => {
     fs.writeFileSync(path.join(assets, 'icon.svg'), '<svg/>');
     fs.symlinkSync(path.join(root, 'outside/file'), path.join(ProjectPath.ImageFolder, 'icon.svg'));
     fs.symlinkSync(path.join(root, 'outside/file'), path.join(assets, 'escape.svg'));
+    const [normalizeFile, serveFile] = assetRoute.handlers;
     for (const [file, expectedStatus] of [['icon.svg', 200], ['escape.svg', 403], ['missing.svg', 404]] as const) {
-      const req: any = {params: {file}, localePath: 'en'};
+      const req: any = {params: {file}, locale: 'en'};
       let status = 200;
       let sent!: string;
       const res: any = {sendStatus: (code: number) => {status = code;}, sendFile: (name: string) => {sent = name;}};
       // Exercise the shared normalizer and actual static-file handler without a TCP listener.
-      assetRoute.handlers[1](req, res, (err: unknown) => assert.equal(err, undefined));
-      await assetRoute.handlers[2](req, res);
+      normalizeFile(req, res, (err: unknown) => assert.equal(err, undefined));
+      await serveFile(req, res);
       assert.equal(status, expectedStatus);
       assert.equal(sent, status === 200 ? path.join(assets, file) : undefined);
     }
