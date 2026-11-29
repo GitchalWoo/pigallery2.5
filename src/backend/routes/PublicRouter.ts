@@ -8,7 +8,7 @@ import {Config} from '../../common/config/private/Config';
 import {ProjectPath} from '../ProjectPath';
 import {AuthenticationMWs} from '../middlewares/user/AuthenticationMWs';
 import {CookieNames} from '../../common/CookieNames';
-import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, getErrorCode, errorMessage} from '../../common/entities/Error';
 import {UserDTO} from '../../common/entities/UserDTO';
 import {ServerTimeEntry} from '../middlewares/ServerTimingMWs';
 import {QueryParams} from '../../common/QueryParams';
@@ -77,7 +77,7 @@ export class PublicRouter {
         res.set('Cache-Control', 'private, no-store');
         res.send(html);
       } catch (err) {
-        next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, err.message));
+        next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, errorMessage(err)));
       }
     };
 
@@ -357,7 +357,8 @@ export class PublicRouter {
           file = await SafePath.resolveExisting(base, req.params['file'] as string);
           stat = await fs.stat(file);
         } catch (err) {
-          if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {
+          const code = getErrorCode(err);
+          if (code === 'ENOENT' || code === 'ENOTDIR') {
             return subDir ? res.sendStatus(404) : next();
           }
           return res.sendStatus(403);

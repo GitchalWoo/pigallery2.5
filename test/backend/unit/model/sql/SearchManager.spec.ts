@@ -1402,14 +1402,14 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
         const sm = new SearchManager();
         // e.g. legacy saved search with 'text' instead of 'value'
         const query = {text: 'Landscape', type: SearchQueryTypes.keyword} as unknown as TextSearch;
-        let error: Error = null;
+        let error: unknown = null;
         try {
           await sm.search(DBTestHelper.defaultSession, query);
         } catch (e) {
           error = e;
         }
         expect(error).to.be.instanceOf(Error);
-        expect(error.message).to.contain('Invalid search query');
+        expect(error).to.have.property('message').that.contain('Invalid search query');
       });
 
       it('as any', async () => {

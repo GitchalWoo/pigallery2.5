@@ -9,7 +9,7 @@ import {BehaviorSubject, EMPTY, from, Observable, Subject, Subscription, timer} 
 import {Config} from '../../../../common/config/public/Config';
 import {ShareService} from './share.service';
 import {QueryParams} from '../../../../common/QueryParams';
-import {ErrorCodes} from '../../../../common/entities/Error';
+import {ErrorCodes, getErrorCode, errorMessage} from '../../../../common/entities/Error';
 import {filter, map, startWith, switchMap} from 'rxjs/operators';
 import {type MediaDTO} from '../../../../common/entities/MediaDTO';
 import {type FileDTO} from '../../../../common/entities/FileDTO';
@@ -136,7 +136,7 @@ export class ContentLoaderService implements OnDestroy {
       if (!this.finishRequest(request, generation)) {
         return;
       }
-      if (e?.code === ErrorCodes.DIRECTORY_NOT_FOUND) {
+      if (getErrorCode(e) === ErrorCodes.DIRECTORY_NOT_FOUND) {
         await this.onDirectoryNotFound(directoryName, generation);
       } else if (!shown?.directory || shown.directory.isPartial) {
         this.setError($localize`Could not load this folder.`);
@@ -236,9 +236,10 @@ export class ContentLoaderService implements OnDestroy {
         cw = await this.networkService.getJson<PackedContentWrapperWithError>('/search/' + encodeURIComponent(queryStr), params);
       } catch (e) {
         if (this.finishRequest(request, generation) && !shown) {
-          if (e?.code === ErrorCodes.LocationLookUp_ERROR) {
-            this.setError($localize`Cannot find location` + ': ' + e.message);
-          } else if (e?.code === ErrorCodes.SEARCH_QUERY_TOO_LARGE) {
+          const code = getErrorCode(e);
+          if (code === ErrorCodes.LocationLookUp_ERROR) {
+            this.setError($localize`Cannot find location` + ': ' + errorMessage(e));
+          } else if (code === ErrorCodes.SEARCH_QUERY_TOO_LARGE) {
             this.setError($localize`This search is too large for the database. Use fewer items or a lower minimum in its "some of" parts.`);
           } else {
             this.setError($localize`Could not load search results.`);

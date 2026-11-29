@@ -84,14 +84,14 @@ describe('ConfigDiagnostics', () => {
         new NavigationLinkConfig(NavigationLinkTypes.gallery),
         new NavigationLinkConfig(NavigationLinkTypes.search),
       ]);
-      let error: Error = null;
+      let error: unknown = null;
       try {
         await ConfigDiagnostics.testNavBarConfig(nb);
       } catch (e) {
         error = e;
       }
       expect(error).to.not.equal(null);
-      expect(error.message).to.contain('NavBar link #2');
+      expect(error).to.have.property('message').that.contain('NavBar link #2');
     });
   });
 
@@ -143,14 +143,14 @@ describe('ConfigDiagnostics', () => {
     it('should reject a path escaping the data folder', async () => {
       const cfg = new ServerLogConfig();
       cfg.file = '../outside.log';
-      let error: Error = null;
+      let error: unknown = null;
       try {
         await ConfigDiagnostics.testLogConfig(cfg);
       } catch (e) {
         error = e;
       }
       expect(error).to.not.equal(null);
-      expect(error.message).to.match(/escape|inside/i);
+      expect(error).to.have.property('message').that.match(/escape|inside/i);
     });
 
     it('should reject a path pointing to an existing directory', async () => {
@@ -158,14 +158,14 @@ describe('ConfigDiagnostics', () => {
       fs.mkdirSync(subDir, {recursive: true});
       const cfg = new ServerLogConfig();
       cfg.file = 'existing-dir';
-      let error: Error = null;
+      let error: unknown = null;
       try {
         await ConfigDiagnostics.testLogConfig(cfg);
       } catch (e) {
         error = e;
       }
       expect(error).to.not.equal(null);
-      expect(error.message).to.contain('directory');
+      expect(error).to.have.property('message').that.contain('directory');
     });
   });
 

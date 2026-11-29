@@ -159,7 +159,7 @@ export const SearchQueryUtils = {
       return null;
     }
   },
-  isKnownQuery: (query: SearchQueryDTO | null | undefined): query is SearchQueryDTO => {
+  isKnownQuery: (query: SearchQueryDTO | null | undefined): boolean => {
     if (!query || typeof query.type !== 'number' || query.type === SearchQueryTypes.UNKNOWN_RELATION ||
         !Object.hasOwn(SearchQueryTypes, query.type)) {
       return false;

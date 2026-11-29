@@ -206,7 +206,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
     it('still rejects an absent root on a fresh install', async () => {
       fs.rmdirSync(root);
-      let failure: Error;
+      let failure: unknown;
       try {
         await ObjectManagers.getInstance().IndexingManager.indexDirectory('.', true);
       } catch (error) {
@@ -234,13 +234,13 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
         fs.renameSync(root, path.join(fixture, 'detached'));
         fs.mkdirSync(root);
-        let failure: Error;
+        let failure: unknown;
         try {
           await indexing.indexDirectory('.', true);
         } catch (error) {
           failure = error;
         }
-        expect(failure?.message).to.match(/Root directory is empty/);
+        expect(failure).to.have.property('message').that.match(/Root directory is empty/);
         expect(await media.find({select: {id: true, name: true}})).to.deep.equal(indexedMedia);
         expect(await metadata.find({select: {id: true, name: true}})).to.deep.equal(indexedMetadata);
       });

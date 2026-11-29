@@ -1,4 +1,5 @@
 import {Injectable} from '@angular/core';
+import {errorMessage} from '../../../../../../../common/entities/Error';
 import {BehaviorSubject} from 'rxjs';
 import {GridMedia} from '../../GridMedia';
 import {type IClientMediaButtonConfigWithBaseApiPath} from '../photo.grid.gallery.component';
@@ -68,7 +69,7 @@ export class MediaButtonModalService {
 
     } catch (error) {
       // Show error notification
-      this.notificationService.error($localize`Action failed:` + (error.message || error));
+      this.notificationService.error($localize`Action failed:` + errorMessage(error));
       console.error('Media button action failed:', error);
     }
 

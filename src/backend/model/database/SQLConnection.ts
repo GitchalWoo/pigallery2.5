@@ -265,7 +265,7 @@ export class SQLConnection {
     try {
       return await initialize(options);
     } catch (e) {
-      if (e.sqlMessage === 'Unknown database \'' + options.database + '\'') {
+      if (e && typeof e === 'object' && 'sqlMessage' in e && e.sqlMessage === 'Unknown database \'' + options.database + '\'') {
         Logger.debug(LOG_TAG, 'creating database: ' + options.database);
         const tmpOption = Utils.clone(options);
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment

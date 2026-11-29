@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {ObjectManagers} from '../model/ObjectManagers';
-import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, errorMessage} from '../../common/entities/Error';
 import {Config} from '../../common/config/private/Config';
 import {UploadUtils} from '../../common/UploadUtils';
 import {UploadedFile, UploadManager} from '../model/UploadManager';
@@ -133,7 +133,7 @@ export class UploadMWs {
                 res.status(404);
                 error = new ErrorDTO(ErrorCodes.DIRECTORY_NOT_FOUND, 'Directory not found');
               } else {
-                error = new ErrorDTO(ErrorCodes.UPLOAD_ERROR, e.message || e);
+                error = new ErrorDTO(ErrorCodes.UPLOAD_ERROR, errorMessage(e));
               }
             }
           }

@@ -8,7 +8,7 @@ import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
 import {Config} from '../../../../common/config/public/Config';
 import {type DirectorySearch, type SearchQueryDTO, TextSearchQueryMatchTypes} from '../../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
-import {ErrorCodes} from '../../../../common/entities/Error';
+import {ErrorCodes, getErrorCode} from '../../../../common/entities/Error';
 
 
 @Injectable()
@@ -336,7 +336,7 @@ export class ShareService {
     } catch (e) {
       if (this.getSharingKey() === key) {
         this.publicSharingSubject.next(null);
-        this.sharingIsValid.next(e?.code === ErrorCodes.SHARING_NOT_FOUND ? false : null);
+        this.sharingIsValid.next(getErrorCode(e) === ErrorCodes.SHARING_NOT_FOUND ? false : null);
       }
     }
   }

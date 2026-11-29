@@ -70,5 +70,8 @@ export class ErrorDTO {
 export const isErrorDTO = (e: unknown): e is ErrorDTO =>
   typeof e === 'object' && e !== null && 'code' in e;
 
+export const getErrorCode = (error: unknown): unknown =>
+  typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+
 export const errorMessage = (e: unknown): string =>
   typeof e === 'object' && e !== null && 'message' in e && typeof e.message === 'string' ? e.message : String(e);

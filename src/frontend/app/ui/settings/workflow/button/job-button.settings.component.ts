@@ -1,6 +1,5 @@
 import {Component, EventEmitter, Input, Output, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {JobProgressStates, type OnTimerJobProgressDTO,} from '../../../../../../common/entities/job/JobProgressDTO';
-import {ErrorDTO} from '../../../../../../common/entities/Error';
 import {ScheduledJobsService} from '../../scheduled-jobs.service';
 import {NotificationService} from '../../../../model/notification.service';
 import {JobDTOUtils} from '../../../../../../common/entities/job/JobDTO';
@@ -102,8 +101,8 @@ export class JobButtonComponent {
       return true;
     } catch (err) {
       console.log(err);
-      if (err.message) {
-        this.jobError.emit((err as ErrorDTO).message);
+      if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message) {
+        this.jobError.emit(err.message);
       }
     }
 
@@ -122,8 +121,8 @@ export class JobButtonComponent {
       return true;
     } catch (err) {
       console.error(err);
-      if (err.message) {
-        this.jobError.emit((err as ErrorDTO).message);
+      if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message) {
+        this.jobError.emit(err.message);
       }
     }
     return false;

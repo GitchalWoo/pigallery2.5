@@ -226,7 +226,7 @@ describe('SharingManager', (sqlHelper: DBTestHelper) => {
       await sm.createSharing(sharing);
       expect.fail('should have thrown error');
     } catch (err) {
-      expect(err.message).to.contain('cannot be set at the same time');
+      expect(err).to.have.property('message').that.contain('cannot be set at the same time');
     }
   });
 
@@ -339,7 +339,7 @@ describe('SharingManager', (sqlHelper: DBTestHelper) => {
       await sm.updateSharing(update, false);
       expect.fail('should have thrown error');
     } catch (err) {
-      expect(err.message).to.contain('cannot be set at the same time');
+      expect(err).to.have.property('message').that.contain('cannot be set at the same time');
     }
   });
 
@@ -458,7 +458,7 @@ describe('SharingManager', (sqlHelper: DBTestHelper) => {
 
     it('should not create sharing without search and directory query', async () => {
       const sm = new SharingManager();
-      let err: Error = null;
+      let err: unknown = null;
       try {
         await sm.createSharing(newSharing({}));
       } catch (e) {
@@ -469,7 +469,7 @@ describe('SharingManager', (sqlHelper: DBTestHelper) => {
 
     it('should not create sharing with non directory directory query', async () => {
       const sm = new SharingManager();
-      let err: Error = null;
+      let err: unknown = null;
       try {
         await sm.createSharing(newSharing({directoryQuery: {type: SearchQueryTypes.keyword, value: 'x'} as unknown as DirectorySearch}));
       } catch (e) {
@@ -484,7 +484,7 @@ describe('SharingManager', (sqlHelper: DBTestHelper) => {
       const updated = await sm.updateSharing({...saved, directoryQuery: dq('/other/*')} as UpdateSharingDTO, true);
       expect(updated.directoryQuery).to.deep.equal(dq('/other/*'));
 
-      let err: Error = null;
+      let err: unknown = null;
       try {
         await sm.updateSharing({...saved, searchQuery: null, directoryQuery: null} as UpdateSharingDTO, true);
       } catch (e) {

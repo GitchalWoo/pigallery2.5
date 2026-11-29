@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import {promises as fsp} from 'node:fs';
 import archiver from 'archiver';
 import {NextFunction, Request, Response} from 'express';
-import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, errorMessage} from '../../common/entities/Error';
 import {ParentDirectoryDTO,} from '../../common/entities/DirectoryDTO';
 import {ObjectManagers} from '../model/ObjectManagers';
 import {DirectoryAccessTypes} from '../model/DirectoryAccess';
@@ -62,7 +62,7 @@ export class GalleryMWs {
         return next(
           new ErrorDTO(
             ErrorCodes.INPUT_ERROR,
-            'Invalid search query JSON: ' + parseError.message,
+            'Invalid search query JSON: ' + errorMessage(parseError),
             parseError
           )
         );

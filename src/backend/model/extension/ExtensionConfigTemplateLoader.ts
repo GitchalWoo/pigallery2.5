@@ -1,4 +1,5 @@
 import {PrivateConfigClass} from '../../../common/config/private/PrivateConfigClass';
+import {errorMessage} from '../../../common/entities/Error';
 import * as fs from 'node:fs';
 import {ExtensionPath} from './ExtensionPath';
 import {ServerExtensionsEntryConfig} from '../../../common/config/private/subconfigs/ServerExtensionsConfig';
@@ -89,7 +90,7 @@ export class ExtensionConfigTemplateLoader {
             this.extensionTemplates.push(template);
           }
         } catch (err) {
-          Logger.warn('[ExtensionConfigTemplateLoader]', `Skipping invalid extension template: ${extFolder}`, err.message);
+          Logger.warn('[ExtensionConfigTemplateLoader]', `Skipping invalid extension template: ${extFolder}`, errorMessage(err));
         }
       }
     }
@@ -141,7 +142,7 @@ export class ExtensionConfigTemplateLoader {
           ExtensionPath.folder(entry.name);
           return true;
         } catch (err) {
-          Logger.warn('[ExtensionConfigTemplateLoader]', `Skipping unsafe extension folder: ${entry.name}`, err.message);
+          Logger.warn('[ExtensionConfigTemplateLoader]', `Skipping unsafe extension folder: ${entry.name}`, errorMessage(err));
           return false;
         }
       })

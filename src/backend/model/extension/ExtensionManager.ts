@@ -1,4 +1,5 @@
 import {ProjectPath} from '../../ProjectPath';
+import {getErrorCode, errorMessage} from '../../../common/entities/Error';
 import {Config} from '../../../common/config/private/Config';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -136,7 +137,7 @@ export class ExtensionManager implements IObjectManager {
         await fs.promises.mkdir(extensionDir);
         createdDir = true;
       } catch (err) {
-        if (err.code !== 'EEXIST') throw err;
+        if (getErrorCode(err) !== 'EEXIST') throw err;
         ExtensionPath.folder(extensionId);
       }
 
@@ -161,7 +162,7 @@ export class ExtensionManager implements IObjectManager {
             try {
               await this.cleanUpSingleExtension(id);
             } catch (cleanupError) {
-              Logger.warn(LOG_TAG, 'Failed extension initialization cleanup', cleanupError.message);
+              Logger.warn(LOG_TAG, 'Failed extension initialization cleanup', errorMessage(cleanupError));
             } finally {
               delete this.extObjects[id];
             }
@@ -475,7 +476,7 @@ export class ExtensionManager implements IObjectManager {
         try {
           await fs.promises.lstat(target);
         } catch (err) {
-          if (err.code === 'ENOENT') continue;
+          if (getErrorCode(err) === 'ENOENT') continue;
           throw err;
         }
         throw new Error('Extension destination already exists');

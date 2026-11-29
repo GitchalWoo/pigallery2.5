@@ -533,7 +533,7 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         dq('public') // not an array
       ];
       for (const list of invalid) {
-        let err: Error = null;
+        let err: unknown = null;
         try {
           await sm.buildContext(user({allowDirectoryList: list}));
         } catch (e) {

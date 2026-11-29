@@ -14,7 +14,6 @@ import {ConfigPriority, type TAGS} from '../../../../../common/config/public/Cli
 import {Utils} from '../../../../../common/Utils';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {WebConfigClassBuilder} from 'typeconfig/web';
-import {ErrorDTO} from '../../../../../common/entities/Error';
 import {type ISettingsComponent} from './ISettingsComponent';
 import {CustomSettingsEntries} from './CustomSettingsEntries';
 import {NgIconComponent} from '@ng-icons/core';
@@ -315,8 +314,8 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
       return true;
     } catch (err) {
       console.error(err);
-      if (err.message) {
-        this.error = (err as ErrorDTO).message;
+      if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message) {
+        this.error = err.message;
       }
     }
 

@@ -69,7 +69,7 @@ describe('UploadManager', () => {
       await uploadManager.saveFile('', file);
       expect.fail('Should have thrown an error');
     } catch (e) {
-      expect(e.message).to.contain('Unsupported file format');
+      expect(e).to.have.property('message').that.contain('Unsupported file format');
     }
   });
 
@@ -81,7 +81,7 @@ describe('UploadManager', () => {
         await uploadManager.saveFile('traversal_test', file);
         expect.fail('Should have thrown an error for: ' + name);
       } catch (e) {
-        expect(e.message, name).to.contain('Invalid filename');
+        expect(e, name).to.have.property('message').that.contain('Invalid filename');
       }
     }
     expect(fs.existsSync(path.join(testDir, 'escape.jpg'))).to.be.false;
@@ -96,7 +96,7 @@ describe('UploadManager', () => {
         await uploadManager.saveFile('blocked_test', file);
         expect.fail('Should have thrown an error for: ' + name);
       } catch (e) {
-        expect(e.message, name).to.contain('Unsupported file format');
+        expect(e, name).to.have.property('message').that.contain('Unsupported file format');
       }
     }
     expect(fs.readdirSync(path.join(testDir, 'blocked_test'))).to.deep.equal([]);
@@ -124,7 +124,7 @@ describe('UploadManager', () => {
       await uploadManager.saveFile('blocked_jpg_test', file);
       expect.fail('Should have thrown an error');
     } catch (e) {
-      expect(e.message).to.contain('Unsupported file format');
+      expect(e).to.have.property('message').that.contain('Unsupported file format');
     } finally {
       Config.Upload.blockedExtensions = blocked;
     }
@@ -152,7 +152,7 @@ describe('UploadManager', () => {
       await uploadManager.saveFiles('', [file]);
       expect.fail('Should have thrown an error');
     } catch (e) {
-      expect(e.message).to.equal('Upload is disabled');
+      expect(e).to.have.property('message').that.equal('Upload is disabled');
     } finally {
       Config.Upload.enabled = true;
     }
@@ -165,7 +165,7 @@ describe('UploadManager', () => {
       await uploadManager.saveFiles('no_config_dir', [file]);
       expect.fail('Should have thrown an error');
     } catch (e) {
-      expect(e.message).to.equal('Upload is not enabled in this directory');
+      expect(e).to.have.property('message').that.equal('Upload is not enabled in this directory');
     } finally {
       Config.Upload.enforcedDirectoryConfig = false;
     }
@@ -215,7 +215,7 @@ describe('UploadManager', () => {
   it('should reject a file above the size limit with the limit in the message', async () => {
     const file: UploadedFile = {...uploaded('too_large.jpg', 'content'), tooLarge: true};
     await assert.rejects(uploadManager.saveFile('', file), (e: Error) => {
-      expect(e.message).to.contain(Config.Upload.maxFileSizeMB + ' MB');
+      expect(e).to.have.property('message').that.contain(Config.Upload.maxFileSizeMB + ' MB');
       return true;
     });
     expect(fs.existsSync(path.join(testDir, 'too_large.jpg'))).to.be.false;
@@ -252,7 +252,7 @@ describe('UploadManager', () => {
       await uploadManager.saveFile('../../etc', file);
       expect.fail('Should have failed path traversal');
     } catch (e) {
-      expect(e.message).to.contain('Path traversal detected');
+      expect(e).to.have.property('message').that.contain('Path traversal detected');
     }
   });
 
@@ -270,7 +270,7 @@ describe('UploadManager', () => {
       await uploadManager.saveFile('symlink_outside', file);
       expect.fail('Should have rejected symlink upload');
     } catch (e) {
-      expect(e.message).to.contain('symlink escapes base directory');
+      expect(e).to.have.property('message').that.contain('symlink escapes base directory');
       expect(fs.existsSync(path.join(outsideDir, 'escape.jpg'))).to.be.false;
     } finally {
       if (fs.existsSync(symlinkPath)) {
@@ -310,7 +310,7 @@ describe('UploadManager', () => {
       fs.writeFileSync(destination, 'original');
       await assert.rejects(uploadManager.saveFile('exists_test', uploaded('copy_exists.jpg', 'replacement')),
         (e: Error) => {
-          expect(e.message).to.contain('already exists');
+          expect(e).to.have.property('message').that.contain('already exists');
           return true;
         });
       expect(fs.readFileSync(destination, 'utf8')).to.equal('original');
@@ -366,7 +366,7 @@ describe('UploadManager', () => {
       await assert.rejects(uploadManager.saveFiles('multi_test', [uploaded('a.jpg', 'a'), uploaded('b.jpg', 'b')]),
         (e: Error) => {
           expect(e).to.be.instanceOf(FolderNotWritable);
-          expect(e.message).to.not.contain(tempDir);
+          expect(e).to.have.property('message').that.not.contain(tempDir);
           return true;
         });
     } finally {

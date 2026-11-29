@@ -5,7 +5,7 @@ import {UserService} from './user.service';
 import {LoginCredential} from '../../../../common/entities/LoginCredential';
 import {Config} from '../../../../common/config/public/Config';
 import {NetworkService} from './network.service';
-import {ErrorCodes, ErrorDTO} from '../../../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, getErrorCode} from '../../../../common/entities/Error';
 import {ShareService} from '../../ui/gallery/share.service';
 
 /* Injected config / user from server side */
@@ -154,7 +154,7 @@ export class AuthenticationService {
       }
       return user;
     } catch (error) {
-      if (error?.code !== ErrorCodes.NOT_AUTHENTICATED_SHARING) {
+      if (getErrorCode(error) !== ErrorCodes.NOT_AUTHENTICATED_SHARING) {
         console.error(error);
       }
       return null;

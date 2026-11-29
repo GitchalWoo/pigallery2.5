@@ -7,7 +7,7 @@ import {Router} from '@angular/router';
 import {Config} from '../../../../../common/config/public/Config';
 import {NotificationService} from '../../../model/notification.service';
 import {Utils} from '../../../../../common/Utils';
-import {ErrorCodes, ErrorDTO} from '../../../../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, isErrorDTO, errorMessage} from '../../../../../common/entities/Error';
 import {UsersSettingsService} from './users.service';
 import { NgClass } from '@angular/common';
 import {FormsModule} from '@angular/forms';
@@ -152,9 +152,9 @@ export class UsersComponent implements OnInit {
       await this.getUsersList();
       this.childModal.hide();
     } catch (e) {
-      const err: ErrorDTO = e;
+      const err = isErrorDTO(e) ? e : undefined;
       this.notification.error(
-        err.message + ', ' + err.details,
+        err ? err.message + ', ' + err.details : errorMessage(e),
         $localize`User creation error!`
       );
     }
@@ -226,9 +226,9 @@ export class UsersComponent implements OnInit {
       await this.getUsersList();
       this.editModal.hide();
     } catch (e) {
-      const err: ErrorDTO = e;
+      const err = isErrorDTO(e) ? e : undefined;
       this.notification.error(
-        (err?.message || '') + (err?.details ? ', ' + err.details : ''),
+        (err?.message ?? errorMessage(e)) + (err?.details ? ', ' + err.details : ''),
         $localize`Could not save user settings`
       );
     }
