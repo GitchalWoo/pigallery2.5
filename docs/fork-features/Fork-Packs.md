@@ -53,7 +53,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | G3 | Timeouts on outbound requests (done, #82) | XS | — | Resource limits |
 | G4 | `knip` audit of dependencies and fork-owned code (done, #82) | S | — | — |
 | G5 | ESLint 10 (done, #82) | XS | G1 | — |
-| G6 | `knip` CI gate, parallel CI jobs | S | G4 | — |
+| G6 | `knip` CI gate, parallel CI jobs (#83) | S | G4 | — |
 | UX1 | Grid size menu on the Timeline | S–M | S0, G1–G5 | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
