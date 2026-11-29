@@ -78,7 +78,7 @@ export class UploadManager {
     }
 
     const errors: UploadError[] = [];
-    let notWritable: FolderNotWritable = null;
+    let notWritable: FolderNotWritable | null = null;
     for (const file of files) {
       try {
         await this.saveFile(directory, file);

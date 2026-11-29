@@ -4,6 +4,7 @@ import {ObjectManagers} from '../../model/ObjectManagers';
 import {Utils} from '../../../common/Utils';
 
 import {UserRoles} from '../../../common/entities/UserDTO';
+import {RequestSession} from '../RequestSession';
 
 export class UserMWs {
   public static requireAccount(req: Request, _res: Response, next: NextFunction): void {
@@ -17,7 +18,7 @@ export class UserMWs {
     // HTML selects submit their enum keys as strings.
     const role = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
     if (typeof role === 'number' && Number.isInteger(role) &&
-        role >= UserRoles.Guest && role <= UserRoles.Developer && role <= req.session?.context?.user?.role) {
+        role >= UserRoles.Guest && role <= UserRoles.Developer && role <= (req.session?.context?.user?.role ?? 0)) {
       return role;
     }
     return null;
@@ -63,7 +64,7 @@ export class UserMWs {
     try {
       // the sessions of the deleted user end on their next request (see AuthenticationMWs.authenticate)
       await ObjectManagers.getInstance().UserManager.deleteUser(
-        parseInt(req.params['id'] as string, 10), req.session.context.user.role
+        parseInt(req.params['id'] as string, 10), RequestSession.getContext(req).user.role
       );
       return next();
     } catch (err) {
@@ -92,7 +93,7 @@ export class UserMWs {
     try {
       await ObjectManagers.getInstance().UserManager.changeRole(
         parseInt(req.params['id'] as string, 10),
-        role, req.session.context.user.role
+        role, RequestSession.getContext(req).user.role
       );
       return next();
     } catch (err) {
@@ -117,7 +118,7 @@ export class UserMWs {
     try {
       const updatedUser = await ObjectManagers.getInstance().UserManager.updateSettings(
         parseInt(req.params['id'] as string, 10),
-        req.body.settings, req.session.context.user.role
+        req.body.settings, RequestSession.getContext(req).user.role
       );
       if (req.session?.context?.user?.id === updatedUser.id) {
         //clean up after a change
@@ -131,7 +132,7 @@ export class UserMWs {
 
   public static async unlinkOidc(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      await ObjectManagers.getInstance().UserManager.unlinkOidc(Number(req.params['id']), req.session.context.user.role);
+      await ObjectManagers.getInstance().UserManager.unlinkOidc(Number(req.params['id']), RequestSession.getContext(req).user.role);
       return next();
     } catch (err) {
       return next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Could not unlink OIDC identity', err));

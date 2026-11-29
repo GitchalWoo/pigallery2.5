@@ -72,7 +72,8 @@ class BMPersonRouter extends PersonRouter {
 
 export class BenchmarkRunner {
   inited = false;
-  private biggestDirPath: string = null;
+  // set by init(), which runs before the benchmarks that read it
+  private biggestDirPath: string | null = null;
   private readonly requestTemplate: any = {
     requestPipe: null,
     params: {},
@@ -91,7 +92,7 @@ export class BenchmarkRunner {
   }
 
   async bmSaveDirectory(): Promise<BenchmarkResult[]> {
-    const dir = await DiskManager.scanDirectory(this.biggestDirPath);
+    const dir = await DiskManager.scanDirectory(this.biggestDirPath!);
     const bm = new Benchmark('Saving directory to DB', null,
       (): Promise<void> => this.resetDB(), null,
       async (): Promise<void> => {
@@ -117,7 +118,7 @@ export class BenchmarkRunner {
       });
     bm.addAStep({
       name: 'Scanning directory',
-      fn: async (): Promise<ContentWrapper> => ContentWrapperUtils.build(await DiskManager.scanDirectory(this.biggestDirPath))
+      fn: async (): Promise<ContentWrapper> => ContentWrapperUtils.build(await DiskManager.scanDirectory(this.biggestDirPath!))
     });
     return await bm.run(this.RUNS);
   }
@@ -275,8 +276,11 @@ export class BenchmarkRunner {
       let biggestPath = '/';
       const queue = ['/'];
       while (queue.length > 0) {
-        const dirPath = queue.shift();
+        const dirPath = queue.shift()!; // the loop checks the length
         const dir = await gm.listDirectory(session, dirPath);
+        if (!dir) {
+          continue;
+        }
         dir.directories.forEach((d): number => queue.push(path.join(d.path + d.name)));
         if (biggest < dir.media.length) {
           biggestPath = path.join(dir.path + dir.name);
@@ -287,7 +291,7 @@ export class BenchmarkRunner {
       console.log('updating path of biggest dir to: ' + this.biggestDirPath);
       this.inited = true;
     }
-    return this.biggestDirPath;
+    return this.biggestDirPath!;
 
   }
 

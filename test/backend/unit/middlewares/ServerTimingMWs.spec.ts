@@ -47,7 +47,7 @@ describe('ServerTime', () => {
       called = true;
     });
     expect(called).to.equal(true);
-    expect(req.timing['2.test'].endTime).to.be.a('number');
+    expect(req.timing!['2.test'].endTime).to.be.a('number');
     expect(m.name).to.equal('passing');
   });
 });

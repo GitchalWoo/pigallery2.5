@@ -8,6 +8,7 @@ import {ObjectManagers} from '../../model/ObjectManagers';
 import {ExtensionConfigWrapper} from '../../model/extension/ExtensionConfigWrapper';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {isDeepStrictEqual} from 'node:util';
+import {RequestSession} from '../RequestSession';
 
 interface RoleState {
   type?: unknown;
@@ -45,7 +46,7 @@ export class SettingsMWs {
         skipTags: {secret: true} as TAGS
       });
       const original = await ExtensionConfigWrapper.original();
-      const ownRole = req.session.context.user.role;
+      const ownRole = RequestSession.getContext(req).user.role;
       if (!Number.isInteger(ownRole)) {
         throw new Error('A valid user role is required to update settings.');
       }

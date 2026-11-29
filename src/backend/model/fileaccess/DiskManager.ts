@@ -1,6 +1,6 @@
 import {promises as fsp, Stats} from 'node:fs';
 import * as path from 'node:path';
-import {DirectoryPathDTO, ParentDirectoryDTO, SubDirectoryDTO,} from '../../../common/entities/DirectoryDTO';
+import {DirectoryCacheDTO, DirectoryPathDTO, ParentDirectoryDTO, SubDirectoryDTO,} from '../../../common/entities/DirectoryDTO';
 import {PhotoDTO} from '../../../common/entities/PhotoDTO';
 import {ProjectPath} from '../../ProjectPath';
 import {SafePath} from './SafePath';
@@ -17,6 +17,12 @@ import {MetadataLoader} from './MetadataLoader';
 import {NotificationManager} from '../NotifocationManager';
 import {ExtensionDecorator} from '../extension/ExtensionDecorator';
 import {SessionManager} from '../database/SessionManager';
+
+/**
+ * Placeholder for the fields of a scanned DTO that are set later: the ids and parents when the directory is saved,
+ * the directory of the files by DirectoryDTOUtils.addReferences. Also the metadata of media scanned with noMetadata.
+ */
+const UNSET = null as unknown as never;
 
 
 const LOG_TAG = '[DiskManager]';
@@ -147,9 +153,15 @@ export class DiskManager {
 
     const absoluteDirectoryName = await SafePath.resolveExisting(ProjectPath.ImageFolder, relativeDirectoryName);
     const stat = await fsp.stat(absoluteDirectoryName);
+    const cache: DirectoryCacheDTO = {
+      projectionKey: SessionManager.NO_PROJECTION_KEY,
+      mediaCount: 0,
+      cover: null,
+      valid: false
+    };
     const directory: ParentDirectoryDTO = {
-      id: null,
-      parent: null,
+      id: UNSET,
+      parent: UNSET,
       name: dto.name,
       path: dto.path,
       lastModified: this.calcLastModified(stat),
@@ -157,12 +169,7 @@ export class DiskManager {
       isPartial: settings.coverOnly === true,
       media: [],
       metaFile: [],
-      cache: {
-        projectionKey: SessionManager.NO_PROJECTION_KEY,
-        mediaCount: 0,
-        cover: null,
-        valid: false
-      }
+      cache
     };
     if (!settings.coverOnly) {
       directory.lastScanned = Date.now();
@@ -198,7 +205,7 @@ export class DiskManager {
           await SafePath.resolveExisting(ProjectPath.ImageFolder, path.relative(ProjectPath.ImageFolder, fullFilePath));
           isDirectory = (await fsp.stat(fullFilePath)).isDirectory();
         } catch (err) {
-          Logger.warn(LOG_TAG, 'Skipping inaccessible or external symbolic link: ' + fullFilePath, err.toString());
+          Logger.warn(LOG_TAG, 'Skipping inaccessible or external symbolic link: ' + fullFilePath, String(err));
           continue;
         }
       }
@@ -243,19 +250,21 @@ export class DiskManager {
             await fsp.access(fullFilePath);
           }
 
-          const photo = {
+          // the id is set when the photo is saved to the DB
+          const scannedPhoto: Omit<PhotoDTO, 'id'> = {
             name: file,
-            directory: null,
+            directory: UNSET,
             metadata:
               settings.noMetadata === true
-                ? null
+                ? UNSET
                 : await MetadataLoader.loadPhotoMetadata(fullFilePath),
-          } as PhotoDTO;
+          };
+          const photo = scannedPhoto as PhotoDTO;
 
-          if (!directory.cache.cover) {
-            directory.cache.cover = Utils.clone(photo);
+          if (!cache.cover) {
+            cache.cover = Utils.clone(photo);
 
-            directory.cache.cover.directory = {
+            cache.cover.directory = {
               path: directory.path,
               name: directory.name,
             };
@@ -285,14 +294,15 @@ export class DiskManager {
           if (settings.noMetadata === true) {
             await fsp.access(fullFilePath);
           }
-          directory.media.push({
+          const scannedVideo: Omit<VideoDTO, 'id'> = {
             name: file,
-            directory: null,
+            directory: UNSET,
             metadata:
               settings.noMetadata === true
-                ? null
+                ? UNSET
                 : await MetadataLoader.loadVideoMetadata(fullFilePath),
-          } as VideoDTO);
+          };
+          directory.media.push(scannedVideo as VideoDTO);
         } catch (e) {
           Logger.warn(LOG_TAG,
             'Media loading error, skipping: ' +
@@ -313,10 +323,11 @@ export class DiskManager {
           }
 
           await fsp.access(fullFilePath);
-          directory.metaFile.push({
+          const metaFile: Omit<FileDTO, 'id'> = {
             name: file,
-            directory: null,
-          } as FileDTO);
+            directory: UNSET,
+          };
+          directory.metaFile.push(metaFile as FileDTO);
         } catch (e) {
           Logger.warn(LOG_TAG,
             'Metafile loading error, skipping: ' +
@@ -328,22 +339,25 @@ export class DiskManager {
       }
     }
 
-    directory.cache.mediaCount = directory.media.length;
+    cache.mediaCount = directory.media.length;
     // TODO: cache is now calculated purely though DB after indexing of the directory is done.
     // Delete is with caution (double check if it still indeed not used)
     if (!directory.isPartial && !settings.noMetadata) {
-      directory.cache.youngestMedia = Number.MAX_SAFE_INTEGER;
-      directory.cache.oldestMedia = Number.MIN_SAFE_INTEGER;
+      let youngestMedia = Number.MAX_SAFE_INTEGER;
+      let oldestMedia = Number.MIN_SAFE_INTEGER;
 
       directory.media.forEach((m) => {
-          directory.cache.youngestMedia = Math.min(Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset), directory.cache.youngestMedia);
-          directory.cache.oldestMedia = Math.max(Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset), directory.cache.oldestMedia);
+          const time = Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset);
+          youngestMedia = Math.min(time, youngestMedia);
+          oldestMedia = Math.max(time, oldestMedia);
         }
       );
+      cache.youngestMedia = youngestMedia;
+      cache.oldestMedia = oldestMedia;
 
       directory.metaFile.forEach(mf => {
         if (DiskManager.isMarkdown(mf.name)) {
-          (mf as MDFileDTO).date = directory.cache.youngestMedia;
+          (mf as MDFileDTO).date = youngestMedia;
         }
       });
     }

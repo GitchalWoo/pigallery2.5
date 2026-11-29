@@ -58,7 +58,7 @@ describe('Filesystem containment at resource boundaries', () => {
     for (const [file, expectedStatus] of [['icon.svg', 200], ['escape.svg', 403], ['missing.svg', 404]] as const) {
       const req: any = {params: {file}, localePath: 'en'};
       let status = 200;
-      let sent: string;
+      let sent!: string;
       const res: any = {sendStatus: (code: number) => {status = code;}, sendFile: (name: string) => {sent = name;}};
       // Exercise the shared normalizer and actual static-file handler without a TCP listener.
       assetRoute.handlers[1](req, res, (err: unknown) => assert.equal(err, undefined));

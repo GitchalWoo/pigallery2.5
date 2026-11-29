@@ -29,7 +29,7 @@ export class UserRequestConstrainsMWs {
     try {
       const target = await ObjectManagers.getInstance().UserManager.findOne({id: Number(rawId)});
       const ownRole = req.session?.context?.user?.role;
-      if (!target || !Number.isInteger(ownRole) || target.role > ownRole) {
+      if (!target || ownRole === undefined || !Number.isInteger(ownRole) || target.role > ownRole) {
         return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED));
       }
       return next();

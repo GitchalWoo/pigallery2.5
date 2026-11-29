@@ -18,10 +18,10 @@ declare global {
       session: {
         context?: SessionContext;
         rememberMe?: boolean;
-        expires: number;
+        expires?: number;
         csrfSecret?: string;
         // see SessionManager.getSessionStamp
-        stamp?: string;
+        stamp?: string | null;
         oidc?: {
           state: string;
           verifier: string;

@@ -173,7 +173,7 @@ describe('DiskMangerWorker', () => {
 
         const result = await DiskManager.scanDirectory('/', {noMetadata});
         expect(result.media.map(media => media.name)).to.deep.equal(['photo.png']);
-        expect(result.cache.cover.name).to.equal('photo.png');
+        expect(result.cache!.cover!.name).to.equal('photo.png');
         expect(warnings).to.have.length(1);
         expect(warnings[0][0]).to.equal('[DiskManager]');
         expect(warnings[0][1]).to.contain('gone.png');

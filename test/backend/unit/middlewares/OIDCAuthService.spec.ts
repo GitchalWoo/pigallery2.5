@@ -356,7 +356,7 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
       // Verify user was persisted in database
       const dbUser = await ObjectManagers.getInstance().UserManager.findOne({name: 'new_guest_user'});
       expect(dbUser).to.be.an('object');
-      expect(dbUser.role).to.equal(UserRoles.Guest);
+      expect(dbUser!.role).to.equal(UserRoles.Guest);
     });
 
     it('should allow login when email matches allowedDomains case-insensitively', async () => {
@@ -483,7 +483,7 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
           await expectDenied(ErrorCodes.NOT_AUTHORISED);
           Config.Users.oidc.strictSecurity = true;
         }
-        expect((await manager.findOne({id: account.id})).oidcSubject).to.equal(null);
+        expect((await manager.findOne({id: account.id}))!.oidcSubject).to.equal(null);
       }
     });
 
@@ -495,7 +495,7 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
       } as UserDTO);
       mockOidc.setClaims({sub: 'common-sub', preferred_username: account.name});
       await expectDenied(ErrorCodes.GENERAL_ERROR);
-      expect((await manager.findOne({id: account.id})).oidcIssuer).to.equal('https://issuer.example');
+      expect((await manager.findOne({id: account.id}))!.oidcIssuer).to.equal('https://issuer.example');
     });
   });
 });

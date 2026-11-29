@@ -148,8 +148,8 @@ export class ProjectedCacheManager implements IObjectManager {
       .getRawOne<{mediaCount: RawNumber; oldest: RawNumber; youngest: RawNumber}>();
 
     const mediaCount: number = agg?.mediaCount != null ? parseInt(String(agg.mediaCount), 10) : 0;
-    const oldestMedia: number = agg?.oldest != null ? parseInt(String(agg.oldest), 10) : null;
-    const youngestMedia: number = agg?.youngest != null ? parseInt(String(agg.youngest), 10) : null;
+    const oldestMedia: number | null = agg?.oldest != null ? parseInt(String(agg.oldest), 10) : null;
+    const youngestMedia: number | null = agg?.youngest != null ? parseInt(String(agg.youngest), 10) : null;
 
     // Compute recursive media count under projection (includes children) using single SQL query
     const recQb = mediaRepo
@@ -219,11 +219,12 @@ export class ProjectedCacheManager implements IObjectManager {
     const row = await this.getCacheForDirectory(connection, session, dir);
     const ret = await cacheRepo.save(row);
     // we would not select these either
-    delete ret.projectionKey;
-    delete ret.directory;
-    delete ret.id;
+    const partial: Partial<ProjectedDirectoryCacheEntity> = ret;
+    delete partial.projectionKey;
+    delete partial.directory;
+    delete partial.id;
     if (ret.cover) {
-      delete ret.cover.id;
+      delete (ret.cover as Partial<MediaEntity>).id;
     }
     return ret;
   }
@@ -269,7 +270,7 @@ export class ProjectedCacheManager implements IObjectManager {
       baseQb.andWhere(session.projectionQuery);
     }
 
-    let coverMedia: CoverPhotoDTOWithID | undefined;
+    let coverMedia: CoverPhotoDTOWithID | null | undefined;
     let agg: {itemCount: RawNumber; oldest: RawNumber; youngest: RawNumber} | undefined;
     try {
       agg = await baseQb
@@ -289,8 +290,8 @@ export class ProjectedCacheManager implements IObjectManager {
     }
 
     const itemCount: number = agg?.itemCount != null ? parseInt(String(agg.itemCount), 10) : 0;
-    const oldestMedia: number = agg?.oldest != null ? parseInt(String(agg.oldest), 10) : null;
-    const youngestMedia: number = agg?.youngest != null ? parseInt(String(agg.youngest), 10) : null;
+    const oldestMedia: number | null = agg?.oldest != null ? parseInt(String(agg.oldest), 10) : null;
+    const youngestMedia: number | null = agg?.youngest != null ? parseInt(String(agg.youngest), 10) : null;
 
     if (!row) {
       row = new ProjectedAlbumCacheEntity();
@@ -307,11 +308,12 @@ export class ProjectedCacheManager implements IObjectManager {
 
     const ret = await cacheRepo.save(row);
     // we would not select these either
-    delete ret.projectionKey;
-    delete ret.album;
-    delete ret.id;
+    const partial: Partial<ProjectedAlbumCacheEntity> = ret;
+    delete partial.projectionKey;
+    delete partial.album;
+    delete partial.id;
     if (ret.cover) {
-      delete ret.cover.id;
+      delete (ret.cover as Partial<MediaEntity>).id;
     }
     return ret;
   }

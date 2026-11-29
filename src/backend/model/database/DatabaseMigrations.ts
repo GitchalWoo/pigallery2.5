@@ -148,8 +148,8 @@ export class DatabaseMigrations {
       await addColumns(sharingTable, ['directoryQuery']);
 
       const table = await runner.getTable(sharingTable);
-      const searchQuery = table.findColumnByName('searchQuery');
-      if (!searchQuery) {
+      const searchQuery = table?.findColumnByName('searchQuery');
+      if (!table || !searchQuery) {
         throw new Error(`Cannot migrate directory access: missing column ${sharingTable}.searchQuery`);
       }
       if (!searchQuery.isNullable) {

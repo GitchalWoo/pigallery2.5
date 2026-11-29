@@ -40,15 +40,15 @@ describe('Entity column collation', () => {
     // build for SQLite first: that must not leak into the MySQL schema
     await columnsOf(DatabaseType.sqlite);
     for (const column of await columnsOf(DatabaseType.mysql)) {
-      expect(column.charset, column.propertyPath).to.equal('utf8mb4');
-      expect(column.collation, column.propertyPath).to.equal('utf8mb4_bin');
+      expect(column!.charset, column!.propertyPath).to.equal('utf8mb4');
+      expect(column!.collation, column!.propertyPath).to.equal('utf8mb4_bin');
     }
   });
 
   it('uses no MySQL collation when built for SQLite', async () => {
     await columnsOf(DatabaseType.mysql);
     for (const column of await columnsOf(DatabaseType.sqlite)) {
-      expect(column.collation, column.propertyPath).to.equal(undefined);
+      expect(column!.collation, column!.propertyPath).to.equal(undefined);
     }
   });
 });

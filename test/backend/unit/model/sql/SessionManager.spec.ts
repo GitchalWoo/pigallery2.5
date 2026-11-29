@@ -486,10 +486,10 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
       }));
       expect(context.directoryAccess.allowLists).to.deep.equal([[dq('public')]]);
       expect(context.directoryAccess.blockList).to.deep.equal([dq('private')]);
-      expect(context.directoryAccess.allowQuery.directory).to.be.instanceOf(Brackets);
-      expect(context.directoryAccess.allowQuery.directories).to.be.instanceOf(Brackets);
-      expect(context.directoryAccess.notBlockedQuery.directory).to.be.instanceOf(Brackets);
-      expect(context.directoryAccess.notBlockedQuery.directories).to.be.instanceOf(Brackets);
+      expect(context.directoryAccess.allowQuery!.directory).to.be.instanceOf(Brackets);
+      expect(context.directoryAccess.allowQuery!.directories).to.be.instanceOf(Brackets);
+      expect(context.directoryAccess.notBlockedQuery!.directory).to.be.instanceOf(Brackets);
+      expect(context.directoryAccess.notBlockedQuery!.directories).to.be.instanceOf(Brackets);
       // media in not available directories is filtered too
       expect(context.projectionQuery).to.be.instanceOf(Brackets);
       expect(context.hasDirectoryProjection).to.be.true;
@@ -514,7 +514,7 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         const context = await sm.buildContext(user({overrideAllowBlockList: false, allowDirectoryList: [dq('other')]}));
         expect(context.directoryAccess.allowLists).to.deep.equal([[dq('public')]]);
         // plain objects, not the config instances
-        expect(context.directoryAccess.allowLists[0][0]).to.not.be.instanceOf(DirectorySearchConfig);
+        expect(context.directoryAccess.allowLists![0][0]).to.not.be.instanceOf(DirectorySearchConfig);
         expect(context.user.projectionKey).to.equal(sm.createProjectionKey(
           {type: SearchQueryTypes.directory, value: 'public', matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch));
       } finally {
@@ -608,7 +608,7 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
             creator: user({overrideAllowBlockList: false, blockDirectoryList: [dq('private')]})
           }));
           expect(global.blockDirectoryList).to.deep.equal([dq('global')]);
-          expect(global.blockDirectoryList[0]).to.not.be.instanceOf(DirectorySearchConfig);
+          expect(global.blockDirectoryList![0]).to.not.be.instanceOf(DirectorySearchConfig);
         } finally {
           Config.Users.blockDirectoryList = [];
         }
@@ -667,7 +667,7 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
     it('should use the default key without a projection query', () => {
       const sm = new SessionManager();
       expect(sm.createProjectionKey(null)).to.equal(SessionManager.NO_PROJECTION_KEY);
-      expect(sm.createProjectionKey(undefined)).to.equal(SessionManager.NO_PROJECTION_KEY);
+      expect(sm.createProjectionKey(undefined!)).to.equal(SessionManager.NO_PROJECTION_KEY);
     });
 
     it('should change projectionKey across midnight for queries with relative dates', () => {

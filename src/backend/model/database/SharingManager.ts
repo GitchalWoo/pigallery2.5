@@ -15,7 +15,7 @@ export class SharingManager {
    * A sharing needs at least a media (searchQuery) or a directory (directoryQuery) restriction,
    * otherwise it would show everything the creator can see.
    */
-  private static validateQueries(sharing: UpdateSharingDTO): void {
+  private static validateQueries(sharing: Pick<UpdateSharingDTO, 'searchQuery' | 'directoryQuery'>): void {
     if (SearchQueryUtils.isQueryEmpty(sharing.searchQuery) && !sharing.directoryQuery) {
       throw new Error('Invalid sharing: either searchQuery or directoryQuery needs to be set');
     }
@@ -81,7 +81,7 @@ export class SharingManager {
     return await q.getMany();
   }
 
-  async findOne(sharingKey: string): Promise<SharingEntity> {
+  async findOne(sharingKey: string): Promise<SharingEntity | null> {
     await SharingManager.removeExpiredLink();
     const connection = await SQLConnection.getConnection();
     return await connection.getRepository(SharingEntity)
@@ -91,7 +91,7 @@ export class SharingManager {
       .getOne();
   }
 
-  async createSharing(sharing: UpdateSharingDTO): Promise<SharingEntity> {
+  async createSharing(sharing: Omit<UpdateSharingDTO, 'id'>): Promise<SharingEntity> {
     await SharingManager.removeExpiredLink();
     const connection = await SQLConnection.getConnection();
     if (sharing.password) {
@@ -120,13 +120,13 @@ export class SharingManager {
     inSharing: UpdateSharingDTO,
     forceUpdate: boolean
   ): Promise<SharingEntity> {
+    const actor = inSharing.creator;
     if (!Number.isInteger(inSharing.id) || inSharing.id < 1 || inSharing.id > 0xffffffff ||
-      !Number.isInteger(inSharing.creator?.id) || !Number.isInteger(inSharing.creator?.role)) {
+      !actor || !Number.isInteger(actor.id) || !Number.isInteger(actor.role)) {
       throw new Error('Invalid sharing or creator ID');
     }
     const connection = await SQLConnection.getConnection();
     const repository = connection.getRepository(SharingEntity);
-    const actor = inSharing.creator;
     const canManageOthers = forceUpdate === true && actor.role >= UserRoles.Admin;
 
     const sharing = await repository.findOne({
@@ -182,7 +182,11 @@ export class SharingManager {
         ...(typeof inSharing.preventDownload === 'boolean' ? {preventDownload: inSharing.preventDownload} : {}),
       })
       .where({id: sharing.id});
-    const creatorColumn = connection.driver.escape(repository.metadata.findRelationWithPropertyPath('creator').joinColumns[0].databaseName);
+    const creatorRelation = repository.metadata.findRelationWithPropertyPath('creator');
+    if (!creatorRelation) {
+      throw new Error('SharingEntity has no creator relation');
+    }
+    const creatorColumn = connection.driver.escape(creatorRelation.joinColumns[0].databaseName);
     update.andWhere(`${creatorColumn} = :creatorId`, {creatorId: sharing.creator.id});
     if (canManageOthers) {
       const eligibleCreator = connection.getRepository(UserEntity).createQueryBuilder('creator')

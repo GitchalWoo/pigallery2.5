@@ -65,12 +65,12 @@ describe('File processing jobs', function () {
     expect(job, name).to.exist;
     await manager.run(name, config, true, false);
     const deadline = performance.now() + 45000;
-    while (job.InProgress && performance.now() < deadline) {
+    while (job!.InProgress && performance.now() < deadline) {
       await yieldToJobs();
     }
-    expect(job.InProgress, name).to.equal(false);
+    expect(job!.InProgress, name).to.equal(false);
     const progress = Object.values(manager.getProgresses()).find(progress => progress.jobName === name);
-    expect(progress.state).to.equal(JobProgressStates.finished);
+    expect(progress!.state).to.equal(JobProgressStates.finished);
     return progress;
   }
 
@@ -80,13 +80,13 @@ describe('File processing jobs', function () {
     expect(paths.some(existsSync)).to.equal(false);
     const job = DefaultsJobs[DefaultsJobs['Photo Converting']];
     const config = {sizes: [size], indexedOnly: false};
-    expect((await runJob(job, config)).steps.processed).to.equal(3);
+    expect((await runJob(job, config))!.steps.processed).to.equal(3);
     for (const thumbnail of paths) {
       expect(thumbnail).to.include(ProjectPath.TranscodedFolder + path.sep);
       expect((await stat(thumbnail)).size).to.be.greaterThan(0);
     }
     const next = await runJob(job, config);
-    expect(next.steps).to.include({processed: 0, skipped: 3});
+    expect(next!.steps).to.include({processed: 0, skipped: 3});
   });
 
   it('transcodes the video into the cache', async () => {
@@ -96,6 +96,6 @@ describe('File processing jobs', function () {
     expect(converted).to.include(ProjectPath.TranscodedFolder + path.sep);
     expect((await stat(converted)).size).to.be.greaterThan(0);
     expect(await VideoProcessing.isValidConvertedPath(converted)).to.equal(true);
-    expect(progress.steps.processed).to.equal(1);
+    expect(progress!.steps.processed).to.equal(1);
   });
 });

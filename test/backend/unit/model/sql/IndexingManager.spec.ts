@@ -85,8 +85,8 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
   );
 
   const setPartial = (dir: DirectoryBaseDTO) => {
-    if (!dir.cache.cover && dir.media && dir.media.length > 0) {
-      dir.cache.cover = dir.media[0];
+    if (!dir.cache!.cover && dir.media && dir.media.length > 0) {
+      dir.cache!.cover = dir.media[0];
     }
     dir.isPartial = true;
     delete dir.directories;
@@ -95,8 +95,8 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
   };
 
   const makePreview = (m: MediaDTO) => {
-    delete (m.directory as ParentDirectoryDTO)?.id;
-    delete m.metadata;
+    delete (m.directory as Partial<ParentDirectoryDTO>)?.id;
+    delete (m as {metadata?: unknown}).metadata;
     return m;
   };
 
@@ -104,13 +104,13 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
   const indexifyReturn = (dir: DirectoryBaseDTO): DirectoryBaseDTO => {
     const d = Utils.clone(dir);
 
-    if (d.cache.cover) {
-      delete d.cache.cover.metadata;
+    if (d.cache!.cover) {
+      delete (d.cache!.cover as {metadata?: unknown}).metadata;
     }
     if (d.directories) {
       for (const subD of d.directories) {
-        if (subD.cache.cover) {
-          delete subD.cache.cover.metadata;
+        if (subD.cache!.cover) {
+          delete (subD.cache!.cover as {metadata?: unknown}).metadata;
         }
       }
     }
@@ -119,25 +119,25 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
   };
 
   const removeIds = (dir: DirectoryBaseDTO): DirectoryBaseDTO => {
-    delete dir.id;
-    dir.media.forEach((media: MediaDTO) => {
-      delete media.id;
+    delete (dir as {id?: unknown}).id;
+    dir.media!.forEach((media: MediaDTO) => {
+      delete (media as {id?: unknown}).id;
     });
     if (dir.cache) {
       delete dir.cache.id;
     }
-    if (dir.cache.cover) {
-      delete dir.cache.cover.id;
+    if (dir.cache!.cover) {
+      delete (dir.cache!.cover as {id?: unknown}).id;
     }
-    if (dir.cache.directory) {
-      delete dir.cache.directory.id;
+    if (dir.cache!.directory) {
+      delete (dir.cache!.directory as {id?: unknown}).id;
     }
     if (dir.metaFile) {
       if (dir.metaFile.length === 0) {
         delete dir.metaFile;
       } else {
         dir.metaFile.forEach((file: FileDTO) => {
-          delete file.id;
+          delete (file as {id?: unknown}).id;
         });
       }
     }
@@ -166,7 +166,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
     const conn = await SQLConnection.getConnection();
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
 
@@ -198,9 +198,9 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     it('lets a fresh gallery list an empty root', async () => {
       const managers = ObjectManagers.getInstance();
       const folder = await managers.GalleryManager.listDirectory(DBTestHelper.defaultSession, '.');
-      expect(folder.directories).to.deep.equal([]);
-      expect(folder.media).to.deep.equal([]);
-      expect(folder.metaFile).to.deep.equal([]);
+      expect(folder!.directories).to.deep.equal([]);
+      expect(folder!.media).to.deep.equal([]);
+      expect(folder!.metaFile).to.deep.equal([]);
       await managers.IndexingManager.SavingReady;
     });
 
@@ -266,7 +266,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     const conn = await SQLConnection.getConnection();
 
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
     removeIds(selected);
@@ -297,7 +297,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     const conn = await SQLConnection.getConnection();
     {
       const selected = await gm.getParentDirFromId(conn, session,
-        (await gm.getDirIdAndTime(conn, parent1.name, parent1.path)).id);
+        (await gm.getDirIdAndTime(conn, parent1.name, parent1.path))!.id);
 
       DirectoryDTOUtils.removeReferences(selected);
       removeIds(selected);
@@ -307,7 +307,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     }
     {
       const selected = await gm.getParentDirFromId(conn, session,
-        (await gm.getDirIdAndTime(conn, parent2.name, parent2.path)).id);
+        (await gm.getDirIdAndTime(conn, parent2.name, parent2.path))!.id);
 
       DirectoryDTOUtils.removeReferences(selected);
       removeIds(selected);
@@ -332,7 +332,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     const conn = await SQLConnection.getConnection();
 
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
 
@@ -346,7 +346,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
       const conn = await SQLConnection.getConnection();
       const session = DBTestHelper.defaultSession;
       const selected = await gmTest.getParentDirFromId(conn, session,
-        (await gmTest.getDirIdAndTime(conn, dir.name, dir.path)).id);
+        (await gmTest.getDirIdAndTime(conn, dir.name, dir.path))!.id);
 
       DirectoryDTOUtils.removeReferences(selected);
       removeIds(selected);
@@ -415,7 +415,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     DirectoryDTOUtils.removeReferences(subDir);
     await im.saveToDB(Utils.clone(subDir) as ParentDirectoryDTO);
 
-    parent.directories.push(subDir);
+    parent.directories!.push(subDir);
     TestHelper.updateDirCache(parent);
 
 
@@ -425,7 +425,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     const conn = await SQLConnection.getConnection();
 
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
     removeIds(selected);
@@ -455,7 +455,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     DirectoryDTOUtils.removeReferences(subDir);
     await im.saveToDB(Utils.clone(subDir) as ParentDirectoryDTO);
 
-    parent.directories.push(subDir);
+    parent.directories!.push(subDir);
     TestHelper.updateDirCache(parent);
 
 
@@ -464,7 +464,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
     const conn = await SQLConnection.getConnection();
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
     removeIds(selected);
@@ -491,7 +491,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
     const conn = await SQLConnection.getConnection();
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
     removeIds(selected);
@@ -531,16 +531,16 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     const p2 = TestHelper.getRandomizedPhotoEntry(parent, 'Photo2', 2, 1);
     const minFloat = parseFloat((1.1 * Math.pow(10, -38)).toFixed(10));
     const maxFloat = parseFloat((3.4 * Math.pow(10, +38)).toFixed(10));
-    p1.metadata.cameraData.fStop = minFloat;
-    p2.metadata.cameraData.fStop = maxFloat;
-    p1.metadata.cameraData.exposure = minFloat;
-    p2.metadata.cameraData.exposure = maxFloat;
-    p1.metadata.cameraData.focalLength = minFloat;
-    p2.metadata.cameraData.focalLength = maxFloat;
-    p1.metadata.positionData.GPSData.latitude = maxFloat;
-    p2.metadata.positionData.GPSData.latitude = minFloat;
-    p1.metadata.positionData.GPSData.longitude = maxFloat;
-    p2.metadata.positionData.GPSData.longitude = minFloat;
+    p1.metadata.cameraData!.fStop = minFloat;
+    p2.metadata.cameraData!.fStop = maxFloat;
+    p1.metadata.cameraData!.exposure = minFloat;
+    p2.metadata.cameraData!.exposure = maxFloat;
+    p1.metadata.cameraData!.focalLength = minFloat;
+    p2.metadata.cameraData!.focalLength = maxFloat;
+    p1.metadata.positionData!.GPSData!.latitude = maxFloat;
+    p2.metadata.positionData!.GPSData!.latitude = minFloat;
+    p1.metadata.positionData!.GPSData!.longitude = maxFloat;
+    p2.metadata.positionData!.GPSData!.longitude = minFloat;
 
 
     DirectoryDTOUtils.removeReferences(parent);
@@ -548,7 +548,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
     const conn = await SQLConnection.getConnection();
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
     removeIds(selected);
@@ -567,25 +567,25 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
     // Re-scan: the photo already exists, so the update path saves the scanned
     // metadata object directly (no JSON clone that would hide NaN values).
-    p1.metadata.positionData.GPSData.latitude = NaN;
-    p1.metadata.positionData.GPSData.longitude = Infinity;
-    p1.metadata.cameraData.fStop = NaN;
-    p1.metadata.cameraData.exposure = -Infinity;
-    p1.metadata.cameraData.ISO = NaN;
+    p1.metadata.positionData!.GPSData!.latitude = NaN;
+    p1.metadata.positionData!.GPSData!.longitude = Infinity;
+    p1.metadata.cameraData!.fStop = NaN;
+    p1.metadata.cameraData!.exposure = -Infinity;
+    p1.metadata.cameraData!.ISO = NaN;
     const rescanned = structuredClone(parent) as ParentDirectoryDTO;
     await im.saveToDB(rescanned);
 
     const conn = await SQLConnection.getConnection();
     const saved = await conn.getRepository(PhotoEntity).findOneBy({name: p1.name});
-    expect(saved.metadata.positionData.GPSData.latitude).to.equal(null);
-    expect(saved.metadata.positionData.GPSData.longitude).to.equal(null);
-    expect(saved.metadata.cameraData.fStop).to.equal(null);
-    expect(saved.metadata.cameraData.exposure).to.equal(null);
-    expect(saved.metadata.cameraData.ISO).to.equal(null);
+    expect(saved!.metadata.positionData.GPSData.latitude).to.equal(null);
+    expect(saved!.metadata.positionData.GPSData.longitude).to.equal(null);
+    expect(saved!.metadata.cameraData.fStop).to.equal(null);
+    expect(saved!.metadata.cameraData.exposure).to.equal(null);
+    expect(saved!.metadata.cameraData.ISO).to.equal(null);
     // Finite values and literal "NaN" text must be preserved.
-    expect(saved.metadata.cameraData.model).to.equal(p1.metadata.cameraData.model);
-    expect(saved.metadata.caption).to.equal('NaN');
-    expect(saved.metadata.keywords).to.deep.equal(['NaN', 'kw']);
+    expect(saved!.metadata.cameraData.model).to.equal(p1.metadata.cameraData!.model);
+    expect(saved!.metadata.caption).to.equal('NaN');
+    expect(saved!.metadata.keywords).to.deep.equal(['NaN', 'kw']);
   });
 
   it('should skip meta files', async () => {
@@ -608,7 +608,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     Config.MetaFile.pg2conf = false;
     const conn = await SQLConnection.getConnection();
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     delete parent.metaFile;
     DirectoryDTOUtils.removeReferences(selected);
@@ -640,12 +640,12 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
     const conn = await SQLConnection.getConnection();
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, subDir.name, subDir.path)).id);
+      (await gm.getDirIdAndTime(conn, subDir.name, subDir.path))!.id);
 
     // subDir.isPartial = true;
     //  delete subDir.directories;
     DirectoryDTOUtils.removeReferences(selected);
-    delete subDir.parent;
+    delete (subDir as {parent?: unknown}).parent;
     delete subDir.metaFile;
     removeIds(selected);
     // selected.directories[0].parent = selected;
@@ -677,7 +677,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     const conn = await SQLConnection.getConnection();
     // builds the projected directory caches
     for (const d of [parent, subDir, subSubDir]) {
-      await gm.getParentDirFromId(conn, session, (await gm.getDirIdAndTime(conn, d.name, d.path)).id);
+      await gm.getParentDirFromId(conn, session, (await gm.getDirIdAndTime(conn, d.name, d.path))!.id);
     }
     const count = async (e: EntityTarget<ObjectLiteral>) => conn.getRepository(e).count();
     expect(await count(DirectoryEntity)).to.equal(3);
@@ -714,11 +714,11 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     await im.saveToDB(Utils.clone(full));
 
     const conn = await SQLConnection.getConnection();
-    const dirId = (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id;
+    const dirId = (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id;
     await gm.getParentDirFromId(conn, session, dirId);
     const cache = () => conn.getRepository(ProjectedDirectoryCacheEntity)
       .createQueryBuilder('c').leftJoinAndSelect('c.cover', 'cover').getOne();
-    expect((await cache()).cover.name).to.equal(photo2.name);
+    expect((await cache())!.cover.name).to.equal(photo2.name);
     expect(await conn.getRepository(PersonJunctionTable).count()).to.equal(3);
 
     full.media = full.media.filter(m => m.name !== photo2.name);
@@ -728,8 +728,8 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     expect(await conn.getRepository(PersonJunctionTable).count()).to.equal(1);
     const c = await cache();
     // the cover is set to NULL by the DB and the cache is invalidated
-    expect(c.valid).to.equal(false);
-    expect(c.cover).to.equal(null);
+    expect(c!.valid).to.equal(false);
+    expect(c!.cover).to.equal(null);
   });
 
   it('should avoid race condition', async () => {
@@ -757,12 +757,12 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     await Promise.all([s1, s2, s3]);
 
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
     removeIds(selected);
     setPartial(subDir);
-    parent.directories.forEach(d => delete (d.cache?.cover.metadata as any).faces);
+    parent.directories!.forEach(d => delete (d.cache!.cover!.metadata as any).faces);
     delete sp1.metadata.faces;
     delete sp2.metadata.faces;
     expect(Utils.clone(Utils.removeNullOrEmptyObj(selected)))
@@ -783,7 +783,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
     const conn = await SQLConnection.getConnection();
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, parent.name, parent.path)).id);
+      (await gm.getDirIdAndTime(conn, parent.name, parent.path))!.id);
 
     DirectoryDTOUtils.removeReferences(selected);
     removeIds(selected);
@@ -817,8 +817,8 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     await im.saveToDB(subDir as ParentDirectoryDTO);
 
     const selected = await gm.getParentDirFromId(conn, session,
-      (await gm.getDirIdAndTime(conn, subDir.name, subDir.path)).id);
-    expect(selected.media.length).to.equal(subDir.media.length);
+      (await gm.getDirIdAndTime(conn, subDir.name, subDir.path))!.id);
+    expect(selected.media.length).to.equal(subDir.media!.length);
   }) as any).timeout(40000);
 
   it('should save .md with date', async () => {
@@ -836,9 +836,9 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     await im.saveToDB(d);
 
     const dir = await gm.listDirectory(session, '/');
-    expect(dir.metaFile).to.be.an('array');
+    expect(dir!.metaFile).to.be.an('array');
 
-    expect(dir.metaFile).to.be.deep.equal([
+    expect(dir!.metaFile).to.be.deep.equal([
       {
         date: 1126455782000,
         id: 1,
@@ -888,7 +888,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
         return Promise.resolve('indexing') as any;
       };
 
-      indexedTime.lastScanned = null;
+      indexedTime.lastScanned = null!;
       expect(await gm.listDirectory(session, './')).to.be.equal('indexing');
       indexedTime.lastModified = 0;
       dirTime = 1;
@@ -1013,7 +1013,7 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
 
       const dir = await DiskManager.scanDirectory('/');
       const p = Utils.clone(dir.media.find(m => m.name === 'exiftool.jpg')); // .saved_searches.pg2conf should match this file
-      p.directory = {
+      p!.directory = {
         path: dir.path,
         name: dir.name
       };
@@ -1026,12 +1026,12 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
           name: 'Alvin',
           locked: true,
           cache: {
-            cover: makePreview(Utils.clone(p)),
+            cover: makePreview(Utils.clone(p)!),
             id: 1,
             itemCount: 1,
-            oldestMedia: p.metadata.creationDate,
+            oldestMedia: p!.metadata.creationDate,
             valid: true,
-            youngestMedia: p.metadata.creationDate,
+            youngestMedia: p!.metadata.creationDate,
           },
           searchQuery: {
             type: SearchQueryTypes.person,

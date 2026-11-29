@@ -14,14 +14,14 @@ describe('UploadMWs', () => {
    */
   const callUpload = async (directoryAccess?: DirectoryAccessTypes) => {
     const req: any = {params: {directory: 'private'}, directoryAccess};
-    let status: number = null;
+    let status: number = null!;
     const res: any = {
       status: (s: number) => {
         status = s;
         return res;
       }
     };
-    let nextArgs: any[] = null;
+    let nextArgs: any[] = null!;
     await UploadMWs.upload(req, res, (...args: any[]) => {
       nextArgs = args;
     });

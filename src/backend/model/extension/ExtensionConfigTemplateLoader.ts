@@ -1,3 +1,4 @@
+import type {GenericConfigType} from 'typeconfig/src/GenericConfigType';
 import {PrivateConfigClass} from '../../../common/config/private/PrivateConfigClass';
 import {errorMessage} from '../../../common/entities/Error';
 import * as fs from 'node:fs';
@@ -176,7 +177,7 @@ export class ExtensionConfigTemplateLoader {
       if (!c) {
         c = new ServerExtensionsEntryConfig(ext.folder);
         if (ext.template) {
-          c.configs = new ext.template();
+          c.configs = new ext.template() as GenericConfigType;
         }
         config.Extensions.extensions.addProperty(ext.folder, {type: ServerExtensionsEntryConfig}, c);
       }

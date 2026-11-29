@@ -69,7 +69,7 @@ describe('ConfigDiagnostics', () => {
     it('should reject an unknown link type', () => {
       expect(() => ConfigDiagnostics.testNavigationLink({type: 99} as unknown as NavigationLinkConfig))
         .to.throw(/unknown type/);
-      expect(() => ConfigDiagnostics.testNavigationLink(null)).to.throw(/unknown type/);
+      expect(() => ConfigDiagnostics.testNavigationLink(null!)).to.throw(/unknown type/);
     });
   });
 

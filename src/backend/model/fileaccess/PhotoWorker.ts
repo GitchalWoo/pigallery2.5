@@ -14,7 +14,7 @@ const RAW_EXTENSIONS = new Set(['.cr2', '.cr3', '.arw', '.nef', '.nrw', '.orf', 
 sharp.cache(false);
 
 export class PhotoWorker {
-  private static videoRenderer: (input: MediaRendererInput) => Promise<void> = null;
+  private static videoRenderer: ((input: MediaRendererInput) => Promise<void>) | null = null;
 
   public static render(input: SvgRendererInput | MediaRendererInput): Promise<void> {
     if (input.type === ThumbnailSourceType.Photo) {
@@ -80,9 +80,13 @@ export class VideoRendererFactory {
       return new Promise((resolve, reject): void => {
         Logger.silly('[FFmpeg] rendering thumbnail: ' + input.mediaPath);
 
-        ffmpeg(input.mediaPath).ffprobe((err: Error, data: FfprobeData): void => {
-          if (!!err || data === null) {
-            return reject('[FFmpeg] ' + err.toString());
+        ffmpeg(input.mediaPath).ffprobe((err: Error | null, data?: FfprobeData): void => {
+          if (!!err || !data) {
+            return reject('[FFmpeg] ' + String(err));
+          }
+          const outPath = input.outPath;
+          if (!outPath) {
+            return reject(new Error('[FFmpeg] No output path for the video thumbnail: ' + input.mediaPath));
           }
 
           let width = null;
@@ -98,8 +102,8 @@ export class VideoRendererFactory {
             return reject(`[FFmpeg] Can not read video dimension. Found: ${width}x${height}`);
           }
           const command: FFmpegCommand = ffmpeg(input.mediaPath);
-          const fileName = path.basename(input.outPath);
-          const folder = path.dirname(input.outPath);
+          const fileName = path.basename(outPath);
+          const folder = path.dirname(outPath);
           let executedCmd = '';
           command
             .on('start', (cmd: string): void => {
@@ -352,7 +356,7 @@ export class ImageRendererFactory {
   @ExtensionDecorator(e => e.gallery.ImageRenderer.render)
   public static async render(input: MediaRendererInput | SvgRendererInput, dryRun = false): Promise<void> {
 
-    let image: Sharp;
+    let image: Sharp | undefined = undefined;
     let previewResult: RawPreviewResult | null = null;
     let previewExtractError: unknown = null;
 
@@ -459,14 +463,18 @@ export class ImageRendererFactory {
         smartSubsample: (input as MediaRendererInput).smartSubsample
       });
     } else {
-      if ((input as SvgRendererInput).svgString) {
-        processedImg = image.png({effort: 6, quality: input.quality});
+      if (!(input as SvgRendererInput).svgString) {
+        throw new Error('Nothing to render: neither mediaPath nor svgString is set');
       }
+      processedImg = image.png({effort: 6, quality: input.quality});
     }
     // do not save to file
     if (dryRun) {
       await processedImg.toFormat('webp').toBuffer();
       return;
+    }
+    if (!input.outPath) {
+      throw new Error('No output path to render to');
     }
     try {
       await processedImg.toFile(input.outPath);

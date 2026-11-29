@@ -16,6 +16,7 @@ import {Brackets} from 'typeorm';
 import {DirectoryAccess, DirectoryAccessTypes} from '../../model/DirectoryAccess';
 import {CSRFProtection} from '../CSRFProtection';
 import {CustomHeaders} from '../../../common/CustomHeaders';
+import {RequestSession} from '../RequestSession';
 
 const LOG_TAG = 'AuthenticationMWs';
 
@@ -57,7 +58,7 @@ export class AuthenticationMWs {
   ): Promise<void> {
     try {
       if (await AuthenticationMWs.restoreSession(req) || await AuthenticationMWs.establishContext(req)) {
-        res.locals.pageUser = req.session.context.user;
+        res.locals.pageUser = RequestSession.getContext(req).user;
       }
     } catch {
       // Render without an unverified identity and keep the signed session for a retry.
@@ -176,7 +177,7 @@ export class AuthenticationMWs {
       try {
         const p: string = req.params[paramName] as string;
 
-        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMetaFile(req.session.context, p)) {
+        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMetaFile(RequestSession.getContext(req), p)) {
           res.sendStatus(404); // same as not existing
           return;
         }
@@ -242,7 +243,7 @@ export class AuthenticationMWs {
       try {
         const mediaRelPath: string = req.params[paramName] as string;
 
-        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMedia(req.session.context, mediaRelPath)) {
+        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMedia(RequestSession.getContext(req), mediaRelPath)) {
           res.sendStatus(404); // same as a not existing media, so it can't be used to probe paths
           return;
         }
@@ -371,6 +372,9 @@ export class AuthenticationMWs {
         name: req.body.loginCredential.username,
         password: req.body.loginCredential.password,
       });
+      if (!user) {
+        throw new Error('No entry found');
+      }
       await AuthenticationMWs.startSession(req, user, req.body.loginCredential.rememberMe);
       return next();
     } catch (err) {
@@ -470,7 +474,7 @@ export class AuthenticationMWs {
     const requestedKey = AuthenticationMWs.getSharingKey(req);
     const usedKey = context?.user?.usedSharingKey;
     const differentShare = usedKey && typeof requestedKey === 'string' && requestedKey && requestedKey !== usedKey;
-    if (!context?.user || differentShare || !(req.session.expires > Date.now()) || !req.session.stamp ||
+    if (!context?.user || differentShare || !((req.session.expires ?? 0) > Date.now()) || !req.session.stamp ||
       req.session.stamp !== await ObjectManagers.getInstance().SessionManager.getSessionStamp(context.user)) {
       AuthenticationMWs.clearSession(req);
       return false;
@@ -513,7 +517,7 @@ export class AuthenticationMWs {
       (req.params?.[QueryParams.gallery.sharingKey_params] as string);
   }
 
-  private static async getSharingUser(req: Request): Promise<SessionUser> {
+  private static async getSharingUser(req: Request): Promise<SessionUser | null> {
     if (
       Config.Sharing.enabled === false || !(typeof AuthenticationMWs.getSharingKey(req) === 'string' && AuthenticationMWs.getSharingKey(req) !== '')
     ) {

@@ -535,7 +535,7 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
   });
 
   describe('album delete', () => {
-    const albumId = async (name: string): Promise<number> => {
+    const albumId = async (name: string): Promise<number | undefined> => {
       const albums = json(await get(admin, '/albums')).result as AlbumBaseDTO[];
       return albums.find(a => a.name === name)?.id;
     };
@@ -547,7 +547,7 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
         const id = await albumId(HIDDEN_ALBUM);
         expect(id, 'the album exists').to.be.a('number');
         expect(csrfTokens[u.name], 'a CSRF token, so the role is what is refused').to.not.be.empty;
-        const res = await del(u, id);
+        const res = await del(u, id!);
         expect(res.status).to.equal(403);
         expect(res.body.error.code).to.equal(ErrorCodes.NOT_AUTHORISED);
         expect(res.body.error.message || '', 'refused by the role, not by the CSRF check').to.not.contain('CSRF');
@@ -570,7 +570,7 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
         {type: SearchQueryTypes.file_name, value: 'visible.jpg'} as TextSearch);
       const id = await albumId('deletable album');
       expect(id).to.be.a('number');
-      const res = await del(admin, id);
+      const res = await del(admin, id!);
       expect(res.status).to.equal(200);
       expect(await albumId('deletable album')).to.equal(undefined);
       expect(await albumId(HIDDEN_ALBUM), 'the other album stays').to.be.a('number');

@@ -16,7 +16,7 @@ describe('TimelineMWs', () => {
         return this;
       },
     };
-    let error: ErrorDTO;
+    let error!: ErrorDTO;
     TimelineMWs.checkAvailable(
       {session: {context: {user}}} as any,
       response as any,
@@ -64,7 +64,7 @@ describe('TimelineMWs', () => {
     ];
     for (const query of invalidQueries) {
       let status = 200;
-      let received: ErrorDTO;
+      let received!: ErrorDTO;
       await TimelineMWs.listMedia(
         {query, session: {context: {user: {role: UserRoles.Guest}}}} as any,
         {status(value: number) { status = value; return this; }} as any,

@@ -33,7 +33,7 @@ export class ExtensionManager implements IObjectManager {
   public static EXTENSION_API_PATH = Config.Server.apiPath + '/extension';
   public repository: ExtensionRepository = new ExtensionRepository();
 
-  events: IExtensionEvents;
+  events!: IExtensionEvents; // set by initEvents(), which the constructor calls
   extObjects: Record<string, ExtensionObject<unknown>> = {};
   private readonly serverModules = new WeakMap<ExtensionObject<unknown>, Partial<IServerExtension<unknown>>>();
   private readonly reloads = new Map<string, Promise<void>>();
@@ -234,7 +234,7 @@ export class ExtensionManager implements IObjectManager {
     Logger.debug(LOG_TAG, `Deleting extension with config key: ${configKey}`);
 
     // Find the unique extension ID by matching the folder name
-    let uniqueExtensionId: string = null;
+    let uniqueExtensionId: string | null = null;
     for (const id of Object.keys(this.extObjects)) {
       if (this.extObjects[id].folder === configKey) {
         uniqueExtensionId = id;

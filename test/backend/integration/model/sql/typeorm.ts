@@ -59,7 +59,7 @@ describe('Typeorm integration', () => {
     d.path = '.';
     d.lastModified = Date.now();
     d.lastScanned = null;
-    d.parent = null;
+    d.parent = null!;
     d.media = [];
     d.directories = [];
     return d;
@@ -97,7 +97,7 @@ describe('Typeorm integration', () => {
 
     const d = new PhotoEntity();
     d.name = 'test media.jpg';
-    d.directory = null;
+    d.directory = null!;
     d.metadata = m;
     return d;
   };
@@ -156,7 +156,7 @@ describe('Typeorm integration', () => {
         }
       }
       expect(after).to.deep.equal(before);
-      expect((await migrated.getRepository(UserEntity).findOneBy({id: user.id})).password).to.equal(user.password);
+      expect((await migrated.getRepository(UserEntity).findOneBy({id: user.id}))!.password).to.equal(user.password);
       expect(await migrated.query('PRAGMA integrity_check')).to.deep.equal([{integrity_check: 'ok'}]);
       expect(await migrated.query('PRAGMA foreign_key_check')).to.deep.equal([]);
 
@@ -345,10 +345,10 @@ describe('Typeorm integration', () => {
     @Entity('test_ext_entry')
     class TestExtEntity {
       @PrimaryGeneratedColumn()
-      id: number;
+      id!: number;
 
       @Column()
-      label: string;
+      label!: string;
     }
 
     const conn = await SQLConnection.getConnection();
@@ -400,7 +400,7 @@ describe('Typeorm integration', () => {
       const admin = await conn.getRepository(UserEntity).findOneBy({name: 'admin'});
       expect(admin).to.exist;
       // Should NOT be the default 'admin' password
-      expect(PasswordHelper.comparePassword('admin', admin.password)).to.be.false;
+      expect(PasswordHelper.comparePassword('admin', admin!.password)).to.be.false;
 
       // Bootstrap file should exist and contain the temporary password
       const bootstrapFile = path.join(ProjectPath.getAbsolutePath(Config.Database.dbFolder), 'admin-bootstrap.txt');
@@ -510,7 +510,7 @@ describe('Typeorm integration', () => {
     const photo = getPhoto();
     photo.directory = dir;
     const city = photo.metadata.positionData.city;
-    photo.metadata.positionData = null;
+    photo.metadata.positionData = null!;
     await pr.save(photo);
     const photos = await pr
       .createQueryBuilder('media')

@@ -466,7 +466,7 @@ describe('PublicRouter', () => {
     let languages: string[];
     beforeEach(async () => {
       await setUp();
-      languages = Config.Server.languages;
+      languages = Config.Server.languages!;
       Config.Server.languages = ['en', 'hu'];
     });
     afterEach(async () => {

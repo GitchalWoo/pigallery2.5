@@ -66,14 +66,14 @@ describe('SharingRouter', () => {
     it('should login with passworded share when password required', async () => {
       Config.Sharing.passwordRequired = true;
       const sharing = await RouteTestingHelper.createSharing(testUser, 'secret_pass');
-      const res = await shareLogin(server, sharing.sharingKey, sharing.password);
+      const res = await shareLogin(server, sharing.sharingKey, sharing.password!);
       RouteTestingHelper.shouldBeValidUIUser(res, RouteTestingHelper.getExpectedSharingUserForUI(sharing));
     });
 
     it('should login with passworded share when password not required', async () => {
       Config.Sharing.passwordRequired = false;
       const sharing = await RouteTestingHelper.createSharing(testUser, 'secret_pass');
-      const res = await shareLogin(server, sharing.sharingKey, sharing.password);
+      const res = await shareLogin(server, sharing.sharingKey, sharing.password!);
       RouteTestingHelper.shouldBeValidUIUser(res, RouteTestingHelper.getExpectedSharingUserForUI(sharing));
     });
 
@@ -81,7 +81,7 @@ describe('SharingRouter', () => {
     it('should login without passworded share when password not required', async () => {
       Config.Sharing.passwordRequired = false;
       const sharing = await RouteTestingHelper.createSharing(testUser );
-      const res = await shareLogin(server, sharing.sharingKey, sharing.password);
+      const res = await shareLogin(server, sharing.sharingKey, sharing.password!);
       RouteTestingHelper.shouldBeValidUIUser(res, RouteTestingHelper.getExpectedSharingUserForUI(sharing));
     });
 

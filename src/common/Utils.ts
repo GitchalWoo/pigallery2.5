@@ -155,7 +155,7 @@ export class Utils {
   }
 
   //function to convert timestamp into milliseconds taking offset into account
-  static timestampToMS(timestamp?: string, offset?: string): number | undefined {
+  static timestampToMS(timestamp?: string | null, offset?: string | null): number | undefined {
     if (!timestamp) {
       return undefined;
     }
@@ -171,7 +171,7 @@ export class Utils {
     return Date.parse(formattedTimestamp);
   }
 
-  static splitTimestampAndOffset(timestamp: string): [string | undefined, string | undefined] {
+  static splitTimestampAndOffset(timestamp: string | undefined): [string | undefined, string | undefined] {
     if (!timestamp) {
       return [undefined, undefined];
     }
@@ -188,7 +188,7 @@ export class Utils {
 
 
   //function to calculate offset from exif.exif.gpsTimeStamp or exif.gps.GPSDateStamp + exif.gps.GPSTimestamp
-  static getTimeOffsetByGPSStamp(timestamp: string, gpsTimeStamp: string, gps?: { GPSDateStamp?: string, GPSTimeStamp?: (number | string)[] }) {
+  static getTimeOffsetByGPSStamp(timestamp: string, gpsTimeStamp: string | undefined, gps?: { GPSDateStamp?: string, GPSTimeStamp?: (number | string)[] }) {
     let UTCTimestamp = gpsTimeStamp;
     if (!UTCTimestamp &&
       gps &&
@@ -388,7 +388,7 @@ export class Utils {
     return arr[arr.length - 1];
   }
 
-  public static asciiToUTF8(text: string): string | undefined {
+  public static asciiToUTF8(text: string | undefined): string | undefined {
     if (text) {
       // Check for corrupted IPTC data - very long strings with binary content indicate corruption
       // The specific corruption we observed: 25k+ chars with mix of high-ASCII and control chars
@@ -410,7 +410,9 @@ export class Utils {
   }
 
 
-  public static decodeHTMLChars(text: string): string {
+  public static decodeHTMLChars(text: string): string;
+  public static decodeHTMLChars(text: string | undefined): string | undefined;
+  public static decodeHTMLChars(text: string | undefined): string | undefined {
     if (text) {
       const newtext = text.replace(/&#([0-9]{1,3});/gi, function(match, numStr: string) {
         return String.fromCharCode(parseInt(numStr, 10));
@@ -425,17 +427,20 @@ export class Utils {
   }
 
 
-  public static isUInt32(value: number, max = 4294967295): boolean {
-    value = parseInt('' + value, 10);
-    return !isNaN(value) && value >= 0 && value <= max;
+  public static isUInt32(value: number | null | undefined, max = 4294967295): value is number {
+    const parsed = parseInt('' + value, 10);
+    return !isNaN(parsed) && parsed >= 0 && parsed <= max;
   }
 
-  public static isInt32(value: number): boolean {
-    value = parseFloat('' + value);
-    return !isNaN(value) && value >= -2147483648 && value <= 2147483647;
+  public static isInt32(value: number | null | undefined): value is number {
+    const parsed = parseFloat('' + value);
+    return !isNaN(parsed) && parsed >= -2147483648 && parsed <= 2147483647;
   }
 
-  public static isFloat32(value: number): boolean {
+  public static isFloat32(value: number | null | undefined): value is number {
+    if (value === null || value === undefined) {
+      return false;
+    }
     const E = Math.pow(10, 38);
     const nE = Math.pow(10, -38);
     return (

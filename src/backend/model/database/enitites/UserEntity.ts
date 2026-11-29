@@ -7,22 +7,22 @@ import {SessionUser} from '../../SessionContext';
 @Unique(['name'])
 export class UserEntity implements UserDTO,SessionUser {
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  name: string;
+  name!: string;
 
   @Column()
-  password: string;
+  password!: string;
 
   @Column('smallint')
-  role: UserRoles;
+  role!: UserRoles;
 
   @Column({type: 'text', nullable: true})
-  oidcIssuer?: string;
+  oidcIssuer?: string | null;
 
   @Column({type: 'text', nullable: true})
-  oidcSubject?: string;
+  oidcSubject?: string | null;
 
   // only if this set to true, will the per-user allow/blocklist be considered
   @Column({type: 'boolean', default: false})
@@ -40,7 +40,7 @@ export class UserEntity implements UserDTO,SessionUser {
       },
     },
   })
-  allowQuery?: SearchQueryDTO;
+  allowQuery?: SearchQueryDTO | null;
 
   @Column({
     type: 'text',
@@ -54,7 +54,7 @@ export class UserEntity implements UserDTO,SessionUser {
       },
     },
   })
-  blockQuery?: SearchQueryDTO;
+  blockQuery?: SearchQueryDTO | null;
 
   @Column({
     type: 'text',
@@ -68,7 +68,7 @@ export class UserEntity implements UserDTO,SessionUser {
       },
     },
   })
-  allowDirectoryList?: DirectorySearch[];
+  allowDirectoryList?: DirectorySearch[] | null;
 
   @Column({
     type: 'text',
@@ -82,5 +82,5 @@ export class UserEntity implements UserDTO,SessionUser {
       },
     },
   })
-  blockDirectoryList?: DirectorySearch[];
+  blockDirectoryList?: DirectorySearch[] | null;
 }

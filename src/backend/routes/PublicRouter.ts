@@ -48,13 +48,13 @@ export class PublicRouter {
       let selectedLocale = req.locale;
       if (req.cookies && req.cookies[CookieNames.lang]) {
         if (
-          Config.Server.languages.indexOf(req.cookies[CookieNames.lang]) !== -1
+          (Config.Server.languages ?? []).indexOf(req.cookies[CookieNames.lang]) !== -1
         ) {
           selectedLocale = req.cookies[CookieNames.lang];
         }
       }
       if (!selectedLocale) {
-        const match = typeof req.acceptsLanguages === 'function' ? req.acceptsLanguages(Config.Server.languages) : 'en';
+        const match = typeof req.acceptsLanguages === 'function' ? req.acceptsLanguages(Config.Server.languages ?? []) : 'en';
         selectedLocale = (typeof match === 'string' && match) ? match : 'en';
       }
       res.cookie(CookieNames.lang, selectedLocale);
@@ -65,7 +65,7 @@ export class PublicRouter {
     // index.html should not be cached as it contains template that can change
     const renderIndex = async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const filename = path.join(ProjectPath.FrontendFolder, req.localePath, 'index.html');
+        const filename = path.join(ProjectPath.FrontendFolder, req.localePath ?? 'en', 'index.html');
         const template = await fs.readFile(filename, 'utf8');
         const nonce = randomBytes(24).toString('base64');
         // Angular copies the marker to the scripts and styles it emits. Replace it before interpolating data.
@@ -84,7 +84,7 @@ export class PublicRouter {
     // /<locale>/<page> links (e.g. from the language menu) set the language, then open the same page
     const redirectToLocalePage = (req: Request, res: Response, next: NextFunction) => {
       const locale = req.params['locale'] as string;
-      if (Config.Server.languages.indexOf(locale) === -1) {
+      if ((Config.Server.languages ?? []).indexOf(locale) === -1) {
         return next();
       }
       res.cookie(CookieNames.lang, locale);
@@ -353,7 +353,7 @@ export class PublicRouter {
         let file: string;
         let stat: Stats;
         try {
-          const base = path.join(ProjectPath.FrontendFolder, req.localePath, subDir);
+          const base = path.join(ProjectPath.FrontendFolder, req.localePath ?? 'en', subDir);
           file = await SafePath.resolveExisting(base, req.params['file'] as string);
           stat = await fs.stat(file);
         } catch (err) {
@@ -374,7 +374,7 @@ export class PublicRouter {
           lastModified: false,
           headers: {
             'Cache-Control': 'no-cache',
-            'ETag': PublicRouter.localeETag(req.localePath, stat),
+            'ETag': PublicRouter.localeETag(req.localePath ?? 'en', stat),
           },
           dotfiles: 'allow',
         });

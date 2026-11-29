@@ -3,6 +3,7 @@ import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {ObjectManagers} from '../model/ObjectManagers';
 import {Utils} from '../../common/Utils';
 import {Config} from '../../common/config/private/Config';
+import {RequestSession} from './RequestSession';
 
 export class AlbumMWs {
   public static async listAlbums(
@@ -15,7 +16,7 @@ export class AlbumMWs {
     }
     try {
       req.resultPipe =
-        await ObjectManagers.getInstance().AlbumManager.getAll(req.session.context);
+        await ObjectManagers.getInstance().AlbumManager.getAll(RequestSession.getContext(req));
       return next();
     } catch (err) {
       return next(

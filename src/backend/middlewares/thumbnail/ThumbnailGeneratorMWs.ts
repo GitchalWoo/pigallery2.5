@@ -56,7 +56,7 @@ export class ThumbnailGeneratorMWs {
         new ErrorDTO(
           ErrorCodes.INTERNAL,
           'error during postprocessing result (adding thumbnail info)',
-          error.toString()
+          String(error)
         )
       );
     }
@@ -79,7 +79,7 @@ export class ThumbnailGeneratorMWs {
       return next();
     }
 
-    let erroredItem: PersonEntry = null;
+    let erroredItem: PersonEntry | null = null;
     try {
       const size: number = Config.Media.Photo.personThumbnailSize;
 
@@ -114,7 +114,7 @@ export class ThumbnailGeneratorMWs {
         new ErrorDTO(
           ErrorCodes.INTERNAL,
           `Error during postprocessing result: adding thumbnail info for persons. Failed on: person ${erroredItem?.name}, at ${erroredItem?.cache?.sampleRegion?.media?.name} `,
-          error.toString()
+          String(error)
         )
       );
     }
@@ -140,7 +140,7 @@ export class ThumbnailGeneratorMWs {
         new ErrorDTO(
           ErrorCodes.THUMBNAIL_GENERATION_ERROR,
           'Error during generating face thumbnail: ' + person.name,
-          error.toString()
+          String(error)
         )
       );
     }
@@ -233,7 +233,7 @@ export class ThumbnailGeneratorMWs {
     if (typeof directory.media !== 'undefined') {
       ThumbnailGeneratorMWs.addThInfoToPhotos(directory.media, directory);
     }
-    if (directory.cache.cover) {
+    if (directory.cache?.cover) {
       ThumbnailGeneratorMWs.addThInfoToAPhoto(directory.cache.cover, directory);
     }
   }

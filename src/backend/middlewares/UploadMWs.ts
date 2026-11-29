@@ -28,7 +28,7 @@ class TempFolderStorage implements multer.StorageEngine {
       return cb(null, {});
     }
     const maxBytes = Config.Upload.maxFileSizeMB * 1024 * 1024;
-    let tempPath: string = null;
+    let tempPath: string | null = null;
     let size = 0;
     const limit = new Transform({
       transform(chunk: Buffer, encoding, done): void {
@@ -40,15 +40,16 @@ class TempFolderStorage implements multer.StorageEngine {
     UploadManager.getTempFolder()
       .then((tempFolder) => {
         // the name comes from the server, never from the client
-        tempPath = path.join(tempFolder, randomUUID());
-        return pipeline(file.stream, limit, fs.createWriteStream(tempPath, {flags: 'wx'}));
+        const target = path.join(tempFolder, randomUUID());
+        tempPath = target;
+        return pipeline(file.stream, limit, fs.createWriteStream(target, {flags: 'wx'})).then(() => target);
       })
-      .then(async (): Promise<Partial<UploadedFile>> => {
+      .then(async (target): Promise<Partial<UploadedFile>> => {
         if (size > maxBytes) {
-          await fs.promises.rm(tempPath, {force: true});
+          await fs.promises.rm(target, {force: true});
           return {size, tooLarge: true};
         }
-        return {path: tempPath, size};
+        return {path: target, size};
       })
       .then(
         (info) => cb(null, info),
@@ -107,7 +108,7 @@ export class UploadMWs {
     };
 
     upload(req, res, async (err: unknown) => {
-      let error: ErrorDTO;
+      let error: ErrorDTO | undefined;
       let tooLarge = false;
       try {
         if (err) {

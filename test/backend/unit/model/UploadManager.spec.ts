@@ -337,7 +337,7 @@ describe('UploadManager', () => {
       noLink('EXDEV');
       const originalOpen = fs.promises.open;
       const failure = Object.assign(new Error('disk full'), {code: 'ENOSPC'});
-      let opened: fs.promises.FileHandle;
+      let opened!: fs.promises.FileHandle;
       fs.promises.open = async (...args: Parameters<typeof originalOpen>) => {
         opened = await originalOpen(...args);
         const originalWrite = opened.writeFile.bind(opened);

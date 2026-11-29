@@ -20,6 +20,7 @@ import {LocationLookupException} from '../exceptions/LocationLookupException';
 import {SearchQueryTooLargeException} from '../exceptions/SearchQueryTooLargeException';
 import {ServerTime} from './ServerTimingMWs';
 import {SortByTypes} from '../../common/entities/SortingMethods';
+import {RequestSession} from './RequestSession';
 
 export class GalleryMWs {
   public static noStore(req: Request, res: Response, next: NextFunction): void {
@@ -55,7 +56,7 @@ export class GalleryMWs {
       }
 
       // the shortened query of the search page urls (e.g. the random link of the gallery) or the full JSON
-      let query: SearchQueryDTO;
+      let query: SearchQueryDTO | null;
       try {
         query = SearchQueryUtils.parseURLifiedQuery(rawQueryParam);
       } catch (parseError) {
@@ -109,7 +110,7 @@ export class GalleryMWs {
     try {
       const directory =
         await ObjectManagers.getInstance().GalleryManager.listDirectory(
-          req.session.context,
+          RequestSession.getContext(req),
           directoryName,
           parseInt(
             req.query[QueryParams.gallery.knownLastModified] as string,
@@ -121,7 +122,7 @@ export class GalleryMWs {
           ),
           {
             // sharing without directory query only sees already indexed directories with visible photos
-            allowIndexing: !req.session.context.directoryAccess.byPhotos,
+            allowIndexing: !RequestSession.getContext(req).directoryAccess.byPhotos,
             // parents only show the way to the available directories
             withMetaFiles: access === DirectoryAccessTypes.available
           }
@@ -131,7 +132,7 @@ export class GalleryMWs {
         req.resultPipe = ContentWrapperUtils.build(null, null, true);
         return next();
       }
-      directory.availableParents = req.session.context.directoryAccess.getAvailableParents(directoryName);
+      directory.availableParents = RequestSession.getContext(req).directoryAccess.getAvailableParents(directoryName);
       directory.contentAvailable = access === DirectoryAccessTypes.available;
       req.resultPipe = ContentWrapperUtils.build(directory, null);
       return next();
@@ -166,7 +167,7 @@ export class GalleryMWs {
 
       // Get all media items from search
       const searchResult = await ObjectManagers.getInstance().SearchManager.search(
-        req.session.context, query);
+        RequestSession.getContext(req), query);
 
       if (!searchResult.media || searchResult.media.length === 0) {
         return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'No media found for zip'));
@@ -224,7 +225,7 @@ export class GalleryMWs {
         // Check if this name was used before
         let uniqueName = media.name;
         if (usedNames.has(lowerName)) {
-          const count = usedNames.get(lowerName) + 1;
+          const count = (usedNames.get(lowerName) ?? 0) + 1;
           usedNames.set(lowerName, count);
           uniqueName = baseName + '_' + count + ext;
         } else {
@@ -456,7 +457,7 @@ export class GalleryMWs {
 
       const query = req.resultPipe as SearchQueryDTO;
       const result = await ObjectManagers.getInstance().SearchManager.search(
-        req.session.context,
+        RequestSession.getContext(req),
         query
       );
 
@@ -509,7 +510,7 @@ export class GalleryMWs {
       }
       req.resultPipe =
         await ObjectManagers.getInstance().SearchManager.autocomplete(
-          req.session.context,
+          RequestSession.getContext(req),
           value,
           type
         );
@@ -538,7 +539,7 @@ export class GalleryMWs {
 
       const photos =
         await ObjectManagers.getInstance().SearchManager.getNMedia(
-          req.session.context,
+          RequestSession.getContext(req),
           query, [{method: SortByTypes.Random, ascending: null}], 1, true);
       if (!photos || photos.length !== 1) {
         // The link can open directly in a browser, a frame or an image element.
@@ -575,7 +576,7 @@ export class GalleryMWs {
       }
       const mediaPath = req.params['mediaPath'] as string;
 
-      req.resultPipe = await ObjectManagers.getInstance().GalleryManager.getMedia(req.session.context, mediaPath);
+      req.resultPipe = await ObjectManagers.getInstance().GalleryManager.getMedia(RequestSession.getContext(req), mediaPath);
       return next();
     } catch (e) {
       return next(

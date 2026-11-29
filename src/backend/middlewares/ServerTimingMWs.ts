@@ -3,8 +3,8 @@ import {Config} from '../../common/config/private/Config';
 
 export class ServerTimeEntry {
   public name: string;
-  startHR: [number, number];
-  public endTime: number = null;
+  startHR!: [number, number]; // set by start()
+  public endTime: number | null = null;
 
   constructor(name: string) {
     this.name = name;
@@ -14,9 +14,10 @@ export class ServerTimeEntry {
     this.startHR = process.hrtime();
   }
 
-  public end(): void {
+  public end(): number {
     const duration = process.hrtime(this.startHR);
     this.endTime = duration[0] * 1e3 + duration[1] * 1e-6;
+    return this.endTime;
   }
 }
 
@@ -30,6 +31,9 @@ export const FunctionTime = (id: string, name: string) => {
       return;
     }
     const originalMethod = descriptor.value;
+    if (!originalMethod) {
+      return;
+    }
 
     descriptor.value = function (this: unknown, ...args: Args): Result {
       const timer = new ServerTimeEntry(name);
@@ -41,26 +45,26 @@ export const FunctionTime = (id: string, name: string) => {
         // Handle both sync and async functions
         if (result && typeof (result as {then?: unknown}).then === 'function') {
           // Async function - return a promise that logs timing when resolved
-          return (result as Promise<unknown>)
+          return (result as unknown as Promise<unknown>)
             .then(value => {
-              timer.end();
-              console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms`);
+              const ms = timer.end();
+              console.log(`[${id}] ${name}: ${ms.toFixed(2)}ms`);
               return value;
             })
             .catch((error: unknown) => {
-              timer.end();
-              console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms (error)`);
+              const ms = timer.end();
+              console.log(`[${id}] ${name}: ${ms.toFixed(2)}ms (error)`);
               throw error;
             }) as Result;
         } else {
           // Sync function - log timing immediately
-          timer.end();
-          console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms`);
+          const ms = timer.end();
+          console.log(`[${id}] ${name}: ${ms.toFixed(2)}ms`);
           return result;
         }
       } catch (error) {
-        timer.end();
-        console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms (error)`);
+        const ms = timer.end();
+        console.log(`[${id}] ${name}: ${ms.toFixed(2)}ms (error)`);
         throw error;
       }
     };
@@ -77,13 +81,16 @@ export const ServerTime = (id: string, name: string) => {
       return;
     }
     const m = descriptor.value;
+    if (!m) {
+      return;
+    }
     const customAction = (req: Request, res: Response, next: NextFunction) => {
-      req.timing = req.timing || {};
-      req.timing[id] = new ServerTimeEntry(name);
-      req.timing[id].start();
+      const timing = req.timing = req.timing || {};
+      timing[id] = new ServerTimeEntry(name);
+      timing[id].start();
       // return the promise of an async middleware, so Express catches its rejection
       return m(req, res, (err?: unknown) => {
-        req.timing[id].end();
+        timing[id].end();
         next(err);
       });
     };

@@ -119,7 +119,7 @@ export class ConfigDiagnostics {
         }
         if (videoConfig.enabled === true) {
           const ffmpeg = FFmpegFactory.get();
-          ffmpeg().getAvailableCodecs((err: Error) => {
+          ffmpeg().getAvailableCodecs((err: Error | null) => {
             if (err) {
               return reject(
                 new Error(
@@ -129,7 +129,7 @@ export class ConfigDiagnostics {
                 )
               );
             }
-            ffmpeg(__dirname + '/blank.jpg').ffprobe((err2: Error) => {
+            ffmpeg(__dirname + '/blank.jpg').ffprobe((err2: Error | null) => {
               if (err2) {
                 return reject(
                   new Error(
@@ -146,7 +146,7 @@ export class ConfigDiagnostics {
           return resolve();
         }
       } catch (e) {
-        return reject(new Error('unknown video error: ' + e.toString()));
+        return reject(new Error('unknown video error: ' + String(e)));
       }
     });
   }

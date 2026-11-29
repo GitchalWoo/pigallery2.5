@@ -409,7 +409,7 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
 
     const fileName = (res: any): string => {
       const encoded = /filename\*=UTF-8''([^;]+)/.exec(res.headers['content-disposition']);
-      return encoded ? decodeURIComponent(encoded[1]) : /filename="?([^";]+)"?/.exec(res.headers['content-disposition'])[1];
+      return encoded ? decodeURIComponent(encoded[1]) : /filename="?([^";]+)"?/.exec(res.headers['content-disposition'])![1];
     };
 
     it('should name the zip of the root folder after the gallery', async () => {

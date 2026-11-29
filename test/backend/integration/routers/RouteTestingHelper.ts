@@ -14,7 +14,7 @@ export class RouteTestingHelper {
    * The CSRF token that a login response sets as a cookie. Mutating requests need it in the CSRF header.
    */
   static getCsrfToken(loginRes: { headers: Record<string, unknown> }): string {
-    const cookies = [].concat(loginRes.headers['set-cookie'] || []) as string[];
+    const cookies = ([] as string[]).concat((loginRes.headers['set-cookie'] || []) as string | string[]);
     for (const c of cookies) {
       const match = c.match(new RegExp(`${CookieNames.csrfToken}=([^;]+)`));
       if (match) {
@@ -25,7 +25,7 @@ export class RouteTestingHelper {
   }
 
 
-  static async createSharing(testUser: UserDTO, password: string = null, expires = Date.now() + 1000): Promise<SharingEntity> {
+  static async createSharing(testUser: UserDTO, password: string | null = null, expires = Date.now() + 1000): Promise<SharingEntity> {
     const sharing = {
       sharingKey: 'sharing_test_key_' + Date.now(),
       searchQuery: {type: SearchQueryTypes.directory, value: 'test', matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch,

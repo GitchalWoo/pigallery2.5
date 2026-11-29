@@ -10,6 +10,7 @@ import {DirectorySearch, SearchQueryDTO, SearchQueryTypes, TextSearchQueryMatchT
 import * as crypto from 'node:crypto';
 import {SharingEntity} from '../model/database/enitites/SharingEntity';
 import {UserEntity} from '../model/database/enitites/UserEntity';
+import {RequestSession} from './RequestSession';
 
 export class SharingMWs {
   private static exactDirectoryQuery(directoryName: string): DirectorySearch {
@@ -109,7 +110,7 @@ export class SharingMWs {
         );
       }
 
-      let sharingKey: string = null;
+      let sharingKey: string | null = null;
       const MAX_RETRIES = 10;
       for (let i = 0; i < MAX_RETRIES; i++) {
         const candidateKey = SharingMWs.generateKey(Config.Sharing.sharingKeyLength);
@@ -135,8 +136,7 @@ export class SharingMWs {
       const directoryQuery = createSharing.directoryQuery ||
         (!searchQuery ? SharingMWs.exactDirectoryQuery(directoryName) : null);
 
-      const sharing: SharingEntity = {
-        id: null,
+      const sharing: Omit<SharingEntity, 'id'> = {
         sharingKey,
         searchQuery,
         directoryQuery,
@@ -203,7 +203,8 @@ export class SharingMWs {
         );
       }
       const updateSharing: CreateSharingDTO = req.body.updateSharing;
-      if (!Number.isInteger(updateSharing?.id) || updateSharing.id < 1 || updateSharing.id > 0xffffffff) {
+      const sharingId = updateSharing?.id;
+      if (sharingId === undefined || !Number.isInteger(sharingId) || sharingId < 1 || sharingId > 0xffffffff) {
         res.status(400);
         return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid sharing ID'));
       }
@@ -215,7 +216,7 @@ export class SharingMWs {
         (!searchQuery ? SharingMWs.exactDirectoryQuery(directoryName) : null);
 
       const sharing: UpdateSharingDTO = {
-        id: updateSharing.id,
+        id: sharingId,
         searchQuery,
         directoryQuery,
         sharingKey: '',
@@ -250,7 +251,7 @@ export class SharingMWs {
       }
 
 
-      const forceUpdate = req.session.context.user.role >= UserRoles.Admin;
+      const forceUpdate = RequestSession.getContext(req).user.role >= UserRoles.Admin;
       req.resultPipe =
         await ObjectManagers.getInstance().SharingManager.updateSharing(
           sharing,
@@ -288,9 +289,9 @@ export class SharingMWs {
       const sharingKey: string = req.params['sharingKey'] as string;
 
       // Check if user has the right to delete sharing.
-      if (req.session.context?.user.role < UserRoles.Admin) {
+      if (RequestSession.getContext(req).user.role < UserRoles.Admin) {
         const s = await ObjectManagers.getInstance().SharingManager.findOne(sharingKey);
-        if (s.creator.id !== req.session.context?.user.id) {
+        if (s!.creator.id !== req.session.context?.user.id) {
           return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED, 'Can\'t delete sharing.'));
         }
       }
@@ -347,7 +348,7 @@ export class SharingMWs {
         return next();
       }
       const query = req.resultPipe as SearchQueryDTO;
-      if (req.session.context?.user.role >= UserRoles.Admin) {
+      if (RequestSession.getContext(req).user.role >= UserRoles.Admin) {
         req.resultPipe =
           await ObjectManagers.getInstance().SharingManager.listAllForQuery(query);
       } else {

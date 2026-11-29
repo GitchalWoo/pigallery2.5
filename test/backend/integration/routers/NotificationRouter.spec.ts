@@ -12,7 +12,7 @@ import {DBTestHelper} from '../../DBTestHelper';
 process.env['NODE_ENV'] = 'test';
 
 DBTestHelper.describe()('NotificationRouter', (database) => {
-  const member: UserDTO = {id: undefined, name: 'member', password: 'test-member-password', role: UserRoles.User};
+  const member: UserDTO = {id: undefined!, name: 'member', password: 'test-member-password', role: UserRoles.User};
   const warningText = 'Using default admin user!';
   let server: Server;
   let notifications: NotificationDTO[];
@@ -27,14 +27,14 @@ DBTestHelper.describe()('NotificationRouter', (database) => {
   });
 
   afterEach(async () => {
-    await database.clearDB();
+    await database!.clearDB();
     NotificationManager.notifications = notifications;
     Config.Users.authenticationRequired = requireAuthentication;
     Config.Users.suppressDefUserWarn = suppressWarning;
   });
 
   async function startServer(suppressDefUserWarn = false) {
-    await database.initDB();
+    await database!.initDB();
     Config.Users.authenticationRequired = true;
     Config.Users.suppressDefUserWarn = suppressDefUserWarn;
     NotificationManager.notifications = [];
@@ -65,8 +65,8 @@ DBTestHelper.describe()('NotificationRouter', (database) => {
     await startServer();
     const warning = (await readAs('admin', 'admin')).find(notification => notification.message === warningText);
     expect(warning).to.include({type: NotificationType.error});
-    expect(warning.details).to.contain('password');
-    expect(await readAs(member.name, member.password)).to.deep.equal(NotificationManager.HasNotification);
+    expect(warning!.details).to.contain('password');
+    expect(await readAs(member.name, member.password!)).to.deep.equal(NotificationManager.HasNotification);
   });
 
   it('honors the default-password warning setting', async () => {

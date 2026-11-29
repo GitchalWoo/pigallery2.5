@@ -192,7 +192,7 @@ describe('TimelineManager', (sqlHelper: DBTestHelper) => {
     expect(live.liveVideoPath).to.equal(
       path.join(live.directory.path, live.directory.name, 'companion.mp4')
     );
-    expect(live.liveVideoInfo.name).to.equal('companion.mp4');
+    expect(live.liveVideoInfo!.name).to.equal('companion.mp4');
     expect(items.every(item => !item.metadata.contentIdentifier)).to.be.true;
   });
 

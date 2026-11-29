@@ -117,7 +117,7 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
           .get(Config.Server.apiPath + '/auth/oidc/login')
           .redirects(0);
         if (visitorBeforeLogin) {
-          visitorToken.should.not.be.empty;
+          visitorToken!.should.not.be.empty;
           login.set('Cookie', visitorBeforeLogin.headers['set-cookie']);
         }
         const loginRes = await login;
@@ -164,7 +164,7 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
           const rejected = await request.execute(server.Server)
             .post(Config.Server.apiPath + '/user/logout')
             .set('Cookie', updatedCookie)
-            .set(CustomHeaders.csrfToken, visitorToken);
+            .set(CustomHeaders.csrfToken, visitorToken as string);
           rejected.should.have.status(403);
           const logout = await request.execute(server.Server)
             .post(Config.Server.apiPath + '/user/logout')

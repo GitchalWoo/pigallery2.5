@@ -13,8 +13,11 @@ export class PasswordHelper {
 
   public static async comparePasswordAsync(
     password: string,
-    encryptedPassword: string
+    encryptedPassword: string | null | undefined
   ): Promise<boolean> {
+    if (!encryptedPassword) {
+      return false;
+    }
     try {
       return await bcrypt.compare(password, encryptedPassword);
     } catch {

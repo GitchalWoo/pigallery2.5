@@ -137,11 +137,11 @@ describe('JobManager progress and schedules', () => {
   it('reports progress, rejects a concurrent run, and cancels a running job', async () => {
     await start();
     await manager.run(jobA.Name, {}, true, false);
-    expect(progressOf(jobA).state).to.equal(JobProgressStates.running);
+    expect(progressOf(jobA)!.state).to.equal(JobProgressStates.running);
     await expect(manager.run(jobB.Name, {}, true, false)).to.be.rejectedWith('another is running');
     manager.stop(jobA.Name);
     await until(() => !jobA.InProgress);
-    expect(progressOf(jobA).state).to.equal(JobProgressStates.canceled);
+    expect(progressOf(jobA)!.state).to.equal(JobProgressStates.canceled);
     expect(runs).to.deep.equal([jobA.Name]);
   });
 
@@ -153,9 +153,9 @@ describe('JobManager progress and schedules', () => {
     await manager.run(fileJob.Name, {indexedOnly: false}, true, false);
     await until(() => !fileJob.InProgress);
     const progress = progressOf(fileJob);
-    expect(progress.state).to.equal(JobProgressStates.finished);
+    expect(progress!.state).to.equal(JobProgressStates.finished);
     expect(fileJob.processed.sort()).to.deep.equal(['beach.jpg', 'mountain.jpg']);
-    expect(progress.logs.map(log => log.comment).join('\n')).to.match(/broken\.jpg.*Unsupported image/);
+    expect(progress!.logs.map(log => log.comment).join('\n')).to.match(/broken\.jpg.*Unsupported image/);
   });
 
   it('logs a failed index and continues with other folders', async () => {
@@ -175,11 +175,11 @@ describe('JobManager progress and schedules', () => {
     const indexing = {IsSavingInProgress: false, indexDirectory};
     mock.method(managers, 'IndexingManager', () => indexing, {getter: true});
     await start();
-    await manager.run(indexingJob.Name, {indexChangesOnly: false}, true, false);
-    await until(() => !indexingJob.InProgress);
+    await manager.run(indexingJob!.Name, {indexChangesOnly: false}, true, false);
+    await until(() => !indexingJob!.InProgress);
     expect(indexed.sort()).to.deep.equal(['.', 'beach', 'mountain']);
-    expect(progressOf(indexingJob).state).to.equal(JobProgressStates.finished);
-    expect(progressOf(indexingJob).logs.map(log => log.comment).join('\n')).to.include('Indexing failed for: /unreadable');
+    expect(progressOf(indexingJob!)!.state).to.equal(JobProgressStates.finished);
+    expect(progressOf(indexingJob!)!.logs.map(log => log.comment).join('\n')).to.include('Indexing failed for: /unreadable');
   });
 
   it('runs a dated job and its chain when the timer fires and skips a past schedule', async () => {
@@ -196,7 +196,7 @@ describe('JobManager progress and schedules', () => {
     mock.timers.tick(1);
     await until(() => runs.length === 3 && !jobC.InProgress);
     expect(runs).to.deep.equal([jobA.Name, jobB.Name, jobC.Name]);
-    expect(progressOf(jobA).steps.processed).to.equal(3);
+    expect(progressOf(jobA)!.steps.processed).to.equal(3);
   });
 
   it('skips the chain on solo runs and cancellation', async () => {

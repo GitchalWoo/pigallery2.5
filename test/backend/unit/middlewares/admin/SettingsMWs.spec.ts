@@ -38,7 +38,7 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       body: {settingsPath: 'Media', settings: {...media, folder: path.join(TestHelper.TMP_DIR, 'missing-media-folder')}},
     } as Request;
     const error = await new Promise<unknown>((resolve, reject) => {
-      SettingsMWs.updateSettings(req, null, resolve).catch(reject);
+      SettingsMWs.updateSettings(req, null!, resolve).catch(reject);
     });
     expect(error).to.be.instanceOf(ErrorDTO).and.have.property('code', ErrorCodes.SETTINGS_ERROR);
     expect(Config.Media.folder).to.equal(runningFolder);
@@ -67,7 +67,7 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
         done(err);
       }
     };
-    SettingsMWs.updateSettings(req, null, next);
+    SettingsMWs.updateSettings(req, null!, next);
 
 
   });
@@ -110,7 +110,7 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
         done(err);
       }
     };
-    SettingsMWs.updateSettings(req, null, next2);
+    SettingsMWs.updateSettings(req, null!, next2);
 
   });
 
@@ -121,10 +121,10 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       {enforcedUsers: [{name: 'protected', role: UserRoles.Developer}]}
     ]) {
       const req: any = {session: {context: {user: {role: UserRoles.Admin}}}, body: {settingsPath: 'Users', settings}};
-      let error: ErrorDTO;
-      await SettingsMWs.updateSettings(req, null, err => {error = err;});
+      let error!: ErrorDTO;
+      await SettingsMWs.updateSettings(req, null!, err => {error = err;});
       expect(error?.code).to.equal(ErrorCodes.SETTINGS_ERROR);
-      expect(error.message.toString()).to.include('above your own');
+      expect(error.message!.toString()).to.include('above your own');
     }
   });
 });
