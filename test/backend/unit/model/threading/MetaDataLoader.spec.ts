@@ -577,4 +577,11 @@ describe('MetadataLoader', () => {
     });
   });
 
+  it('skips corrupted IPTC keywords', () => {
+    // asciiToUTF8 drops long strings that are mostly binary
+    const corrupted = '\u0001'.repeat(1200);
+    const metadata = {} as PhotoMetadata;
+    (MetadataLoader as any).mapKeywords(metadata, {iptc: {Keywords: ['ok', corrupted]}});
+    expect(metadata.keywords).to.deep.equal(['ok']);
+  });
 });

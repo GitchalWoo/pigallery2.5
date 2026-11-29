@@ -509,8 +509,9 @@ export class MetadataLoader {
         metadata.keywords = [];
       }
       for (const rawKw of subj) {
-        const kw = Utils.asciiToUTF8(rawKw) as string;
-        if (metadata.keywords.indexOf(kw) === -1) {
+        // undefined: corrupted binary data
+        const kw = Utils.asciiToUTF8(rawKw);
+        if (kw !== undefined && metadata.keywords.indexOf(kw) === -1) {
           metadata.keywords.push(kw);
         }
       }
