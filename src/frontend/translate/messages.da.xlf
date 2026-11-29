@@ -716,7 +716,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">710</context>
         </context-group>
-        <target>Server timing</target>
+        <target>Server-timing</target>
       </trans-unit>
       <trans-unit id="1866127979397453023" datatype="html">
         <source>If enabled, the app adds "Server-Timing" http header to the response.</source>
@@ -1568,7 +1568,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">178</context>
         </context-group>
-        <target>Max title items</target>
+        <target>Maksimalt antal til titler</target>
       </trans-unit>
       <trans-unit id="4667052756661430475" datatype="html">
         <source>Maximum number autocomplete items shown per title category.</source>
@@ -1576,7 +1576,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">181</context>
         </context-group>
-        <target>Maximum number autocomplete items shown per title category.</target>
+        <target>Maksimalt antal forslag til automatisk fuldførelse pr. titelkategori.</target>
       </trans-unit>
       <trans-unit id="4354453441748274999" datatype="html">
         <source>Enable Autocomplete</source>
@@ -2488,7 +2488,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1030</context>
         </context-group>
-        <target>If enabled, lightbox will start from the first photo when it reached the last one.</target>
+        <target>Hvis aktiveret, starter billedfremviseren forfra med det første foto, når det sidste er nået.</target>
       </trans-unit>
       <trans-unit id="8044411854765524879" datatype="html">
         <source>Load full resolution image on zoom.</source>
@@ -2936,7 +2936,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1411</context>
         </context-group>
-        <target>Enable Timeline</target>
+        <target>Aktivér tidslinje</target>
       </trans-unit>
       <trans-unit id="6379199511713143997" datatype="html">
         <source>Shows all permitted indexed media in a chronological timeline.</source>
@@ -2944,7 +2944,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1412</context>
         </context-group>
-        <target>Shows all permitted indexed media in a chronological timeline.</target>
+        <target>Viser alle tilladte, indekserede medier på en kronologisk tidslinje.</target>
       </trans-unit>
       <trans-unit id="3362951556866465489" datatype="html">
         <source>Minimum read role</source>
@@ -2952,7 +2952,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1418</context>
         </context-group>
-        <target>Minimum read role</target>
+        <target>Laveste rolle for at se</target>
       </trans-unit>
       <trans-unit id="4514481054118132400" datatype="html">
         <source>Live Photo</source>
@@ -3276,7 +3276,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.ts</context>
           <context context-type="linenumber">119</context>
         </context-group>
-        <target>Timeline</target>
+        <target>Tidslinje</target>
       </trans-unit>
       <trans-unit id="1393837337557373364" datatype="html">
         <source>Album</source>
@@ -4295,7 +4295,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">116</context>
         </context-group>
-        <target>Position</target>
+        <target>Sted</target>
       </trans-unit>
       <trans-unit id="4259420107141838090" datatype="html">
         <source>Person</source>
@@ -5574,7 +5574,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
           <context context-type="linenumber">55,56</context>
         </context-group>
-        <target>Loading more media…</target>
+        <target>Indlæser flere medier…</target>
       </trans-unit>
       <trans-unit id="9151078831314531445" datatype="html">
         <source>Loading the timeline…</source>
@@ -5590,7 +5590,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/media/media.lightbox.gallery.component.html</context>
           <context context-type="linenumber">68,69</context>
         </context-group>
-        <target> Higher-resolution image could not be loaded. </target>
+        <target> Billedet i højere opløsning kunne ikke indlæses. </target>
       </trans-unit>
       <trans-unit id="3681011128402308176" datatype="html">
         <source>Sport</source>
@@ -6270,7 +6270,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
           <context context-type="linenumber">77,78</context>
         </context-group>
-        <target>Folders are not shared.</target>
+        <target>Mapper deles ikke.</target>
       </trans-unit>
       <trans-unit id="3621339913652620986" datatype="html">
         <source>Valid:</source>
@@ -6430,7 +6430,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.gallery.component.html</context>
           <context context-type="linenumber">19</context>
         </context-group>
-        <target>Uploading files</target>
+        <target>Uploader filer</target>
       </trans-unit>
       <trans-unit id="2673650530090297132" datatype="html">
         <source>Hide details</source>
@@ -6446,7 +6446,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.gallery.component.html</context>
           <context context-type="linenumber">34</context>
         </context-group>
-        <target>files</target>
+        <target>filer</target>
       </trans-unit>
       <trans-unit id="383181061702648553" datatype="html">
         <source>Queued</source>
@@ -6462,7 +6462,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.gallery.component.html</context>
           <context context-type="linenumber">64</context>
         </context-group>
-        <target>Already exists</target>
+        <target>Findes allerede</target>
       </trans-unit>
       <trans-unit id="1519954996184640001" datatype="html">
         <source>Error</source>
@@ -6470,7 +6470,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.gallery.component.html</context>
           <context context-type="linenumber">67</context>
         </context-group>
-        <target>Error</target>
+        <target>Fejl</target>
       </trans-unit>
       <trans-unit id="6532503826534474594" datatype="html">
         <source>Upload is not supported for this directory.</source>
@@ -6486,7 +6486,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
           <context context-type="linenumber">131</context>
         </context-group>
-        <target>files already exist</target>
+        <target>filer findes allerede</target>
       </trans-unit>
       <trans-unit id="862202801941657955" datatype="html">
         <source>File already exists</source>
@@ -7751,7 +7751,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
           <context context-type="linenumber">62</context>
         </context-group>
-        <target>Could not load the timeline.</target>
+        <target>Tidslinjen kunne ikke indlæses.</target>
       </trans-unit>
       <trans-unit id="6113542044870207774" datatype="html">
         <source>No media to show.</source>
@@ -7759,7 +7759,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
           <context context-type="linenumber">71,72</context>
         </context-group>
-        <target>No media to show.</target>
+        <target>Ingen medier at vise.</target>
       </trans-unit>
       <trans-unit id="7619560701830330401" datatype="html">
         <source>Loading</source>
@@ -7799,7 +7799,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">177</context>
         </context-group>
-        <target>Search and autocomplete ignore the accents and the case of every letter (e.g. &quot;padme&quot; finds &quot;Padmé&quot;), like on MySQL. Without it SQLite ignores only the case of the English letters. Warning: it slows down the database significantly, text searches become several times slower.</target>
+        <target>Søgning og automatisk fuldførelse ignorerer accenter og store/små bogstaver for alle bogstaver (f.eks. finder &quot;padme&quot; &quot;Padmé&quot;), ligesom på MySQL. Uden denne indstilling ignorerer SQLite kun store/små bogstaver for engelske bogstaver. Advarsel: det gør databasen betydeligt langsommere; tekstsøgninger bliver flere gange langsommere.</target>
       </trans-unit>
       <trans-unit id="720244802769381895" datatype="html">
         <source>An HTTP issuer sends login traffic without encryption. Use it only for local testing.</source>
@@ -7807,7 +7807,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">309</context>
         </context-group>
-        <target>An HTTP issuer sends login traffic without encryption. Use it only for local testing.</target>
+        <target>En HTTP-udsteder sender login-trafik uden kryptering. Brug den kun til lokal test.</target>
       </trans-unit>
       <trans-unit id="4426465691156250470" datatype="html">
         <source>If enabled, unknown users will be created on first login. If disabled, only existing app users can log in.</source>
@@ -7847,7 +7847,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">429</context>
         </context-group>
-        <target>Require a verified full email for the email fallback and limit initial user linking by role.</target>
+        <target>Kræv en bekræftet, fuld e-mailadresse til e-mail-reserveløsningen, og begræns den første kobling af brugere efter rolle.</target>
       </trans-unit>
       <trans-unit id="50948139513109243" datatype="html">
         <source>Max role for linking</source>
@@ -7863,7 +7863,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">446</context>
         </context-group>
-        <target>Highest role an existing account can have to be linked automatically in strict mode.</target>
+        <target>Den højeste rolle, en eksisterende konto kan have for at blive koblet automatisk i streng tilstand.</target>
       </trans-unit>
       <trans-unit id="194568006851447615" datatype="html">
         <source>Directory path relative to the images folder. E.g.: /photos/private. With glob match, * and ? wildcards can be used: /photos/private/* matches the directory and everything below it, /photos/private/?* matches only below it.</source>
@@ -7951,7 +7951,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">778</context>
         </context-group>
-        <target>Skip folders by name or path. Names match anywhere, ignore case, and support &apos;*&apos; and &apos;?&apos;. Paths are case-sensitive: &apos;a/b&apos; is relative to the gallery root and &apos;/a/b&apos; is absolute.</target>
+        <target>Spring mapper over efter navn eller sti. Navne matcher på alle niveauer, ignorerer store/små bogstaver og understøtter &apos;*&apos; og &apos;?&apos;. Stier skelner mellem store og små bogstaver: &apos;a/b&apos; er relativ til galleriets rod, og &apos;/a/b&apos; er absolut.</target>
       </trans-unit>
       <trans-unit id="1814265820766536268" datatype="html">
         <source>Exclude folders containing</source>
@@ -7967,7 +7967,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">791</context>
         </context-group>
-        <target>Skip folders containing a marker file with any of these names.</target>
+        <target>Spring mapper over, der indeholder en markørfil med et af disse navne.</target>
       </trans-unit>
       <trans-unit id="881625234780844913" datatype="html">
         <source>Exclude files</source>
@@ -7983,7 +7983,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">804</context>
         </context-group>
-        <target>Skip files by name. Patterns ignore case and support &apos;*&apos; and &apos;?&apos;. Separate patterns with &apos;;&apos;, for example &apos;._*;*.rm&apos;.</target>
+        <target>Spring filer over efter navn. Mønstre ignorerer store/små bogstaver og understøtter &apos;*&apos; og &apos;?&apos;. Adskil mønstre med &apos;;&apos;, for eksempel &apos;._*;*.rm&apos;.</target>
       </trans-unit>
       <trans-unit id="6296258419365617212" datatype="html">
         <source>Log file</source>
@@ -7991,7 +7991,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">846</context>
         </context-group>
-        <target>Log file</target>
+        <target>Logfil</target>
       </trans-unit>
       <trans-unit id="1557617640875718146" datatype="html">
         <source>If set, the app also writes its log to this file inside the configured DB/data folder (e.g. &quot;logs/pigallery2.log&quot;), e.g. for Fail2Ban. Paths outside the data folder are rejected. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.</source>
@@ -7999,7 +7999,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">851</context>
         </context-group>
-        <target>If set, the app also writes its log to this file inside the configured DB/data folder (e.g. &quot;logs/pigallery2.log&quot;), e.g. for Fail2Ban. Paths outside the data folder are rejected. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.</target>
+        <target>Hvis angivet, skriver appen også sin log til denne fil i den konfigurerede DB-/datamappe (f.eks. &quot;logs/pigallery2.log&quot;), f.eks. til Fail2Ban. Stier uden for datamappen afvises. Linjerne har et ISO-tidsstempel og ingen farver. Over 10 MB omdøbes filen til .1, og en ny startes. Lad feltet være tomt for kun at logge til konsollen.</target>
       </trans-unit>
       <trans-unit id="7232119499118370675" datatype="html">
         <source>Required minimum right to list albums.</source>
@@ -8007,7 +8007,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">316</context>
         </context-group>
-        <target>Required minimum right to list albums.</target>
+        <target>Krævet minimumsrettighed for at se listen over albummer.</target>
       </trans-unit>
       <trans-unit id="6434590240456517276" datatype="html">
         <source>Show scroll label</source>
@@ -8031,7 +8031,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1767</context>
         </context-group>
-        <target>Requires visitors to log in. When disabled, visitors can browse with the default user right and still log in.</target>
+        <target>Kræver, at besøgende logger ind. Hvis deaktiveret, kan besøgende se galleriet med standard-brugerrettigheden og stadig logge ind.</target>
       </trans-unit>
       <trans-unit id="7899649162058132889" datatype="html">
         <source>Applies to visitors who browse without logging in.</source>
@@ -8039,7 +8039,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1778</context>
         </context-group>
-        <target>Applies to visitors who browse without logging in.</target>
+        <target>Gælder for besøgende, der ser galleriet uden at logge ind.</target>
       </trans-unit>
       <trans-unit id="8818632916733036686" datatype="html">
         <source>Maximum file size</source>
@@ -8103,7 +8103,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
           <context context-type="linenumber">18,19</context>
         </context-group>
-        <target> The server refused the login. If it keeps happening, tell the administrator. </target>
+        <target> Serveren afviste login. Hvis det bliver ved, så kontakt administratoren. </target>
       </trans-unit>
       <trans-unit id="4304798776592412583" datatype="html">
         <source>Access denied. Ask the administrator to give you access.</source>
@@ -8115,7 +8115,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
           <context context-type="linenumber">21,22</context>
         </context-group>
-        <target>Access denied. Ask the administrator to give you access.</target>
+        <target>Adgang nægtet. Bed administratoren om at give dig adgang.</target>
       </trans-unit>
       <trans-unit id="2902626910172810468" datatype="html">
         <source>Login with the provider failed. Please try again later.</source>
@@ -8127,7 +8127,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
           <context context-type="linenumber">23,24</context>
         </context-group>
-        <target>Login with the provider failed. Please try again later.</target>
+        <target>Login via udbyderen mislykkedes. Prøv igen senere.</target>
       </trans-unit>
       <trans-unit id="8278436913223332263" datatype="html">
         <source>Only by date</source>
@@ -8151,7 +8151,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/albums/album/album.component.html</context>
           <context context-type="linenumber">47,48</context>
         </context-group>
-        <target>Delete the album &quot;<x id="INTERPOLATION" equiv-text="{{album.name}}"/>&quot;? Only the album is deleted, its photos stay.</target>
+        <target>Slet albummet &quot;<x id="INTERPOLATION" equiv-text="{{album.name}}"/>&quot;? Kun albummet slettes; dets fotos bevares.</target>
       </trans-unit>
       <trans-unit id="8586553167769297779" datatype="html">
         <source>Could not load albums.</source>
@@ -8159,7 +8159,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/albums/albums.component.html</context>
           <context context-type="linenumber">19,20</context>
         </context-group>
-        <target>Could not load albums.</target>
+        <target>Albummerne kunne ikke indlæses.</target>
       </trans-unit>
       <trans-unit id="4971302379830764211" datatype="html">
         <source>Save a search as an album to find it here.</source>
@@ -8167,7 +8167,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/albums/albums.component.html</context>
           <context context-type="linenumber">46,47</context>
         </context-group>
-        <target>Save a search as an album to find it here.</target>
+        <target>Gem en søgning som album for at finde den her.</target>
       </trans-unit>
       <trans-unit id="1920762271172789563" datatype="html">
         <source>Could not load duplicates.</source>
@@ -8175,7 +8175,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/duplicates/duplicates.component.html</context>
           <context context-type="linenumber">7,8</context>
         </context-group>
-        <target>Could not load duplicates.</target>
+        <target>Dubletterne kunne ikke indlæses.</target>
       </trans-unit>
       <trans-unit id="7135048584148206067" datatype="html">
         <source>Could not load faces.</source>
@@ -8183,7 +8183,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/faces/faces.component.html</context>
           <context context-type="linenumber">9,10</context>
         </context-group>
-        <target>Could not load faces.</target>
+        <target>Ansigterne kunne ikke indlæses.</target>
       </trans-unit>
       <trans-unit id="4828506134619122160" datatype="html">
         <source>Tag faces in your photo manager, then index the photos again.</source>
@@ -8191,7 +8191,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/faces/faces.component.html</context>
           <context context-type="linenumber">31,32</context>
         </context-group>
-        <target>Tag faces in your photo manager, then index the photos again.</target>
+        <target>Markér ansigter i dit fotoprogram, og indeksér derefter fotoene igen.</target>
       </trans-unit>
       <trans-unit id="2336550011721758066" datatype="html">
         <source>Log in</source>
@@ -8203,7 +8203,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">58,59</context>
         </context-group>
-        <target>Log in</target>
+        <target>Log ind</target>
       </trans-unit>
       <trans-unit id="8011875427159295688" datatype="html">
         <source>Could not load this folder.</source>
@@ -8215,7 +8215,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
           <context context-type="linenumber">159</context>
         </context-group>
-        <target>Could not load this folder.</target>
+        <target>Mappen kunne ikke indlæses.</target>
       </trans-unit>
       <trans-unit id="3004456792947521425" datatype="html">
         <source>Folder not found.</source>
@@ -8223,7 +8223,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
           <context context-type="linenumber">203</context>
         </context-group>
-        <target>Folder not found.</target>
+        <target>Mappen blev ikke fundet.</target>
       </trans-unit>
       <trans-unit id="1459984371118890781" datatype="html">
         <source>Directory not found</source>
@@ -8239,7 +8239,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
           <context context-type="linenumber">243</context>
         </context-group>
-        <target>This search is too large for the database. Use fewer items or a lower minimum in its &quot;some of&quot; parts.</target>
+        <target>Denne søgning er for stor til databasen. Brug færre elementer eller et lavere minimum i dens &quot;Nogle af&quot;-dele.</target>
       </trans-unit>
       <trans-unit id="1770214933974779017" datatype="html">
         <source>Could not load search results.</source>
@@ -8251,7 +8251,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
           <context context-type="linenumber">261</context>
         </context-group>
-        <target>Could not load search results.</target>
+        <target>Søgeresultaterne kunne ikke indlæses.</target>
       </trans-unit>
       <trans-unit id="1618952393368759339" datatype="html">
         <source>This search link is broken.</source>
@@ -8259,7 +8259,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
           <context context-type="linenumber">269</context>
         </context-group>
-        <target>This search link is broken.</target>
+        <target>Dette søgelink er ugyldigt.</target>
       </trans-unit>
       <trans-unit id="5548426212082853170" datatype="html">
         <source>No photos match this frame.</source>
@@ -8275,7 +8275,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
           <context context-type="linenumber">149</context>
         </context-group>
-        <target>Search for &quot;<x id="QUERY" equiv-text="query"/>&quot; matched nothing.</target>
+        <target>Søgningen efter &quot;<x id="QUERY" equiv-text="query"/>&quot; gav ingen resultater.</target>
       </trans-unit>
       <trans-unit id="9165478907268380596" datatype="html">
         <source>No search results.</source>
@@ -8283,7 +8283,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
           <context context-type="linenumber">149</context>
         </context-group>
-        <target>No search results.</target>
+        <target>Ingen søgeresultater.</target>
       </trans-unit>
       <trans-unit id="8623148541402074221" datatype="html">
         <source>Check the spelling or try a different search.</source>
@@ -8291,7 +8291,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
           <context context-type="linenumber">150</context>
         </context-group>
-        <target>Check the spelling or try a different search.</target>
+        <target>Kontrollér stavningen, eller prøv en anden søgning.</target>
       </trans-unit>
       <trans-unit id="6641316732085362970" datatype="html">
         <source>This folder is empty.</source>
@@ -8307,7 +8307,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
           <context context-type="linenumber">160</context>
         </context-group>
-        <target>Drop photos or videos here, or choose files to upload.</target>
+        <target>Slip fotos eller videoer her, eller vælg filer, der skal uploades.</target>
       </trans-unit>
       <trans-unit id="5090367590295472790" datatype="html">
         <source>Play or pause video</source>
@@ -8315,7 +8315,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
           <context context-type="linenumber">303</context>
         </context-group>
-        <target>Play or pause video</target>
+        <target>Afspil eller sæt videoen på pause</target>
       </trans-unit>
       <trans-unit id="7682175747115908945" datatype="html">
         <source>Video progress</source>
@@ -8323,7 +8323,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
           <context context-type="linenumber">307</context>
         </context-group>
-        <target>Video progress</target>
+        <target>Videoens forløb</target>
       </trans-unit>
       <trans-unit id="8457700210657889896" datatype="html">
         <source>Mute video</source>
@@ -8331,7 +8331,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
           <context context-type="linenumber">309</context>
         </context-group>
-        <target>Mute video</target>
+        <target>Slå videoens lyd fra</target>
       </trans-unit>
       <trans-unit id="434404492084234684" datatype="html">
         <source>Volume</source>
@@ -8339,7 +8339,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
           <context context-type="linenumber">314</context>
         </context-group>
-        <target>Volume</target>
+        <target>Lydstyrke</target>
       </trans-unit>
       <trans-unit id="740732965879422811" datatype="html">
         <source>Start over from the first photo (key: right arrow)</source>
@@ -8363,7 +8363,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/lightbox.gallery.component.html</context>
           <context context-type="linenumber">57,58</context>
         </context-group>
-        <target>Could not load more media.</target>
+        <target>Flere medier kunne ikke indlæses.</target>
       </trans-unit>
       <trans-unit id="4845204768169982250" datatype="html">
         <source>The photo is not available anymore. Showing the first one.</source>
@@ -8395,7 +8395,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
           <context context-type="linenumber">93,94</context>
         </context-group>
-        <target>Subfolders can only be included when the folder path contains no * or ? characters.</target>
+        <target>Undermapper kan kun medtages, når mappestien ikke indeholder tegnene * eller ?.</target>
       </trans-unit>
       <trans-unit id="5606674604448378979" datatype="html">
         <source>Prevent downloading</source>
@@ -8411,7 +8411,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
           <context context-type="linenumber">103,104</context>
         </context-group>
-        <target>Blocks ZIP and original-file downloads. Guests can still save previews they can see.</target>
+        <target>Blokerer download af ZIP og originalfiler. Gæster kan stadig gemme de forhåndsvisninger, de kan se.</target>
       </trans-unit>
       <trans-unit id="4350083046412519962" datatype="html">
         <source>active share(s)</source>
@@ -8419,7 +8419,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
           <context context-type="linenumber">162</context>
         </context-group>
-        <target>active share(s)</target>
+        <target>aktiv(e) deling(er)</target>
       </trans-unit>
       <trans-unit id="569314905428622717" datatype="html">
         <source>Includes subfolders</source>
@@ -8427,7 +8427,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
           <context context-type="linenumber">172,173</context>
         </context-group>
-        <target>Includes subfolders</target>
+        <target>Inkluderer undermapper</target>
       </trans-unit>
       <trans-unit id="2618101617221155143" datatype="html">
         <source>Copy link</source>
@@ -8459,7 +8459,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
           <context context-type="linenumber">293</context>
         </context-group>
-        <target>Can&apos;t save to this folder</target>
+        <target>Kan ikke gemme i denne mappe</target>
       </trans-unit>
       <trans-unit id="31528861717579803" datatype="html">
         <source>Upload completed with errors</source>
@@ -8475,7 +8475,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/invalid-sharing/invalid-sharing.component.html</context>
           <context context-type="linenumber">4,5</context>
         </context-group>
-        <target>Could not check this sharing link.</target>
+        <target>Delingslinket kunne ikke kontrolleres.</target>
       </trans-unit>
       <trans-unit id="6009155907060376263" datatype="html">
         <source>This link is invalid or has expired.</source>
@@ -8519,7 +8519,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/not-found/not-found.component.ts</context>
           <context context-type="linenumber">12,13</context>
         </context-group>
-        <target>Open gallery</target>
+        <target>Åbn galleriet</target>
       </trans-unit>
       <trans-unit id="7113893187711811522" datatype="html">
         <source>Directory match type</source>
@@ -8527,7 +8527,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
           <context context-type="linenumber">4</context>
         </context-group>
-        <target>Directory match type</target>
+        <target>Matchtype for mappe</target>
       </trans-unit>
       <trans-unit id="6103953703875983276" datatype="html">
         <source>Directory path</source>
@@ -8535,7 +8535,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
           <context context-type="linenumber">12</context>
         </context-group>
-        <target>Directory path</target>
+        <target>Mappesti</target>
       </trans-unit>
       <trans-unit id="1318147477647280157" datatype="html">
         <source>Remove directory rule</source>
@@ -8543,7 +8543,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
           <context context-type="linenumber">16</context>
         </context-group>
-        <target>Remove directory rule</target>
+        <target>Fjern mapperegel</target>
       </trans-unit>
       <trans-unit id="6442333066465237596" datatype="html">
         <source>Add directory</source>
@@ -8551,7 +8551,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
           <context context-type="linenumber">23,24</context>
         </context-group>
-        <target>Add directory</target>
+        <target>Tilføj mappe</target>
       </trans-unit>
       <trans-unit id="7865305787427589030" datatype="html">
         <source>The value must be between <x id="MIN" equiv-text="min"/> and <x id="MAX" equiv-text="max"/>.</source>
@@ -8583,7 +8583,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">29,30</context>
         </context-group>
-        <target>Unlink OIDC</target>
+        <target>Fjern OIDC-kobling</target>
       </trans-unit>
       <trans-unit id="2379901428422955627" datatype="html">
         <source>Sign in as an administrator to manage users.</source>
@@ -8591,7 +8591,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">55,56</context>
         </context-group>
-        <target>Sign in as an administrator to manage users.</target>
+        <target>Log ind som administrator for at administrere brugere.</target>
       </trans-unit>
       <trans-unit id="3375928127080691464" datatype="html">
         <source>Allowed directories</source>
@@ -8607,7 +8607,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">175,176</context>
         </context-group>
-        <target>When rules are set, only matching folders and their contents are visible. You can open their parent folders to reach them.</target>
+        <target>Når der er angivet regler, er kun matchende mapper og deres indhold synlige. Du kan åbne deres overordnede mapper for at nå dem.</target>
       </trans-unit>
       <trans-unit id="1074999904348142618" datatype="html">
         <source>Blocked directories</source>
@@ -8623,7 +8623,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">181,182</context>
         </context-group>
-        <target>Matching folders and their contents are hidden.</target>
+        <target>Matchende mapper og deres indhold skjules.</target>
       </trans-unit>
       <trans-unit id="267033741603162697" datatype="html">
         <source>Could not unlink OIDC identity</source>
@@ -8631,7 +8631,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.ts</context>
           <context context-type="linenumber">119</context>
         </context-group>
-        <target>Could not unlink OIDC identity</target>
+        <target>Kunne ikke fjerne koblingen til OIDC-identiteten</target>
       </trans-unit>
       <trans-unit id="500693050423593871" datatype="html">
         <source>The server refused the login. If it keeps happening, tell the administrator.</source>
@@ -8639,7 +8639,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/sharelogin/share-login.component.html</context>
           <context context-type="linenumber">14,15</context>
         </context-group>
-        <target>The server refused the login. If it keeps happening, tell the administrator.</target>
+        <target>Serveren afviste login. Hvis det bliver ved, så kontakt administratoren.</target>
       </trans-unit>
       <trans-unit id="3030206415307343259" datatype="html">
         <source>Timeline scrubber</source>
@@ -8647,7 +8647,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/timeline/scrubber/timeline-scrubber.component.html</context>
           <context context-type="linenumber">8</context>
         </context-group>
-        <target>Timeline scrubber</target>
+        <target>Tidslinjeskyder</target>
       </trans-unit>
       <trans-unit id="2369742814572661392" datatype="html">
         <source>Loading…</source>
@@ -8655,7 +8655,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/utils/spinner/spinner.component.ts</context>
           <context context-type="linenumber">7,8</context>
         </context-group>
-        <target>Loading…</target>
+        <target>Indlæser…</target>
       </trans-unit>
     </body>
   </file>
