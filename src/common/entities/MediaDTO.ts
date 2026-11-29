@@ -47,15 +47,14 @@ export interface MediaDimension {
 
 export const MediaDTOUtils = {
   hasPositionData: (media: MediaDTO): boolean => {
+    const position = (media as PhotoDTO).metadata.positionData;
     return (
-        !!(media as PhotoDTO).metadata.positionData &&
+        !!position &&
         !!(
-            (media as PhotoDTO).metadata.positionData.city ||
-            (media as PhotoDTO).metadata.positionData.state ||
-            (media as PhotoDTO).metadata.positionData.country ||
-            ((media as PhotoDTO).metadata.positionData.GPSData &&
-                (media as PhotoDTO).metadata.positionData.GPSData.latitude &&
-                (media as PhotoDTO).metadata.positionData.GPSData.longitude)
+            position.city ||
+            position.state ||
+            position.country ||
+            (position.GPSData?.latitude && position.GPSData.longitude)
         )
     );
   },

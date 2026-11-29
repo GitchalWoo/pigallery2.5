@@ -58,7 +58,7 @@ export class Utils {
 
   static shallowClone<T>(object: T): T {
     const c: T = {} as T;
-    for (const e of Object.entries(object)) {
+    for (const e of Object.entries(object as object)) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (c as Record<string, any>)[e[0]] = e[1];
     }
@@ -134,7 +134,7 @@ export class Utils {
     }
   }
 
-  static makeUTCMidnight(d: number | Date, offset: string) {
+  static makeUTCMidnight(d: number | Date, offset?: string) {
     if (!(d instanceof Date)) {
       d = new Date(d);
     }
@@ -147,14 +147,14 @@ export class Utils {
     return d;
   }
 
-  static getUTCFullYear(d: number | Date, offset: string) {
+  static getUTCFullYear(d: number | Date, offset?: string) {
     if (!(d instanceof Date)) {
       d = new Date(d);
     }
     return new Date(new Date(d).toISOString().substring(0, 19) + (offset ? offset : '+00:00')).getUTCFullYear();
   }
 
-  static getFullYear(d: number | Date, offset: string) {
+  static getFullYear(d: number | Date, offset?: string) {
     if (!(d instanceof Date)) {
       d = new Date(d);
     }
@@ -162,7 +162,7 @@ export class Utils {
   }
 
   //function to convert timestamp into milliseconds taking offset into account
-  static timestampToMS(timestamp: string, offset: string): number {
+  static timestampToMS(timestamp?: string, offset?: string): number | undefined {
     if (!timestamp) {
       return undefined;
     }
@@ -209,7 +209,12 @@ export class Utils {
     if (UTCTimestamp && timestamp) {
       //offset in minutes is the difference between gps timestamp, and given timestamp
       //to calculate this correctly, we have to work with the same offset
-      const offsetMinutes: number = Math.round((Utils.timestampToMS(timestamp, '+00:00') - Utils.timestampToMS(UTCTimestamp, '+00:00')) / 1000 / 60);
+      const local = Utils.timestampToMS(timestamp, '+00:00');
+      const utc = Utils.timestampToMS(UTCTimestamp, '+00:00');
+      if (local === undefined || utc === undefined) {
+        return undefined;
+      }
+      const offsetMinutes = Math.round((local - utc) / 1000 / 60);
       return Utils.getOffsetString(offsetMinutes);
     } else {
       return undefined;
@@ -227,10 +232,10 @@ export class Utils {
     }
   }
 
-  static getOffsetMinutes(offsetString: string) { //Convert offset string (+HH:MM or -HH:MM) into a minute value
+  static getOffsetMinutes(offsetString?: string): number | undefined { //Convert offset string (+HH:MM or -HH:MM) into a minute value
     const regex = /^([+-](0[0-9]|1[0-4]):[0-5][0-9])$/;  //checks if offset is between -14:00 and +14:00.
                                                          //-12:00 is the lowest valid UTC-offset, but we allow down to -14 for efficiency
-    if (regex.test(offsetString)) {
+    if (offsetString !== undefined && regex.test(offsetString)) {
       const hhmm = offsetString.split(':');
       const sign = offsetString[0] === '-' ? -1 : 1;
       return sign * (parseInt(hhmm[0].slice(1), 10) * 60 + parseInt(hhmm[1], 10));
@@ -241,13 +246,13 @@ export class Utils {
 
   //Get the MS of the creationDate, adjusted for  the offset. Effectively getting the MS value as if the photo did not contain an offset.
   //One can consider this "Local" time of the photo. Starting point is UTC, as MetadataLoader loads timestamps with unknown timestamps as UTC.
-  static getLocalTimeMS(creationDate: number, creationDateOffset: string) {
+  static getLocalTimeMS(creationDate: number, creationDateOffset?: string) {
     const offsetMinutes = Utils.getOffsetMinutes(creationDateOffset);
     return creationDate + (offsetMinutes ? (offsetMinutes * 60000) : 0);
   }
 
   //Like getLocalTimeMS, but only if localTime is true, otherwise just returns creationDate (global time)
-  static getTimeMS(creationDate: number, creationDateOffset: string, localTime: boolean) {
+  static getTimeMS(creationDate: number, creationDateOffset: string | undefined, localTime: boolean) {
     if (localTime) {
       return Utils.getLocalTimeMS(creationDate, creationDateOffset);
     } else {
@@ -357,7 +362,7 @@ export class Utils {
     return curr;
   }
 
-  public static findClosestinSorted(num: number, arr: number[]): number | undefined {
+  public static findClosestinSorted(num: number, arr: number[] | null | undefined): number | undefined {
     if (!arr || arr.length === 0) {
       return undefined;
     }
@@ -381,7 +386,7 @@ export class Utils {
    * This is the "ceiling" behavior, useful for selecting thumbnail/preview sizes
    * where you want the next available size up (e.g., for lightbox full-screen display).
    */
-  public static findCeilinginSorted(num: number, arr: number[]): number | undefined {
+  public static findCeilinginSorted(num: number, arr: number[] | null | undefined): number | undefined {
     if (!arr || arr.length === 0) {
       return undefined;
     }

@@ -74,7 +74,7 @@ export const JobScheduleDTOUtils = {
     return date;
   },
 
-  getNextRunningDate: (refDate: Date, schedule: JobScheduleDTO): Date => {
+  getNextRunningDate: (refDate: Date, schedule: JobScheduleDTO): Date | null => {
     switch (schedule.trigger.type) {
       case JobTriggerType.scheduled:
         return new Date(schedule.trigger.time);

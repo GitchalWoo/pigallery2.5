@@ -89,9 +89,9 @@ export interface TAGS {
   uiWarning?: (value: unknown) => string | undefined
   uiJob?: {
     job: string,
-    hideProgress: boolean,
+    hideProgress?: boolean,
     relevant?: (c: ClientConfig) => boolean,
-    description: string
+    description?: string
   }[],
   uiResetNeeded?: {
     server?: boolean,
