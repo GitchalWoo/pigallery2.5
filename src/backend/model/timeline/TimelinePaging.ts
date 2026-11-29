@@ -81,13 +81,10 @@ export async function loadTimelinePage<T extends MediaDTO>(
   const rawLowerBound = options.since === undefined ? null : options.since - offsetWindow;
   const kept: T[] = [];
   let scanAfter: TimelineScanCursor | null = null;
-  let exhausted = false;
-
-  while (!exhausted) {
+  while (true) {
     const batch = await fetchBatch(scanAfter, rawUpperBound, batchSize, rawLowerBound);
     options.onRowsScanned?.(batch.length);
     if (batch.length === 0) {
-      exhausted = true;
       break;
     }
 
@@ -124,7 +121,6 @@ export async function loadTimelinePage<T extends MediaDTO>(
     }
 
     if (batch.length < batchSize) {
-      exhausted = true;
       break;
     }
 

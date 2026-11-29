@@ -25,7 +25,7 @@ export class ExtensionObject<C> implements IExtensionObject<C> {
   private readonly eventsTracker: ExtensionEventsTracker;
 
   /**
-   * @param extensionId - Unique ID used internally to track this extension instance (may have _1, _2 suffix if name collision occurs)
+   * @param extensionId - Unique ID used internally to track this extension instance (gets a _2, _3, ... suffix if the name is already taken)
    * @param extensionName - Display name of the extension (typically from package.json)
    * @param folder - Folder name where the extension is stored (also used as config key in Config.Extensions.extensions)
    * @param events - Extension events for hooking into gallery functionality

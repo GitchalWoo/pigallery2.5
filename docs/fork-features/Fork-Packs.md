@@ -347,7 +347,7 @@ Same branch, after G3. It does not depend on the other packs, so it can be dropp
 
 ### G5 — ESLint 10 (XS)
 
-Same branch, last commit. Moved here from S1b (decision in section 1). Adapted from the ESLint part of upstream `d08f1559` (#1296): give the commit an `adapted from` trailer and note in the ledger that S1b keeps the rest of that commit.
+Same branch, last commit. Moved here from S1b (decision in section 1). Adapted from upstream `3a1b7258` (#1277, merged with #1278), which also fixes duplicate extension names in `ExtensionManager`. This section first named `d08f1559` (#1296), which has no ESLint part; it stays wholly in S1b (corrected 2026-11-29).
 
 - `eslint` 9.32 → 10 and `@eslint/js` to the same major. The other lint packages already accept ESLint 10 (checked 2026-11-29): `typescript-eslint` 8.73.0, `angular-eslint` 22.8.0 (plugin, template plugin and builder), `eslint-plugin-chai-friendly` 1.1.0 and `@eslint-community/eslint-plugin-eslint-comments` 4.8.1 from G1.
 - The repo already uses flat config, the only format ESLint 10 reads. Read the ESLint 10 migration guide: fix the findings of rules newly added to `eslint:recommended` in the same commit (no new disable comments to silence them), and check any changed defaults against `eslint.config.mjs`.

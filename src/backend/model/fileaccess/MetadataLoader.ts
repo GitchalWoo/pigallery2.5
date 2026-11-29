@@ -330,7 +330,7 @@ export class MetadataLoader {
       translateValues: false, //don't translate orientation from numbers to strings etc.
       mergeOutput: false //don't merge output, because things like Microsoft Rating (percent) and xmp.rating will be merged
     };
-    let hasReadableSize = false;
+    let hasReadableSize: boolean;
     try {
       try {
         const stat = fs.statSync(fullPath);
@@ -587,11 +587,10 @@ export class MetadataLoader {
     }
 
     function extractTSAndOffset(mainpath: string, extrapath: string | undefined, extratype: string | undefined): [string | undefined, string | undefined] {
-      let ts: string | undefined = undefined;
       let offset: string | undefined = undefined;
       //line below is programmatic way of finding a timestamp in the exif object. For example "xmp.CreateDate", from the DateTags list
       //ts = exif.xmp?.CreateDate
-      ts = getValue(exif, mainpath);
+      let ts: string | undefined = getValue(exif, mainpath);
       if (ts) {
         if (!extratype || extratype == 'O') { //offset can be in the timestamp itself
           [ts, offset] = Utils.splitTimestampAndOffset(ts);

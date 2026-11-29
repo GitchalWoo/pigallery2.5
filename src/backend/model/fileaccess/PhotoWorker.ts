@@ -415,7 +415,7 @@ export class ImageRendererFactory {
     let currentHeight = effectiveHeight;
 
     if (input.cut) {
-      let cutToApply = input.cut;
+      let cutToApply: typeof input.cut;
       if (input.cutOriginalSize && input.cutOriginalSize.width > 0 && input.cutOriginalSize.height > 0) {
         const scaleX = effectiveWidth / input.cutOriginalSize.width;
         const scaleY = effectiveHeight / input.cutOriginalSize.height;

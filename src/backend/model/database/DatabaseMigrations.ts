@@ -73,7 +73,7 @@ export class DatabaseMigrations {
       await database.backup(backupPath);
       Logger.info(LOG_TAG, `Created SQLite database backup before schema upgrade: ${backupPath}`);
     } catch (err) {
-      throw new Error(`Cannot back up SQLite database; schema upgrade aborted: ${(err as Error).message}`);
+      throw new Error(`Cannot back up SQLite database; schema upgrade aborted: ${(err as Error).message}`, {cause: err});
     } finally {
       await runner.release();
     }

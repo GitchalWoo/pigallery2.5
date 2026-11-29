@@ -310,10 +310,11 @@ export class ExtensionManager implements IObjectManager {
   private createUniqueExtensionObject(extensionName: string, folderName: string): ExtensionObject<unknown> {
     let uniqueExtensionId = extensionName;
     if (this.extObjects[uniqueExtensionId]) {
-      let i = 0;
-      while (this.extObjects[`${extensionName}_${++i}`]) { /* empty */
+      let i = 2;
+      while (this.extObjects[`${extensionName}_${i}`]) {
+        i++;
       }
-      uniqueExtensionId = `${extensionName}_${++i}`;
+      uniqueExtensionId = `${extensionName}_${i}`;
     }
     if (!this.extObjects[uniqueExtensionId]) {
       this.extObjects[uniqueExtensionId] = new ExtensionObject(uniqueExtensionId, extensionName, folderName, this.events);
