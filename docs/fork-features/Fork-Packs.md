@@ -54,7 +54,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | G4 | `knip` audit of dependencies and fork-owned code (done, #82) | S | — | — |
 | G5 | ESLint 10 (done, #82) | XS | G1 | — |
 | G6 | `knip` CI gate, parallel CI jobs (done, #83) | S | G4 | — |
-| UX1 | Grid size menu on the Timeline (done) | S–M | S0, G1–G5 | — |
+| UX1 | Grid size menu on the Timeline (done, #84) | S–M | S0, G1–G5 | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
@@ -70,7 +70,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83) and UX1 are done. Suggested order: U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83) and UX1 (#84) are done. Suggested order: U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 still comes before any other feature work.
