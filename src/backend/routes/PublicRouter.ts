@@ -18,6 +18,10 @@ import {CSRFProtection} from '../middlewares/CSRFProtection';
 import {SafePath} from '../model/fileaccess/SafePath';
 import {HTTPSecurity} from '../middlewares/HTTPSecurity';
 
+const localizedBundleName = /^([a-z0-9-]+)\.(?:main|chunk|polyfills)-[a-f0-9]{32}\.js$/;
+const hashedStylesheetName = /^styles-[A-Z0-9]{8}\.css$/;
+const hashedStylesheetAssetName = /^[\w.-]+-[A-Z0-9]{8}\.(?:avif|gif|ico|jpe?g|png|svg|webp|eot|otf|ttf|woff2?)$/;
+
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace -- augmenting the global Express.Request needs the namespace
   namespace Express {
@@ -44,7 +48,7 @@ export class PublicRouter {
   }
 
   public static route(app: Express): void {
-    const setLocale = (req: Request, res: Response, next: NextFunction) => {
+    const getLocale = (req: Request): string => {
       let selectedLocale = req.locale;
       const language: unknown = req.cookies?.[CookieNames.lang];
       if (typeof language === 'string' && (Config.Server.languages ?? []).includes(language)) {
@@ -54,8 +58,12 @@ export class PublicRouter {
         const match = typeof req.acceptsLanguages === 'function' ? req.acceptsLanguages(Config.Server.languages ?? []) : 'en';
         selectedLocale = (typeof match === 'string' && match) ? match : 'en';
       }
-      res.cookie(CookieNames.lang, selectedLocale);
-      req.localePath = selectedLocale;
+      return selectedLocale;
+    };
+
+    const setLocale = (req: Request, res: Response, next: NextFunction) => {
+      req.localePath = getLocale(req);
+      res.cookie(CookieNames.lang, req.localePath);
       next();
     };
 
@@ -347,11 +355,18 @@ export class PublicRouter {
         if (!subDir && isApiPath(req.path)) {
           return next();
         }
+        const name = req.params['file'] as string;
+        const bundleLocale = subDir ? undefined : localizedBundleName.exec(name)?.[1];
+        if (bundleLocale && !Config.Server.languages?.includes(bundleLocale)) return next();
+        // Another tab may have changed the language cookie since this bundle was loaded.
+        const locale = bundleLocale ?? getLocale(req);
+        const immutable = subDir ? hashedStylesheetAssetName.test(name) :
+          !!bundleLocale || hashedStylesheetName.test(name);
         let file: string;
         let stat: Stats;
         try {
-          const base = path.join(ProjectPath.FrontendFolder, req.localePath ?? 'en', subDir);
-          file = await SafePath.resolveExisting(base, req.params['file'] as string);
+          const base = path.join(ProjectPath.FrontendFolder, locale, subDir);
+          file = await SafePath.resolveExisting(base, name);
           stat = await fs.stat(file);
         } catch (err) {
           const code = getErrorCode(err);
@@ -360,18 +375,13 @@ export class PublicRouter {
           }
           return res.sendStatus(403);
         }
-        // Revalidated with the ETag: lazy chunks have the same names in every language,
-        // and a translation-only release keeps the content hashes.
-        // The ETag names the language: the chunk-*.js of two languages have the same name, size and
-        // modification time (only the imported <locale>.main-*.js differs), so the default ETag
-        // (size and time) and Last-Modified would answer 304 with the other language's file.
-        // The proper fix is a locale in every chunk name (Techdebt T9).
+        // Unhashed files can share a URL between locales and can have identical size and mtime.
         res.sendFile(file, {
           cacheControl: false,
           lastModified: false,
           headers: {
-            'Cache-Control': 'no-cache',
-            'ETag': PublicRouter.localeETag(req.localePath ?? 'en', stat),
+            'Cache-Control': immutable ? 'max-age=31536000, immutable' : 'no-cache',
+            'ETag': PublicRouter.localeETag(locale, stat),
           },
           dotfiles: 'allow',
         });
@@ -381,13 +391,11 @@ export class PublicRouter {
     app.get('/assets', (_req, res) => res.sendStatus(404));
     app.get(
       new RegExp('^/assets/(?<file>.+)$'),
-      setLocale,
       AuthenticationMWs.normalizePathParam('file'),
       renderFile('assets')
     );
     app.get(
       '/:file',
-      setLocale,
       AuthenticationMWs.normalizePathParam('file'),
       renderFile()
     );

@@ -305,12 +305,12 @@ Branch `fork/t9-locale-chunk-names`. From [Techdebt T9](Techdebt.md). Each langu
 
 | Item | Change |
 | --- | --- |
-| Build | Give every lazy chunk a name with the language and a hash of its localized content (e.g. `pl.chunk-<hash>.js`), and rewrite the imports between chunks and `main` to match, like `localizeBundles` does for `main`. |
-| Caching | With unique names per language and content, serve hashed frontend files `max-age=365d, immutable` as upstream does; keep `no-cache` for unhashed files and `index.html` (`no-store`). |
-| Upgrades | Keep the previous release's chunks for a short grace period, so an open page can still load its lazy routes after an upgrade (`model/lazy-loading.ts` reloads otherwise). |
-| Interim fix | Keep the language in the ETag for the unhashed files; drop it for the hashed files only if a test shows they can no longer collide. |
+| Build | Give each emitted JavaScript bundle a name with the language and a hash of its localized bundle graph (e.g. `pl.chunk-<hash>.js`). Rewrite module imports and the script and preload URLs in `index.html`. |
+| Caching | Serve hashed JavaScript bundles, generated CSS and hashed CSS assets with `max-age=31536000, immutable`. Keep `no-cache` for copied assets and `private, no-store` for rendered HTML. Serve localized JavaScript by the locale in its filename so it works even if another tab switched languages. |
+| Upgrades | A replacement container serves the new release immediately. A request for a removed chunk returns `404` and an already-open tab can recover through the existing reload handler in `model/lazy-loading.ts`. |
+| Validators | Keep the language in the ETag and disable `Last-Modified` for static frontend files. |
 
-Tests: a build check that no two languages share a chunk name with different contents; `PublicRouter.spec.ts` for the cache headers of hashed and unhashed files; Cypress switching Polish → English → Polish on `/admin` and in a folder with a warm cache (an optional-login server, as `optional-login.cy.ts`). Check upstream's build: if its chunks also share names across languages, offer the fix upstream.
+Tests cover a translation-only change to a build with cyclic imports, cache headers and locale routing in `PublicRouter.spec.ts`, and switching Polish → English → Polish on `/admin` and in a gallery folder in `locale-bundles.cy.ts` (requires both locales). Upstream already localizes all bundles in its Gulp build (`5d86ad47` and `eedeba49`).
 
 ## 8. G packs (guardrails for agents and CI)
 

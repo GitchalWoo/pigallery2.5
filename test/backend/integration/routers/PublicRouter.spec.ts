@@ -435,8 +435,8 @@ describe('PublicRouter', () => {
       const referencedModules = new Set<string>(scriptSrcs);
       for (const jsFile of jsFiles) {
         const content = fs.readFileSync(path.join(localeDir, jsFile), 'utf8');
-        for (const match of content.matchAll(/(?:from|import\s*\(|import)\s*["']\.\/([^"']+\.js)["']/g)) {
-          referencedModules.add(match[1]);
+        for (const match of content.matchAll(/(?:from|import\s*\(|import)\s*(["'`])\.\/([^"'`]+\.js)\1/g)) {
+          referencedModules.add(match[2]);
         }
       }
 
@@ -539,14 +539,61 @@ describe('PublicRouter', () => {
     });
 
     it('should revalidate the frontend files with their ETag', async () => {
-      const files = fs.readdirSync(path.join(ProjectPath.FrontendFolder, 'en'))
-        .filter(f => f === 'robots.txt' || /^en\.main-.*\.js$/.test(f) || /^chunk-.*\.js$/.test(f)).slice(0, 3);
-      expect(files.length).to.be.greaterThan(1);
-      for (const file of files) {
+      for (const file of ['robots.txt', 'browser-compatibility.js', 'assets/marker-icon.png']) {
         const res = await request.execute(server.Server).get('/' + file).set('Cookie', 'pigallery2-lang=en');
         expect(res.status, file).to.equal(200);
         expect(res.headers['cache-control'], file).to.equal('no-cache');
         expect(res.headers['etag'], file).to.be.a('string');
+      }
+    });
+
+    it('caches production bundles and styles by filename and renders a fresh index', async () => {
+      const localeDir = path.join(ProjectPath.FrontendFolder, 'en');
+      const files = fs.readdirSync(localeDir);
+      const assets = fs.readdirSync(path.join(localeDir, 'assets'));
+      for (const [pattern, names, prefix] of [
+        [/^en\.main-.*\.js$/, files, '/'],
+        [/^en\.chunk-.*\.js$/, files, '/'],
+        [/^en\.polyfills-.*\.js$/, files, '/'],
+        [/^styles-.*\.css$/, files, '/'],
+        [/^marker-icon-.*\.png$/, assets, '/assets/'],
+      ] as const) {
+        const name = names.find(file => pattern.test(file));
+        expect(name, String(pattern)).to.be.a('string');
+        const res = await request.execute(server.Server).get(prefix + name).set('Cookie', 'pigallery2-lang=en');
+        expect(res.status, name).to.equal(200);
+        expect(res.headers['cache-control'], name).to.equal('max-age=31536000, immutable');
+        expect(res.headers['set-cookie'], name).to.equal(undefined);
+      }
+      const index = await request.execute(server.Server).get('/');
+      expect(index.headers['cache-control']).to.equal('private, no-store');
+    });
+
+    it('serves a bundle by its own locale after a language switch and returns 404 for retired bundles', async () => {
+      const frontend = fs.mkdtempSync(path.join(os.tmpdir(), 'pg-localized-frontend-'));
+      const frontendFolder = ProjectPath.FrontendFolder;
+      const languages = Config.Server.languages;
+      const chunk = `pl.chunk-${'a'.repeat(32)}.js`;
+      const retired = `pl.chunk-${'b'.repeat(32)}.js`;
+      try {
+        fs.mkdirSync(path.join(frontend, 'pl'));
+        fs.writeFileSync(path.join(frontend, 'pl', chunk), 'export const greeting = "Cześć";');
+        ProjectPath.FrontendFolder = frontend;
+        Config.Server.languages = ['en', 'pl'];
+        const get = (name: string) => request.execute(server.Server).get('/' + name).set('Cookie', 'pigallery2-lang=en');
+
+        const current = await get(chunk);
+        expect(current.status).to.equal(200);
+        expect(current.text).to.include('Cześć');
+        expect(current.headers['set-cookie']).to.equal(undefined);
+
+        const missing = await get(retired);
+        expect(missing.status).to.equal(404);
+        expect(missing.headers['cache-control']).to.equal(undefined);
+      } finally {
+        ProjectPath.FrontendFolder = frontendFolder;
+        Config.Server.languages = languages;
+        fs.rmSync(frontend, {recursive: true, force: true});
       }
     });
 
