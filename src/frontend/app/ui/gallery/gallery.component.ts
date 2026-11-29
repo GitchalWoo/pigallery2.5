@@ -246,7 +246,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
     }
   }
 
-  async ngOnInit(): Promise<boolean> {
+  async ngOnInit(): Promise<boolean | undefined> {
     await this.shareService.wait();
     if (!this.authService.isAuthenticated()) {
       return this.navigation.toLogin();
@@ -270,6 +270,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
         this.updateTimer(x)
       );
     }
+    return undefined;
   }
 
   @HostListener('dragover', ['$event'])

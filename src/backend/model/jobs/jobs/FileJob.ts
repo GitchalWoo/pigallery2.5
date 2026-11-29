@@ -44,7 +44,7 @@ export abstract class FileJob<S extends { indexedOnly?: boolean } = { indexedOnl
   }
 
 
-  get LOG_TAG(): string {
+  override get LOG_TAG(): string {
     return '[FileJob]';
   }
 

@@ -89,9 +89,9 @@ export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
     return null;
   }
 
-  openModal(template: TemplateRef<unknown>): boolean {
+  openModal(template: TemplateRef<unknown>): boolean | undefined {
     if (!this.shownQuery) {
-      return;
+      return undefined;
     }
     if (this.modalRef) {
       this.modalRef.hide();

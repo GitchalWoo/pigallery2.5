@@ -218,7 +218,7 @@ export class NetworkService {
       // being handled somewhere else (e.g.: not authenticated in the authentication service)
       for (const item of this.globalErrorHandlers) {
         if (item(error as ErrorDTO) === true) {
-          return;
+          return undefined;
         }
       }
       return Promise.reject(error);

@@ -2,6 +2,8 @@
   "compilerOptions": {
     "strict": false,
     "noImplicitAny": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "noFallthroughCasesInSwitch": true,

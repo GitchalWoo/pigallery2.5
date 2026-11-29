@@ -40,7 +40,7 @@ export class AppComponent implements OnInit, OnDestroy {
     // The share guard handles the first unauthenticated entry, before Router has committed the URL.
     const guardHandlesEntry = this.shareService.isSharing() && !this.authenticationService.hasSession();
     let hadSession = this.authenticationService.hasSession();
-    this.subscription = this.authenticationService.user.pipe(skip(guardHandlesEntry ? 1 : 0)).subscribe(() => {
+    this.subscription = this.authenticationService.user.pipe(skip(guardHandlesEntry ? 1 : 0)).subscribe((): void => {
       const hasSession = this.authenticationService.hasSession();
       const sessionEnded = hadSession && !hasSession;
       hadSession = hasSession;
@@ -49,7 +49,7 @@ export class AppComponent implements OnInit, OnDestroy {
       }
       if (hasSession) {
         if (this.navigation.isLoginPage()) {
-          return this.navigation.toAfterLogin();
+          void this.navigation.toAfterLogin();
         }
       } else if (!Config.Users.authenticationRequired && !this.shareService.isSharing()) {
         if (sessionEnded && this.navigation.hasNavigated()) {
@@ -59,7 +59,7 @@ export class AppComponent implements OnInit, OnDestroy {
         // before the first page, the guards send the user to the login page (with the url they opened)
         if (!this.navigation.isLoginPage() && this.navigation.hasNavigated()) {
           // the session ended (e.g. the user was deleted): the login takes the user back to this page; not after logging out
-          return this.navigation.toLogin(this.authenticationService.loggedOutByUser ? undefined : this.navigation.url());
+          void this.navigation.toLogin(this.authenticationService.loggedOutByUser ? undefined : this.navigation.url());
         }
       }
     });

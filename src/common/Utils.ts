@@ -603,7 +603,7 @@ export class LRU<V> {
 
   get(key: string): V {
     if (!this.data[key]) {
-      return;
+      return undefined;
     }
     return this.data[key].value;
   }

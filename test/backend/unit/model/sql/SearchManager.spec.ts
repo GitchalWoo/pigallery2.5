@@ -56,7 +56,7 @@ const tmpDescribe = describe;
 
 class SearchManagerTest extends SearchManager {
 
-  public flattenSameOfQueries(query: SearchQueryDTO): SearchQueryDTO {
+  public override flattenSameOfQueries(query: SearchQueryDTO): SearchQueryDTO {
     return super.flattenSameOfQueries(query);
   }
 

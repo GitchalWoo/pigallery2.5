@@ -81,6 +81,7 @@ export class AlbumsComponent implements OnInit {
     }
     this.piTitleService.setTitle($localize`Albums`);
     this.updateSize();
+    return undefined;
   }
 
   public async openModal(template: TemplateRef<any>): Promise<void> {
