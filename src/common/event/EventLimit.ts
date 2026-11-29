@@ -32,7 +32,7 @@ export class EventLimit<T> {
       this.handlers.slice(0).forEach((h) => {
         if (
             data !== undefined &&
-            h.limit <= data &&
+            h.limit <= (data as T) &&
             (h.lastTriggerValue == null || h.lastTriggerValue < h.limit)
         ) {
           h.fire(data);

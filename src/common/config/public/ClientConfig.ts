@@ -523,7 +523,7 @@ export class MapPathGroupConfig {
 export class ClientMapConfig {
   @ConfigProperty<boolean, ClientConfig, TAGS>({
     onNewValue: (value, config) => {
-      if (value === false) {
+      if (value === false && config) {
         config.MetaFile.gpx = false;
       }
     },
@@ -1134,19 +1134,21 @@ export class ClientLightboxConfig {
 export class ThemeConfig {
 
   @ConfigProperty({
+    type: 'string',
     tags: {
       name: $localize`Name`,
     } as TAGS,
     description: $localize`Name of the theme`
   })
-  name: string;
+  name: string | undefined;
   @ConfigProperty({
+    type: 'string',
     tags: {
       name: $localize`Theme`,
     } as TAGS,
     description: $localize`Adds these css settings as it is to the end of the body tag of the page.`
   })
-  theme: string;
+  theme: string | undefined;
 
   constructor(name?: string, theme?: string) {
     this.name = name;

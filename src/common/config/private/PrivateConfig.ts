@@ -945,7 +945,8 @@ export class JobScheduleConfig implements JobScheduleDTO {
         case JobTriggerType.periodic:
           return PeriodicJobTriggerConfig;
       }
-      return null;
+      // typeconfig's typeBuilder declaration does not allow its null fallback.
+      return null as unknown as typeof JobTriggerConfigBase;
     },
   })
   trigger:
