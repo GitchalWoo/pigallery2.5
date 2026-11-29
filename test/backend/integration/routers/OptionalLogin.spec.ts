@@ -32,20 +32,31 @@ DBTestHelper.describe()('Optional login', (db) => {
     id: null, name: credentials.username, password: credentials.password, role,
   });
 
-  // the client has to notice the end of an account session (frontend: ErrorInterceptor), not silently become the visitor
-  // the Accept header of Angular's HttpClient; <img> asks for images
-  const APP_ACCEPT = 'application/json, text/plain, */*';
+  // The app names its account (frontend: AccountInterceptor) and has to notice when that account's session ended
+  // (ErrorInterceptor), not silently become the visitor. Media and downloads carry no header.
+  type Agent = ReturnType<typeof request.agent>;
   const IMAGE_ACCEPT = 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8';
-  const appGet = (agent: ReturnType<typeof request.agent>, path: string) => agent.get(api(path)).set('Accept', APP_ACCEPT);
-  const expectSessionEnded = async (agent: ReturnType<typeof request.agent>) => {
-    const ended = await appGet(agent, '/gallery/content/');
+  const appGet = (agent: Agent, path: string, accountId: number) =>
+    agent.get(api(path)).set('Accept', 'application/json, text/plain, */*').set(CustomHeaders.account, String(accountId));
+  const mediaGet = (agent: Agent, path: string) => agent.get(api(path)).set('Accept', IMAGE_ACCEPT);
+  const expectSessionEnded = async (agent: Agent, accountId: number) => {
+    const ended = await appGet(agent, '/gallery/content/', accountId);
     expect(ended.status).to.equal(401);
     expect(ended.body.error.code).to.equal(ErrorCodes.NOT_AUTHENTICATED);
   };
-  const revokeSession = async (agent: ReturnType<typeof request.agent>, accountId: number) => {
-    expect((await agent.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
-    await ObjectManagers.getInstance().UserManager.updateSettings(accountId, {newPassword: credentials.password}, UserRoles.Admin);
+  const expectVisitor = async (agent: Agent) => {
+    const me = await agent.get(api('/user/me'));
+    expect(me.status).to.equal(200);
+    expect(me.body.result.role).to.equal(UserRoles.Guest);
+    expect(me.body.result).not.to.have.property('id');
   };
+  const signIn = async (agent: Agent) => {
+    const login = await agent.post(api('/user/login')).send({loginCredential: credentials});
+    expect(login.status).to.equal(200);
+    return login;
+  };
+  const revoke = (accountId: number) =>
+    ObjectManagers.getInstance().UserManager.updateSettings(accountId, {newPassword: credentials.password}, UserRoles.Admin);
 
   for (const role of [UserRoles.Guest, UserRoles.Admin]) {
     it('restores the account and returns to visitor ' + UserRoles[role] + ' after logout', async () => {
@@ -119,23 +130,25 @@ DBTestHelper.describe()('Optional login', (db) => {
     }
   });
 
-  it('answers one 401 after an expired or revoked account session, then the visitor', async () => {
+  it('answers 401 to the app after an expired or revoked account session, the visitor otherwise', async () => {
     const account = await createAccount(UserRoles.Admin);
     const expires = request.agent(server.Server);
     const revoked = request.agent(server.Server);
     const timeout = Config.Server.sessionTimeout;
     try {
       Config.Server.sessionTimeout = 1;
-      expect((await expires.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
+      await signIn(expires);
       await delay(5);
       Config.Server.sessionTimeout = timeout;
-      await expectSessionEnded(expires);
-      expect((await expires.get(api('/user/me'))).body.result.role).to.equal(UserRoles.Guest);
+      await expectSessionEnded(expires, account.id);
+      // no session state: the app gets the 401 until it drops the account
+      await expectSessionEnded(expires, account.id);
+      await expectVisitor(expires);
 
-      expect((await revoked.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
+      await signIn(revoked);
       await ObjectManagers.getInstance().UserManager.updateSettings(account.id, {newPassword: 'changed'}, UserRoles.Admin);
-      await expectSessionEnded(revoked);
-      expect((await revoked.get(api('/user/me'))).body.result.role).to.equal(UserRoles.Guest);
+      await expectSessionEnded(revoked, account.id);
+      await expectVisitor(revoked);
     } finally {
       Config.Server.sessionTimeout = timeout;
       await expires.close();
@@ -143,45 +156,75 @@ DBTestHelper.describe()('Optional login', (db) => {
     }
   });
 
-  it('keeps the ended-session 401 for the app when media requests come first', async () => {
+  it('serves media as the visitor without taking the app\'s 401, also when the responses overlap', async () => {
     const account = await createAccount(UserRoles.Admin);
     const agent = request.agent(server.Server);
+    const slowMedia = request.agent(server.Server);
     try {
-      await revokeSession(agent, account.id);
-      // a thumbnail (<img>) cannot show the 401 to the app: it is served as the visitor and keeps the marker
-      const thumbnail = await agent.get(api('/gallery/content/missing.jpg/240')).set('Accept', IMAGE_ACCEPT);
+      const staleCookie = ([] as string[]).concat((await signIn(agent)).headers['set-cookie']).map((c) => c.split(';')[0]).join('; ');
+      await revoke(account.id);
+      // a thumbnail and an app request start with the same ended session
+      const [thumbnail, app] = await Promise.all([
+        mediaGet(agent, '/gallery/content/missing.jpg/240'),
+        appGet(agent, '/gallery/content/', account.id)
+      ]);
       expect(thumbnail.status).not.to.equal(401);
-      expect((await agent.get(api('/gallery/content/')).set('Accept', IMAGE_ACCEPT)).status).not.to.equal(401);
-      await expectSessionEnded(agent);
-      // told once: the visitor from now on
-      const visitor = await appGet(agent, '/user/me');
-      expect(visitor.status).to.equal(200);
+      expect(app.status).to.equal(401);
+      // a slow media response writes the ended session back after the app handled its 401: no spurious 401
+      const late = await slowMedia.get(api('/gallery/content/')).set('Cookie', staleCookie).set('Accept', IMAGE_ACCEPT);
+      expect(late.status).to.equal(200);
+      const visitor = await slowMedia.get(api('/user/me')).set('Cookie', staleCookie);
       expect(visitor.body.result.role).to.equal(UserRoles.Guest);
+      await expectVisitor(agent);
     } finally {
       await agent.close();
+      await slowMedia.close();
     }
   });
 
-  it('drops the ended-session marker when a page is rendered or the user signs in again', async () => {
+  it('tells every open tab of the account, whatever the other tabs loaded first', async () => {
     const account = await createAccount(UserRoles.Admin);
-    const rendered = request.agent(server.Server);
-    const signedIn = request.agent(server.Server);
+    // tabs share the cookie jar
+    const browser = request.agent(server.Server);
     try {
-      await revokeSession(rendered, account.id);
-      await rendered.get(api('/gallery/content/')).set('Accept', IMAGE_ACCEPT);
-      // a reloaded page starts as the visitor (server-rendered user), so the app needs no 401 afterwards
-      expect((await rendered.get('/')).status).to.equal(200);
-      expect((await appGet(rendered, '/user/me')).body.result.role).to.equal(UserRoles.Guest);
+      await signIn(browser);
+      await revoke(account.id);
+      await mediaGet(browser, '/gallery/content/');
+      // a new tab renders as the visitor
+      expect((await browser.get('/')).status).to.equal(200);
+      await expectVisitor(browser);
+      // the first tab still shows the account: its next request is told
+      await expectSessionEnded(browser, account.id);
 
-      await revokeSession(signedIn, account.id);
-      await signedIn.get(api('/gallery/content/')).set('Accept', IMAGE_ACCEPT);
-      expect((await signedIn.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
-      const me = await appGet(signedIn, '/user/me');
-      expect(me.status).to.equal(200);
+      // signing out in one tab ends the account in the others too
+      await signIn(browser);
+      const signedIn = await browser.get(api('/user/me'));
+      const token = RouteTestingHelper.getCsrfToken(signedIn);
+      expect((await browser.post(api('/user/logout')).set(CustomHeaders.csrfToken, token)).status).to.equal(200);
+      await expectSessionEnded(browser, account.id);
+      // a new sign-in serves the account again
+      await signIn(browser);
+      const me = await appGet(browser, '/user/me', account.id);
       expect(me.body.result.role).to.equal(UserRoles.Admin);
+      expect((await appGet(browser, '/gallery/content/', account.id)).status).to.equal(200);
     } finally {
-      await rendered.close();
-      await signedIn.close();
+      await browser.close();
+    }
+  });
+
+  it('never runs a write of an ended account session as the visitor', async () => {
+    Config.Users.unAuthenticatedUserRole = UserRoles.Admin;
+    const account = await createAccount(UserRoles.Admin);
+    const client = request.agent(server.Server);
+    try {
+      const token = RouteTestingHelper.getCsrfToken(await signIn(client));
+      await revoke(account.id);
+      // an API client without the account header (Accept: */*)
+      const write = await client.put(api('/albums/saved-searches')).set('Accept', '*/*').set(CustomHeaders.csrfToken, token);
+      expect(write.status).to.equal(401);
+      expect(write.body.error.code).to.equal(ErrorCodes.NOT_AUTHENTICATED);
+    } finally {
+      await client.close();
     }
   });
 

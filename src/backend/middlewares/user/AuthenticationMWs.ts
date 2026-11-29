@@ -15,6 +15,7 @@ import {OIDCAuthService} from './OIDCAuthService';
 import {Brackets} from 'typeorm';
 import {DirectoryAccess, DirectoryAccessTypes} from '../../model/DirectoryAccess';
 import {CSRFProtection} from '../CSRFProtection';
+import {CustomHeaders} from '../../../common/CustomHeaders';
 
 const LOG_TAG = 'AuthenticationMWs';
 
@@ -54,8 +55,6 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    // A rendered page starts from the current identity: it needs no notice of an ended account session.
-    delete req.session.accountSessionEnded;
     try {
       if (await AuthenticationMWs.restoreSession(req) || await AuthenticationMWs.establishContext(req)) {
         res.locals.pageUser = req.session.context.user;
@@ -77,18 +76,14 @@ export class AuthenticationMWs {
       if (await AuthenticationMWs.restoreSession(req)) {
         return next();
       }
-      if (!Config.Users.authenticationRequired) {
-        // An account session that ended (timeout, password change, deleted user) answers one 401 to the app,
-        // so it notices. Media (<img>, <video>, downloads) never reach the app's error handling: they get the
-        // visitor role and leave the marker for the next app request. That request answers the 401.
-        if (hadAccount) {
-          req.session.accountSessionEnded = true;
-        }
-        if (req.session.accountSessionEnded && AuthenticationMWs.isAppRequest(req)) {
-          delete req.session.accountSessionEnded;
-          res.status(401);
-          return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Session ended'));
-        }
+      // Optional login: a request made for an account that has no session any more (timeout, password change,
+      // deleted user, signed out in another tab) answers 401 instead of running as the visitor. The app names
+      // its account in a header, so every tab notices on its own; media and downloads carry no header and get
+      // the visitor role. A write never falls back to the visitor role.
+      if (!Config.Users.authenticationRequired &&
+        (AuthenticationMWs.claimsAccount(req) || (hadAccount && !AuthenticationMWs.isSafeMethod(req)))) {
+        res.status(401);
+        return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Session ended'));
       }
       if (await AuthenticationMWs.establishContext(req)) {
         // The global CSRF middleware ran before the new context was available.
@@ -124,13 +119,14 @@ export class AuthenticationMWs {
     return true;
   }
 
-  /**
-   * A request of the app's HttpClient, which always asks for JSON. Browsers ask for images, video
-   * (any type) or HTML when they load media or download a file.
-   */
-  private static isAppRequest(req: Request): boolean {
-    const accept = req.headers.accept;
-    return typeof accept === 'string' && accept.toLowerCase().includes('application/json');
+  /** The app believes it is signed in as an account (see CustomHeaders.account). */
+  private static claimsAccount(req: Request): boolean {
+    const header = req.headers[CustomHeaders.account.toLowerCase()];
+    return typeof header === 'string' && header !== '';
+  }
+
+  private static isSafeMethod(req: Request): boolean {
+    return req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
   }
 
   private static isSharingRequest(req: Request): boolean {
@@ -434,7 +430,6 @@ export class AuthenticationMWs {
   }
 
   private static clearSession(req: Request): void {
-    delete req.session.accountSessionEnded;
     delete req.session.context;
     delete req.session.stamp;
     delete req.session.rememberMe;
@@ -455,7 +450,6 @@ export class AuthenticationMWs {
       throw new Error('Sharing changed during authentication');
     }
     // Replace any request-only visitor context with a serializable session.
-    delete req.session.accountSessionEnded;
     delete req.session.context;
     req.session.context = context;
     req.session.stamp = stamp;
