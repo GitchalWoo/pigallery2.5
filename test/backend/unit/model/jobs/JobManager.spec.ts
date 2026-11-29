@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import {rejects} from 'node:assert/strict';
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import * as path from 'node:path';
@@ -138,7 +139,7 @@ describe('JobManager progress and schedules', () => {
     await start();
     await manager.run(jobA.Name, {}, true, false);
     expect(progressOf(jobA)!.state).to.equal(JobProgressStates.running);
-    await expect(manager.run(jobB.Name, {}, true, false)).to.be.rejectedWith('another is running');
+    await rejects(manager.run(jobB.Name, {}, true, false), /another is running/);
     manager.stop(jobA.Name);
     await until(() => !jobA.InProgress);
     expect(progressOf(jobA)!.state).to.equal(JobProgressStates.canceled);
