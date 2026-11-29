@@ -20,7 +20,6 @@ import {BsModalService, type BsModalRef} from 'ngx-bootstrap/modal';
 import {CustomSettingsEntries} from '../CustomSettingsEntries';
 import {DirectoryGroupByTypes, DirectorySortByTypes, GroupByTypes, SortByTypes} from '../../../../../../common/entities/SortingMethods';
 import { ServerExtensionsEntryConfig } from '../../../../../../common/config/private/subconfigs/ServerExtensionsConfig';
-import { NgClass } from '@angular/common';
 import { GallerySearchFieldComponent } from '../../../gallery/search/search-field/search-field.gallery.component';
 import { NgIconComponent } from '@ng-icons/core';
 import { SortingMethodSettingsEntryComponent } from './sorting-method/sorting-method.settings-entry.component';
@@ -67,7 +66,6 @@ interface ThemeState extends StatefulConfig {
     SortingMethodSettingsEntryComponent,
     WorkflowComponent,
     DirectorySearchListSettingsComponent,
-    NgClass,
     PopoverDirective,
     SafeHtmlPipe
 ]

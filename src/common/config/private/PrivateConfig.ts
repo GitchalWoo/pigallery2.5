@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-inferrable-types */
+/* eslint-disable @typescript-eslint/no-inferrable-types -- typeconfig reads each property type from its annotation (decorator metadata) */
 import 'reflect-metadata';
 import {
   AfterJobTrigger,
@@ -37,8 +37,7 @@ import {MessagingConfig} from './subconfigs/MessagingConfig';
 declare let $localize: (s: TemplateStringsArray) => string;
 
 if (typeof $localize === 'undefined') {
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
+  // @ts-expect-error $localize is not declared on the Node global; the backend has no Angular localize
   global.$localize = (s: TemplateStringsArray) => s;
 }
 

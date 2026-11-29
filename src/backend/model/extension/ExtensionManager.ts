@@ -25,10 +25,13 @@ import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig
 import {ExtensionConfigWrapper} from './ExtensionConfigWrapper';
 import {ExtensionPath} from './ExtensionPath';
 import {SafePath} from '../fileaccess/SafePath';
+import {IdleTimeout} from '../IdleTimeout';
 const exec = util.promisify((require('node:child_process') as typeof import('node:child_process')).exec);
 const LOG_TAG = '[ExtensionManager]';
 
 export class ExtensionManager implements IObjectManager {
+  /** A download that sends nothing for this long fails; a slow but steady one does not. */
+  public static DOWNLOAD_IDLE_TIMEOUT_MS = 60_000;
 
   public static EXTENSION_API_PATH = Config.Server.apiPath + '/extension';
   public repository: ExtensionRepository = new ExtensionRepository();
@@ -307,10 +310,11 @@ export class ExtensionManager implements IObjectManager {
   private createUniqueExtensionObject(extensionName: string, folderName: string): ExtensionObject<unknown> {
     let uniqueExtensionId = extensionName;
     if (this.extObjects[uniqueExtensionId]) {
-      let i = 0;
-      while (this.extObjects[`${extensionName}_${++i}`]) { /* empty */
+      let i = 2;
+      while (this.extObjects[`${extensionName}_${i}`]) {
+        i++;
       }
-      uniqueExtensionId = `${extensionName}_${++i}`;
+      uniqueExtensionId = `${extensionName}_${i}`;
     }
     if (!this.extObjects[uniqueExtensionId]) {
       this.extObjects[uniqueExtensionId] = new ExtensionObject(uniqueExtensionId, extensionName, folderName, this.events);
@@ -428,17 +432,21 @@ export class ExtensionManager implements IObjectManager {
   }
 
   private async downloadFile(url: string, outputPath: string): Promise<void> {
-    const response = await fetch(url);
-
-    if (!response.ok || !response.body) {
-      throw new Error(`Unexpected response ${response.statusText}`);
-    }
-
-    const nodeReadable = Readable.fromWeb(response.body as unknown as NodeReadableStream<Uint8Array>);
-
-    // Pipe the response body to a file
     outputPath = await SafePath.resolveForWrite(ProjectPath.ExtensionFolder, path.relative(ProjectPath.ExtensionFolder, outputPath));
-    await pipeline(nodeReadable, fs.createWriteStream(outputPath, {flags: 'wx'}));
+    const timeout = new IdleTimeout(ExtensionManager.DOWNLOAD_IDLE_TIMEOUT_MS, `Extension download from ${url}`);
+    try {
+      const response = await fetch(url, {signal: timeout.signal});
+
+      if (!response.ok || !response.body) {
+        throw new Error(`Unexpected response ${response.statusText}`);
+      }
+
+      const nodeReadable = Readable.fromWeb(response.body as unknown as NodeReadableStream<Uint8Array>);
+      // Pipe the response body to a file
+      await pipeline(nodeReadable, timeout.progress(), fs.createWriteStream(outputPath, {flags: 'wx'}));
+    } finally {
+      timeout.clear();
+    }
   }
 
   private async unzipFile(zipFilePath: string, outputPath: string): Promise<void> {

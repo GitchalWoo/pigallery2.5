@@ -35,7 +35,7 @@
       @for (item of autoCompleteRenders; track item; let i = $index) {
         <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the keyboard selects with the arrow keys and Enter in the input -->
         <div class="autocomplete-item text-start" role="option"
-          [ngClass]="{'autocomplete-item-selected': highlightedAutoCompleteItem === i}"
+          [class.autocomplete-item-selected]="highlightedAutoCompleteItem === i"
           [attr.aria-selected]="highlightedAutoCompleteItem === i"
           (mouseenter)="setMouseOverAutoCompleteItem(i)"
           (click)="searchAutoComplete(item)"

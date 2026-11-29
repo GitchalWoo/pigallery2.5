@@ -12,6 +12,9 @@ export class EmailMessenger extends Messenger<{
   emailSubject: string,
   emailText: string,
 }> {
+  public static CONNECTION_TIMEOUT_MS = 30_000;
+  public static GREETING_TIMEOUT_MS = 30_000;
+  public static SOCKET_TIMEOUT_MS = 60_000;
   public readonly Name = DefaultMessengers[DefaultMessengers.Email];
   public override readonly ConfigTemplate: DynamicConfig[]  = [{
     id: 'emailTo',
@@ -41,6 +44,11 @@ export class EmailMessenger extends Messenger<{
       port: Config.Messaging.Email.smtp?.port,
       secure: Config.Messaging.Email.smtp?.secure,
       requireTLS: Config.Messaging.Email.smtp?.requireTLS,
+      // nodemailer waits up to 2 min to connect and 10 min on an idle socket by default;
+      // a stalled SMTP server should fail the job sooner, but a slow link still has time
+      connectionTimeout: EmailMessenger.CONNECTION_TIMEOUT_MS,
+      greetingTimeout: EmailMessenger.GREETING_TIMEOUT_MS,
+      socketTimeout: EmailMessenger.SOCKET_TIMEOUT_MS,
       auth: {
         user: Config.Messaging.Email.smtp?.user,
         pass: Config.Messaging.Email.smtp?.password

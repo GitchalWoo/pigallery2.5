@@ -6,7 +6,6 @@ import {MetadataSearchQueryTypes, SearchQueryTypes,} from '../../../../../../com
 import {Config} from '../../../../../../common/config/public/Config';
 import {type ControlValueAccessor, FormsModule, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, type Validator} from '@angular/forms';
 import {AutoCompleteRenderItem} from '../AutoCompleteRenderItem';
-import { NgClass } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 
 // the navbar and the search modal can show a search field at the same time
@@ -32,7 +31,6 @@ let nextAutoCompleteListId = 0;
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     FormsModule,
-    NgClass,
     NgIconComponent
 ]
 })
@@ -228,7 +226,7 @@ export class GallerySearchFieldBaseComponent
     return false;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op until Angular registers its form callback
   public onTouched(): void {
   }
 
@@ -314,11 +312,11 @@ export class GallerySearchFieldBaseComponent
     });
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op until Angular registers its form callback
   private propagateChange = (_: string): void => {
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op until Angular registers its form callback
   private propagateTouch = (_: never): void => {
   };
 

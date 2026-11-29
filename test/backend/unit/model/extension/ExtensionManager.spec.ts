@@ -120,3 +120,17 @@ describe('ExtensionManager reload', () => {
     assert.deepEqual(await get(target, 'working'), [200, 'good']);
   });
 });
+
+describe('ExtensionManager extension objects', () => {
+  it('gives every extension with the same name its own object', () => {
+    const manager = new ExtensionManager();
+    const create = (folder: string) =>
+      (manager as unknown as {createUniqueExtensionObject(name: string, folder: string): {extensionId: string}})
+        .createUniqueExtensionObject('sample', folder);
+
+    const ids = ['a', 'b', 'c', 'd'].map(folder => create(folder).extensionId);
+
+    assert.deepEqual(ids, ['sample', 'sample_2', 'sample_3', 'sample_4']);
+    assert.deepEqual(Object.values(manager.extObjects).map(o => o.folder), ['a', 'b', 'c', 'd']);
+  });
+});

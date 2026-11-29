@@ -11,7 +11,7 @@ export class ClientClass extends ClientConfig {
 }
 
 // ConfigInject is getting injected form the server side to the global scope
-// eslint-disable-next-line @typescript-eslint/no-namespace
+// eslint-disable-next-line @typescript-eslint/no-namespace -- the server injects this global into index.html
 declare namespace ServerInject {
   export const ConfigInject: ClientClass;
 }

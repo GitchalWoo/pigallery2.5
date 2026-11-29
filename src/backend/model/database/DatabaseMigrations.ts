@@ -15,8 +15,8 @@ export class DatabaseMigrations {
     let version = null;
     try {
       version = (await connection.getRepository(VersionEntity).find())[0];
-      // eslint-disable-next-line no-empty
     } catch {
+      // no version table yet: the database is new or older than versioning, and is migrated below
     }
     if (version && version.version === DataStructureVersion) {
       return;
@@ -73,7 +73,7 @@ export class DatabaseMigrations {
       await database.backup(backupPath);
       Logger.info(LOG_TAG, `Created SQLite database backup before schema upgrade: ${backupPath}`);
     } catch (err) {
-      throw new Error(`Cannot back up SQLite database; schema upgrade aborted: ${(err as Error).message}`);
+      throw new Error(`Cannot back up SQLite database; schema upgrade aborted: ${(err as Error).message}`, {cause: err});
     } finally {
       await runner.release();
     }

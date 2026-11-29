@@ -201,8 +201,6 @@ describe('GalleryManager', (sqlHelper: DBTestHelper) => {
       (sessionProj as any).projectionQuery = {} as any;
 
       // Stub fs.promises.stat to control directory mtime/ctime -> lastModified
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
       fs.promises.stat = (async (): Promise<any> => ({ctime: new Date(0), mtime: new Date(0)})) as any;
 
       // Stub getDirIdAndTime and getParentDirFromId to avoid DB
@@ -222,14 +220,10 @@ describe('GalleryManager', (sqlHelper: DBTestHelper) => {
     });
 
     afterEach(() => {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
       fs.promises.stat = originalStat;
     });
 
     const setStatTime = (t: number) => {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
       fs.promises.stat = (async (): Promise<any> => ({ctime: new Date(t), mtime: new Date(t)})) as any;
     };
 

@@ -9,7 +9,7 @@ import {ErrorCodes, ErrorDTO, getErrorCode} from '../../../../common/entities/Er
 import {ShareService} from '../../ui/gallery/share.service';
 
 /* Injected config / user from server side */
-// eslint-disable-next-line @typescript-eslint/no-namespace
+// eslint-disable-next-line @typescript-eslint/no-namespace -- the server injects this global into index.html
 declare namespace ServerInject {
   export let user: UserDTO;
 }

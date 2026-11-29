@@ -39,7 +39,7 @@ interface BetterSqlite3Db {
 }
 
 export class SQLConnection {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- entity classes, typed as TypeORM's `entities` option takes them
   private static entries: Function[] = [
     UserEntity,
     FileEntity,
@@ -65,12 +65,12 @@ export class SQLConnection {
     'sqlite_sequence'
   ];
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- entity classes, typed as TypeORM's `entities` option takes them
   public static getEntries(): Function[] {
     return this.entries;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- entity classes, typed as TypeORM's `entities` option takes them
   public static async addEntries(tables: Function[]) {
     if (!tables?.length) {
       return;
@@ -272,8 +272,7 @@ export class SQLConnection {
       if (e && typeof e === 'object' && 'sqlMessage' in e && e.sqlMessage === 'Unknown database \'' + String(options.database) + '\'') {
         Logger.debug(LOG_TAG, 'creating database: ' + String(options.database));
         const tmpOption = Utils.clone(options);
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
+        // @ts-expect-error the options type requires database; the server-level connection that creates it has none
         delete tmpOption.database;
         const tmpConn = await initialize(tmpOption);
         try {

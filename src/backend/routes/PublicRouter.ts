@@ -19,7 +19,7 @@ import {SafePath} from '../model/fileaccess/SafePath';
 import {HTTPSecurity} from '../middlewares/HTTPSecurity';
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augmenting the global Express.Request needs the namespace
   namespace Express {
     interface Request {
       locale?: string;

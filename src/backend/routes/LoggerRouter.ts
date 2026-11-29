@@ -3,7 +3,7 @@ import {LoggerFunction, Logger} from '../Logger';
 import {Config} from '../../common/config/private/Config';
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-namespace
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- augmenting the global Express.Request needs the namespace
   namespace Express {
     interface Request {
       _startTime?: number;

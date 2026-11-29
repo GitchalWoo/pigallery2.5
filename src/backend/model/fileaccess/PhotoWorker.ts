@@ -4,8 +4,6 @@ import {Logger} from '../../Logger';
 import {FFmpegCommand, FFmpegFactory} from '../FFmpegFactory';
 import {promises as fsp} from 'node:fs';
 import * as path from 'node:path';
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
 import * as exifr from 'exifr';
 import {ExtensionDecorator} from '../extension/ExtensionDecorator';
 
@@ -215,7 +213,7 @@ export class ImageRendererFactory {
           Logger.warn('[ImageRendererFactory] Failed to close handle after error: ' + String(closeErr));
         } else {
           // only a close error without an earlier error is thrown, the earlier error wins otherwise
-          // eslint-disable-next-line no-unsafe-finally
+          // eslint-disable-next-line no-unsafe-finally -- thrown only when no earlier error is on its way out
           throw closeErr;
         }
       }
@@ -417,7 +415,7 @@ export class ImageRendererFactory {
     let currentHeight = effectiveHeight;
 
     if (input.cut) {
-      let cutToApply = input.cut;
+      let cutToApply: typeof input.cut;
       if (input.cutOriginalSize && input.cutOriginalSize.width > 0 && input.cutOriginalSize.height > 0) {
         const scaleX = effectiveWidth / input.cutOriginalSize.width;
         const scaleY = effectiveHeight / input.cutOriginalSize.height;

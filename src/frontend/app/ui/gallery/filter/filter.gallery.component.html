@@ -125,7 +125,8 @@
                         class="pin"
                         (click)="toggleSelectOnly(filter, option, $event)"
                         title="Select only this"
-                        [ngClass]="isOnlySelected(filter,option) ? 'filter-only-selected' : 'filter-pin'"
+                        [class.filter-only-selected]="isOnlySelected(filter,option)"
+                        [class.filter-pin]="!isOnlySelected(filter,option)"
                       i18n-title></ng-icon>
                       {{option.name === undefined ? unknownText : option.name}}
                     </div>
