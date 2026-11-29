@@ -115,23 +115,19 @@ export class Utils {
     return d.getUTCFullYear() + '-' + d.getUTCMonth() + '-' + d.getUTCDate();
   }
 
-  static toIsoTimestampString(YYYYMMDD: string, hhmmss: string): string {
-    if (YYYYMMDD && hhmmss) {
-      // Regular expression to match YYYYMMDD format
-      const dateRegex = /^(\d{4})(\d{2})(\d{2})$/;
-      // Regular expression to match hhmmss+/-ohom format
-      const timeRegex = /^(\d{2})(\d{2})(\d{2})([+-]\d{2})?(\d{2})?$/;
-      const [, year, month, day] = YYYYMMDD.match(dateRegex);
-      const [, hour, minute, second, offsetHour, offsetMinute] = hhmmss.match(timeRegex);
-      const isoTimestamp = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
-      if (offsetHour && offsetMinute) {
-        return isoTimestamp + `${offsetHour}:${offsetMinute}`;
-      } else {
-        return isoTimestamp;
-      }
-    } else {
+  static toIsoTimestampString(YYYYMMDD: string, hhmmss: string): string | undefined {
+    if (!YYYYMMDD || !hhmmss) {
       return undefined;
     }
+    const date = YYYYMMDD.match(/^(\d{4})(\d{2})(\d{2})$/);
+    const time = hhmmss.match(/^(\d{2})(\d{2})(\d{2})([+-]\d{2})?(\d{2})?$/);
+    if (!date || !time) {
+      return undefined;
+    }
+    const [, year, month, day] = date;
+    const [, hour, minute, second, offsetHour, offsetMinute] = time;
+    const isoTimestamp = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
+    return offsetHour && offsetMinute ? isoTimestamp + `${offsetHour}:${offsetMinute}` : isoTimestamp;
   }
 
   static makeUTCMidnight(d: number | Date, offset?: string) {
@@ -478,15 +474,19 @@ export class Utils {
     return ret;
   }
 
-  public static xmpExifGpsCoordinateToDecimalDegrees(text: string): number {
-    if (!text) {
+  public static xmpExifGpsCoordinateToDecimalDegrees(text: unknown): number | undefined {
+    if (typeof text !== 'string') {
       return undefined;
     }
     const parts = text.match(/^([0-9]+),([0-9.]+)([EWNS])$/);
+    if (!parts) {
+      return undefined;
+    }
     const degrees: number = parseInt(parts[1], 10);
     const minutes: number = parseFloat(parts[2]);
     const sign = (parts[3] === 'N' || parts[3] === 'E') ? 1 : -1;
-    return (sign * (degrees + (minutes / 60.0)));
+    const coordinate = sign * (degrees + minutes / 60);
+    return Number.isFinite(coordinate) ? coordinate : undefined;
   }
 
 
