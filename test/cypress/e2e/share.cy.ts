@@ -34,7 +34,7 @@ const interceptNoCache = (alias: string, url: string | RegExp) => {
 };
 
 const expectContent = (alias: string) => {
-  cy.wait('@' + alias).then((interception) => {
+  cy.wait(`@${alias}`).then((interception) => {
     expect(interception.response.statusCode).to.eq(200);
     assert.isNotNull(interception.response.body, 'API call has data');
     assert.notExists(interception.response.body?.error, 'API call has no error: ' + JSON.stringify(interception.response.body?.error) + ' ' + interception.request.url);
@@ -202,7 +202,7 @@ describe('Share', () => {
         cy.get('modal-container .modal-footer table tbody tr').should('have.length', before + 2);
         cy.get('modal-container .modal-footer table tbody tr').contains('td', 'Yes');
         cy.get('modal-container .modal-footer table tbody tr').contains('td', 'No');
-        cy.window().then(win => cy.stub(win.navigator.clipboard, 'writeText').resolves().as('copyLink'));
+        cy.window().then(win => cy.stub(win.navigator.clipboard, 'writeText').as('copyLink').resolves());
         cy.get('modal-container .modal-footer table tbody tr').first().within(() => {
           cy.get('a').invoke('attr', 'href').then(link => {
             cy.get('button[aria-label="Copy link"]').click();

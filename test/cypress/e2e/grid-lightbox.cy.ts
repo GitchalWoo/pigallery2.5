@@ -142,7 +142,9 @@ describe('Grid and lightbox navigation', () => {
     cy.press(Cypress.Keyboard.Keys.END);
     headerOnScreen(/2008/);
     cy.get('app-gallery-grid-photo img', {timeout: 15000}).should('be.visible');
-    cy.location('search', 'a scroll, not a reload').should('equal', '');
+    cy.location('search').should(search => {
+      expect(search, 'a scroll without a reload').to.equal('');
+    });
 
     cy.press(Cypress.Keyboard.Keys.HOME);
     headerOnScreen(/2026/);

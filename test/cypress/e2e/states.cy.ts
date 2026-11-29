@@ -1,12 +1,12 @@
 describe('Loading, empty and error states', () => {
-  const get = (pathname: string): Cypress.RouteMatcher => ({method: 'GET', pathname});
+  const get = (pathname: string) => ({method: 'GET', pathname});
   const folderResponse = (name: string, contentAvailable: boolean, metaFile: {name: string}[] = []) => ({
-    error: null,
+    error: null as null,
     result: {
       directory: {name, path: '/', media: [], directories: [], metaFile, contentAvailable, cache: {mediaCount: 0}},
       map: {},
     },
-  });
+  } as const);
 
   beforeEach(() => {
     cy.viewport(1280, 800);

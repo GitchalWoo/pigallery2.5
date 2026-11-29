@@ -78,7 +78,7 @@ describe('Shell, settings and installed app', () => {
       expect(document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href')).to.equal('icon_180.png');
     });
     cy.request('/manifest.json').then(({body}) => {
-      const manifest = typeof body === 'string' ? JSON.parse(body) : body;
+      const manifest: {icons: {sizes: string}[]} = typeof body === 'string' ? JSON.parse(body) : body;
       expect(manifest).to.include({id: '/', scope: '/', start_url: '/', display: 'standalone'});
       expect(manifest.icons.map(icon => icon.sizes)).to.include.members(['192x192', '512x512']);
     });
