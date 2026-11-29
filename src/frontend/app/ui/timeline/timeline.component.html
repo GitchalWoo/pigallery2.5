@@ -1,5 +1,22 @@
 <app-gallery-lightbox [grid]="lightboxGrid"></app-gallery-lightbox>
 <app-frame>
+  <div navbar-appendix class="collection-navbar timeline-navbar" [class.timeline-navbar-rail]="hasSummary">
+    <div class="container-fluid pt-1 pb-1 pe-0 ps-0 bg-body-secondary">
+      <nav class="row flex-nowrap" aria-label="breadcrumb">
+        <div class="col-auto">
+          <ol class="mb-0 mt-1 breadcrumb">
+            <li class="breadcrumb-item" i18n>Timeline</li>
+          </ol>
+        </div>
+        <div class="ms-auto text-end col-auto">
+          <app-grid-size-menu
+            [size]="navigatorService.girdSize.value"
+            [isDefault]="navigatorService.isDefaultGridSize()"
+            (sizeChange)="navigatorService.setGridSize($event)"></app-grid-size-menu>
+        </div>
+      </nav>
+    </div>
+  </div>
   <div body class="container-fluid app-gallery-body timeline-body" [class.timeline-has-rail]="hasSummary">
     <app-gallery-grid [mediaGroups]="mediaGroups"
       [mediaIdFn]="mediaIdFn"

@@ -47,6 +47,8 @@ import {
   parseTimelineMonth,
 } from './timeline-grouping';
 import {TimelineScrubberComponent} from './scrubber/timeline-scrubber.component';
+import {GalleryNavigatorService} from '../gallery/navigator/navigator.service';
+import {GridSizeMenuComponent} from '../utils/grid-size-menu/grid-size-menu.component';
 
 /**
  * The whole timeline as one page, like a photo app: every day of the summary is laid out from the start
@@ -64,6 +66,7 @@ import {TimelineScrubberComponent} from './scrubber/timeline-scrubber.component'
     GalleryLightboxComponent,
     MediaButtonModalComponent,
     TimelineScrubberComponent,
+    GridSizeMenuComponent,
   ]
 })
 export class TimelineComponent implements OnInit, OnDestroy {
@@ -155,8 +158,11 @@ export class TimelineComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private changeDetector: ChangeDetectorRef,
     private injector: Injector,
+    public navigatorService: GalleryNavigatorService,
     @Inject(LOCALE_ID) private locale: string
   ) {
+    // the Timeline has its own saved grid size, not the one of the last opened folder
+    navigatorService.showTimeline();
     PageHelper.showScrollY('timeline');
   }
 

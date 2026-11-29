@@ -153,4 +153,81 @@ describe('Grid and lightbox navigation', () => {
     cy.get('app-gallery-grid-photo a').first().click();
     cy.location('search').should('match', /[?&]at=2026-\d{2}/).and('match', /[?&]p=/);
   });
+
+  it('keeps a grid size of its own on the Timeline, apart from the folders', () => {
+    cy.viewport(1200, 800);
+    cy.clearLocalStorage();
+    cy.request('/pgapi/gallery/content/');
+    cy.visit('/gallery/');
+    const galleryToggle = 'app-gallery-navbar #button-grid-size';
+    const timelineToggle = '.timeline-navbar #button-grid-size';
+    cy.get('app-gallery-grid-photo', {timeout: 15000}).should('exist');
+    cy.get(galleryToggle).should('have.class', 'btn-outline-secondary');
+
+    // the Timeline is not a default navbar link
+    cy.visit('/timeline');
+    cy.get('app-gallery-grid-photo', {timeout: 15000}).first().invoke('outerWidth').then(before => {
+      cy.get(timelineToggle).should('have.class', 'btn-outline-secondary').click();
+      cy.get('#grid-size-dropdown button[role="menuitem"]').should('have.length', 5).last().click();
+      cy.get(timelineToggle).should('have.class', 'btn-secondary');
+      cy.get('app-gallery-grid-photo').first().invoke('outerWidth').should('be.greaterThan', before as number);
+    });
+    // the menu stays left of the scrubber
+    cy.get('.timeline-scrubber').then(scrubber => {
+      cy.get(timelineToggle).should(toggle => {
+        expect(toggle[0].getBoundingClientRect().right).to.be.at.most(scrubber[0].getBoundingClientRect().left);
+      });
+    });
+    cy.window().then(win => {
+      expect(win.localStorage.getItem('GRID_SIZE:timeline')).to.equal('50');
+    });
+
+    // the folder keeps its own (default) size, and the Timeline's choice is not saved for it
+    cy.get('app-frame a.navbar-brand').click();
+    cy.location('pathname').should('match', /^\/gallery/);
+    cy.get(galleryToggle, {timeout: 15000}).should('have.class', 'btn-outline-secondary');
+    cy.window().then(win => {
+      expect(Object.keys(win.localStorage).filter(k => k.startsWith('GRID_SIZE:'))).to.deep.equal(['GRID_SIZE:timeline']);
+    });
+
+    cy.go('back');
+    cy.location('pathname').should('equal', '/timeline');
+    cy.get(timelineToggle).should('have.class', 'btn-secondary');
+    cy.reload();
+    cy.get(timelineToggle, {timeout: 15000}).should('have.class', 'btn-secondary');
+    cy.get('app-gallery-navbar').should('not.exist');
+  });
+
+  it('keeps the month on the screen when the grid size changes over grey tiles of the Timeline', () => {
+    cy.viewport(1200, 800);
+    cy.clearLocalStorage();
+    // no day gets loaded: all of them stay grey tiles (the demo timeline would load in one request)
+    let release: () => void;
+    const held = new Cypress.Promise<void>(resolve => {
+      release = resolve;
+    });
+    cy.intercept({method: 'GET', url: '/pgapi/timeline/media*'}, () => held);
+    cy.visit('/timeline');
+    const scrubber = '.timeline-scrubber[role="slider"]';
+    cy.get(scrubber, {timeout: 15000}).should(track => {
+      expect(Number(track.attr('aria-valuemax'))).to.be.greaterThan(0);
+    });
+    cy.get('app-gallery-grid .grid-skeleton', {timeout: 15000}).should('exist');
+    cy.get('app-gallery-grid-photo').should('not.exist');
+    cy.get(scrubber).focus();
+    cy.press(Cypress.Keyboard.Keys.END);
+    cy.get(scrubber).type('{uparrow}{uparrow}');
+    cy.get(scrubber).invoke('attr', 'aria-valuenow').then(month => {
+      expect(Number(month)).to.be.greaterThan(0);
+      // the frame may hide its bar after the jump: the menu is clicked where it is
+      cy.get('.timeline-navbar #button-grid-size').click({force: true});
+      // medium to extra large: the page gets about three times higher, the same scroll position would be a newer month
+      cy.get('#grid-size-dropdown button[role="menuitem"]').last().click({force: true});
+      cy.window().its('localStorage').invoke('getItem', 'GRID_SIZE:timeline').should('equal', '50');
+      // a scroll event updates the month of the scrubber from the screen
+      cy.window().then(win => win.scrollBy({top: 1, behavior: 'instant'}));
+      cy.get(scrubber).should('have.attr', 'aria-valuenow', month);
+    });
+    cy.then(() => release());
+  });
 });

@@ -17,15 +17,13 @@ import {BsDropdownDirective, BsDropdownMenuDirective, BsDropdownToggleDirective}
 import {FilterService} from '../filter/filter.service';
 import {ContentLoaderService, type DirectoryContent} from '../contentLoader.service';
 import {GalleryNavigatorService} from './navigator.service';
-import {GridSizes} from '../../../../../common/entities/GridSizes';
 import { AsyncPipe } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {SortingMethodIconComponent} from '../../utils/sorting-method-icon/sorting-method-icon.component';
-import {GridSizeIconComponent} from '../../utils/grid-size-icon/grid-size-icon.component';
+import {GridSizeMenuComponent} from '../../utils/grid-size-menu/grid-size-menu.component';
 import {GalleryFilterComponent} from '../filter/filter.gallery.component';
 import {StringifySortingMethod} from '../../../pipes/StringifySortingMethod';
 import {StringifySearchQuery} from '../../../pipes/StringifySearchQuery';
-import {StringifyGridSize} from '../../../pipes/StringifyGridSize';
 import {type ContentWrapperWithError} from '../../../../../common/entities/ContentWrapper';
 
 @Component({
@@ -40,18 +38,16 @@ import {type ContentWrapperWithError} from '../../../../../common/entities/Conte
     BsDropdownToggleDirective,
     SortingMethodIconComponent,
     BsDropdownMenuDirective,
-    GridSizeIconComponent,
+    GridSizeMenuComponent,
     GalleryFilterComponent,
     AsyncPipe,
     StringifySortingMethod,
     StringifySearchQuery,
-    StringifyGridSize
 ]
 })
 export class GalleryNavigatorComponent {
   public readonly sortingByTypes: { key: number; value: string }[] = [];
   public readonly groupingByTypes: { key: number; value: string }[] = [];
-  public readonly gridSizes: { key: number; value: string }[] = [];
   public readonly config = Config;
   // DefaultSorting = Config.Gallery.defaultPhotoSortingMethod;
   public readonly SearchQueryTypes = SearchQueryTypes;
@@ -85,7 +81,6 @@ export class GalleryNavigatorComponent {
     this.sortingByTypes = Utils.enumToArray(SortByTypes);
     // can't group by random
     this.groupingByTypes = Utils.enumToArray(GroupByTypes);
-    this.gridSizes = Utils.enumToArray(GridSizes);
     this.RootFolderName = $localize`Home`;
     this.wrappedContent = this.contentLoaderService.content;
     this.directoryContent = this.wrappedContent.pipe(

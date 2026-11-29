@@ -22,7 +22,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Strict TypeScript | **Do it first** (S0). | User decision after upstream PR #1433: a validator that compiled in the fork failed upstream's strict build (a signal checked without being called, `null` returned as `ValidationErrors`). The fork skipped upstream's strict commits of #1301 as typing only, so its compiler misses null and `undefined` bugs that upstream's catches, and fork code offered upstream can fail there. |
 | Skipped upstream changes with user-visible impact | **Port them as U packs**, one PR each. | Audit of 2026-11-28: the upstream commits up to the watermark that change `src/` and have no port trailer in the fork (148). Most are framework work covered by S1–S4 or came with fork PR #45. P15 swept the runtime hunks of only some stack PRs; #1272, #1275 and #1299 were not swept, and the translation updates were skipped as translation-only although the fork's own files lack those translations. |
 | Zoneless | **Do it** (S4). | User decision: upstream has been zoneless since #1272 (`d2a4b3b8`), so future upstream frontend ports conflict less when the fork works the same way. Supersedes the F7 evaluation that kept Zone.js. |
-| Grid size menu on the Timeline | **Add it** (UX1), next after S0, reusing the existing components. | User request of 2026-11-29: the Timeline should offer the same grid size menu as the folder and search pages, on the right side. |
+| Grid size menu on the Timeline | **Add it** (UX1), right after the guardrails, reusing the existing components. Done in #84. | User request of 2026-11-29: the Timeline should offer the same grid size menu as the folder and search pages, on the right side. |
 | Optional login & gateway identity | **Do Optional login next (FI5); skip gateway header/JWT identity.** | User decision (2026-11-29): `Users.authenticationRequired = false` should mean login is optional rather than disabled, so visitors can browse with `unAuthenticatedUserRole` (e.g. `Guest`) while local/OIDC accounts (e.g. `Admin`) can still log in. No custom reverse-proxy header or gateway JWT auth path: keep security aligned with upstream. Candidate to offer upstream. |
 | `inject()` instead of constructor injection | **Skip.** | Style only; `prefer-inject` stays off. |
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
@@ -53,15 +53,15 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | G3 | Timeouts on outbound requests (done, #82) | XS | — | Resource limits |
 | G4 | `knip` audit of dependencies and fork-owned code (done, #82) | S | — | — |
 | G5 | ESLint 10 (done, #82) | XS | G1 | — |
-| G6 | `knip` CI gate, parallel CI jobs (#83) | S | G4 | — |
-| UX1 | Grid size menu on the Timeline | S–M | S0, G1–G5 | — |
+| G6 | `knip` CI gate, parallel CI jobs (done, #83) | S | G4 | — |
+| UX1 | Grid size menu on the Timeline (done, #84) | S–M | S0, G1–G5 | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
 | FI2 | Access regression tests (album delete, covers) (done, #77) | S | — | **Yes** |
 | FI3 | Thumbnail processing limits | S–M | — | Resource limits |
 | FI4 | MySQL/MariaDB startup readiness | S | — | — |
-| FI5 | Optional login (`authenticationRequired = false` keeps login available) (done) | S–M | — | **Yes** |
+| FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
 | S1a | Runtime dependency catch-up | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up | M | S1a | — |
 | S2 | Node 26 everywhere | S–M | S1a, S1b | Docker images |
@@ -70,10 +70,10 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-S0 (#81) and G1–G5 (#82) are done. Suggested order: UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83) and UX1 (#84) are done. Suggested order: U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
-- G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 still comes before any other feature work.
+- G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
 - U1 and U2 are small, user-visible fixes; each gets its own PR.
 - ESLint 10 moved from S1b to G5 (user decision, 2026-11-29); S1b keeps the test tooling.
 
@@ -81,7 +81,7 @@ S0 (#81) and G1–G5 (#82) are done. Suggested order: UX1 → U1 → U2 → FI3 
 
 ## 3. FI packs
 
-### FI1 — HTTP hardening (M, security)
+### FI1 — HTTP hardening (M, security, done, #74)
 
 Branch `fork/fi1-http-hardening`. Source ideas: pigallery2plus `SecurityMWs.ts` (implementation reference only, not a patch).
 
@@ -94,7 +94,7 @@ Branch `fork/fi1-http-hardening`. Source ideas: pigallery2plus `SecurityMWs.ts` 
 
 Tests: Mocha for each header (on and off), HSTS only on secure requests, origin accepted, refused and missing (behind a trusted and an untrusted proxy). Cypress: login, share login, upload, settings save, map and blog page with the enforced CSP. Update [Security-Updates.md](Security-Updates.md) and close the three rows in Fork-Inclusions.
 
-### FI2 — Access regression tests (S, security)
+### FI2 — Access regression tests (S, security, done, #77)
 
 Branch `fork/fi2-access-tests`. Mostly tests; fix only what a test finds.
 
@@ -121,7 +121,7 @@ Branch `fork/fi4-db-startup`.
 - Backend: retry the first database connection with backoff (bounded attempts, logged), instead of exiting on `ECONNREFUSED` while the database starts.
 - Tests: Mocha for the retry (fails after the limit, succeeds when the database comes up); Compose check in the 8086 test container.
 
-### FI5 — Optional login (S–M, security)
+### FI5 — Optional login (S–M, security, done, #78)
 
 Branch `fork/fi5-optional-login`. Candidate to offer upstream.
 
@@ -268,7 +268,7 @@ The fork's `.xlf` files show English for many strings that upstream has translat
 
 ## 6. UX packs (fork features)
 
-### UX1 — Grid size menu on the Timeline (S–M)
+### UX1 — Grid size menu on the Timeline (S–M, done, #84)
 
 Branch `fork/ux1-timeline-grid-size`. User request of 2026-11-29: the Timeline gets the grid size menu of the folder and search pages, on the right side. **Reuse the existing components and styles; add only what the Timeline lacks.**
 
@@ -281,6 +281,8 @@ Today the menu is written inline in the gallery navigator ([navigator.gallery.co
 | Saved size | `GalleryNavigatorService` and `GalleryCacheService` | A Timeline key next to the folder and search keys (e.g. `GRID_SIZE:timeline`) and a way for the Timeline to read and set its size through the service, without writing the last folder's key. Returning to a folder or search must show that view's own size again; if the content stream does not emit again on return, restore the size when the gallery route is entered. |
 | Grid | `GalleryGridComponent.keepFirstVisibleMedia()` and the Timeline's `keepContentAnchor` | Check that a size change keeps the same photo on screen, also next to grey placeholder days and while the scrubber is in use. |
 | Labels | The existing `EnumTranslations` strings | None. U2 brings upstream's Polish (and other) translations of "Grid size" and the five sizes; check them in the Polish build. |
+
+**Done.** `GridSizeMenuComponent` (`app/ui/utils/grid-size-menu/`) is the dropdown of both bars; its `aria-labelledby` now names its own button (it named the sorting button). `GalleryNavigatorService.showTimeline()` (Timeline constructor) and `showContent()` (gallery page constructor) pick which saved size applies, and content updates are ignored while the Timeline is shown. `GalleryCacheService` builds every grid size key in one place, with `GRID_SIZE:timeline` for the Timeline. The Timeline bar ends where the photos end, left of the scrubber (`timeline-navbar-rail`); the Prism button size rule covers `.collection-navbar`. A size change over grey tiles, where no photo can be kept in place, keeps the same part of the same day (`GalleryGridComponent.groupPartAt()`): before, the page kept its scroll offset and showed another month. Checked with headless Cypress screenshots: Classic and Prism, 1280 and 390 px wide.
 
 Tests: Vitest for the menu component (render, active item, output), for the navigator still using it, and for the Timeline's saved size (default, saved, not written to a folder key). Cypress: change the size on the Timeline, open a folder and come back; each view keeps its own size, also after a reload. Gates: `ng lint` (template accessibility: the items stay buttons), `npm run build-en`, the Classic and Prism themes at phone and desktop width.
 
@@ -364,7 +366,7 @@ Same branch, last commit. Moved here from S1b (decision in section 1). Adapted f
 - Run `npm ls --all` after the lockfile change (keep the Chokidar 6 pin).
 - Gates: `ng lint` with 0 errors, `npm run build-en`, `npm run verify` from G2, CI on the PR.
 
-### G6 — `knip` CI gate, parallel CI jobs (S)
+### G6 — `knip` CI gate, parallel CI jobs (S, done, #83)
 
 Outside the planned order, after G1–G5 and before UX1 (decisions in section 1). Branch `fork/g6-knip-ci`, one PR, two commits: knip, then CI.
 

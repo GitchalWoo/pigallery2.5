@@ -174,6 +174,7 @@ describe('GalleryComponent', () => {
         {
           provide: GalleryNavigatorService, useValue: {
             isDefaultGridSize: () => true,
+            showContent: vi.fn(),
             girdSize: {
               subscribe: () => {
               },

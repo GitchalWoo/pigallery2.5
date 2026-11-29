@@ -21,3 +21,14 @@
   bottom: 1rem;
   z-index: 2;
 }
+
+/* the bar's menu ends where the photos end, left of the scrubber (fixed on the right edge) */
+.timeline-navbar-rail nav {
+  padding-right: 2.25rem;
+}
+
+@media (min-width: 768px) {
+  .timeline-navbar-rail nav {
+    padding-right: 4rem;
+  }
+}

@@ -704,17 +704,51 @@ export class GalleryGridComponent
     // the first one that is not scrolled out at the top or hidden behind the navbar; also if it is not rendered
     const navbarBottom = PageHelper.NavbarBottom;
     const before = this.layout();
-    const media = before?.firstMediaAt(this.scroller.screenTop() + navbarBottom) ?? null;
+    const y = this.scroller.screenTop() + navbarBottom;
+    const media = before?.firstMediaAt(y) ?? null;
+    // grey tiles on the top (e.g. the Timeline right after a scrubber jump): the same part of their group stays there
+    const group = !media && before ? GalleryGridComponent.groupPartAt(before, y) : null;
     relayout();
     const layout = this.layout();
-    if (!media || !layout || layout === before) {
+    if (!layout || layout === before) {
       return;
     }
-    const line = layout.lineOf(media);
+    if (group) {
+      this.scroller.scrollToAfterRender(() => {
+        const target = this.layout() === layout ? group(layout) : null;
+        return target === null ? null : target - navbarBottom;
+      });
+      return;
+    }
+    const line = media ? layout.lineOf(media) : -1;
     if (line === -1) {
       return;
     }
     this.scrollToLineAfterRender(layout, line, -navbarBottom);
+  }
+
+  /**
+   * The place at y (in the grid) as the same part of its group (e.g. a third into a day of grey tiles),
+   * as a function that finds it in a layout of another size or width; null above the grid.
+   * Unlike anchorAt(), the group keeps its content but not its height.
+   */
+  static groupPartAt(layout: GridLayout, y: number): ((other: GridLayout) => number | null) | null {
+    if (y <= 0 || layout.length === 0) {
+      return null;
+    }
+    const group = layout.groupAt(y);
+    if (!group) {
+      return null;
+    }
+    const top = layout.groupTop(group)!;
+    const height = layout.groupBottom(group)! - top;
+    const part = height > 0 ? Math.min(1, Math.max(0, (y - top) / height)) : 0;
+    return other => {
+      // the Timeline keys its groups by day; otherwise the relayout keeps the group objects
+      const same = (group.key !== undefined ? other.groupByKey(group.key) : null) ?? group;
+      const otherTop = other.groupTop(same);
+      return otherTop === null ? null : otherTop + part * (other.groupBottom(same)! - otherTop);
+    };
   }
 
   /**

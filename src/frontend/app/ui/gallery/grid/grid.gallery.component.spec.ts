@@ -664,4 +664,32 @@ describe('GalleryGridComponent', () => {
       expect(GalleryGridComponent.anchorAt(before, 0), 'the top of the page').toBeNull();
     });
   });
+
+  describe('groupPartAt (a new grid size over grey tiles)', () => {
+    const medium = {width: 1000, screenHeight: 1000, targetColCount: 5, minRowCount: 2, maxRowCount: 5, imageMargin: 2, headerHeight: 50};
+    const extraSmall = {...medium, targetColCount: 12, minRowCount: 5, maxRowCount: 10, imageMargin: 1};
+    const days: MediaGroup[] = Array.from({length: 20}, (_, i) => ({name: 'day ' + i, key: String(i), media: [], placeholderCount: 30}));
+
+    it('keeps the same part of the same day on the top of the screen', () => {
+      const before = new GridLayout(days, medium);
+      const after = new GridLayout(days, extraSmall);
+      const day = before.groupByKey('12')!;
+      const y = before.groupTop(day)! + (before.groupBottom(day)! - before.groupTop(day)!) / 3;
+
+      const target = GalleryGridComponent.groupPartAt(before, y)!(after)!;
+      expect(after.groupAt(target)!.key).toBe('12');
+      expect(target).toBeCloseTo(after.groupTop(day)! + (after.groupBottom(day)! - after.groupTop(day)!) / 3);
+      expect(after.totalHeight, 'the smaller size is much lower: the same y would be another day')
+        .toBeLessThan(before.totalHeight / 2);
+      expect(after.groupAt(y)?.key).not.toBe('12');
+    });
+
+    it('finds the day in a rebuilt group list and nothing above the grid', () => {
+      const before = new GridLayout(days, medium);
+      const rebuilt = new GridLayout(days.map(d => ({...d})), extraSmall);
+      const y = before.groupTop(before.groupByKey('5')!)! + 1;
+      expect(rebuilt.groupAt(GalleryGridComponent.groupPartAt(before, y)!(rebuilt)!)!.key).toBe('5');
+      expect(GalleryGridComponent.groupPartAt(before, 0)).toBeNull();
+    });
+  });
 });
