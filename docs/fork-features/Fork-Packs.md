@@ -63,7 +63,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
 | FI2 | Access regression tests (album delete, covers) (done, #77) | S | — | **Yes** |
 | FI3 | Thumbnail processing limits (done, #87) | S–M | — | Resource limits |
-| FI4 | MySQL/MariaDB startup readiness (done) | S | — | — |
+| FI4 | MySQL/MariaDB startup readiness (done, #88) | S | — | — |
 | FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
 | S1a | Runtime dependency catch-up | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up | M | S1a | — |
@@ -73,7 +73,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87) and FI4 are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87) and FI4 (#88) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -123,7 +123,7 @@ Done:
 
 Same-path refresh of changed files (upstream issue #1178) is **not planned**: it does not occur in this deployment (user decision, 2026-11-28).
 
-### FI4 — MySQL/MariaDB startup readiness (S, done)
+### FI4 — MySQL/MariaDB startup readiness (S, done, #88)
 
 Branch `fork/fi4-db-startup`.
 
