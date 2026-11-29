@@ -3,8 +3,8 @@
 Ever-growing ledger tracking upstream commits and pull requests from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) since the fork's common ancestor (`dc456950`, 2026-08-25). See [Upstream-Porting.md](Upstream-Porting.md) for porting rules, conflict guidelines, and testing requirements.
 
 - **Common ancestor:** `dc456950` (2026-08-25)
-- **Last surveyed upstream commit:** `9cf64ad0` (2026-11-28)
-- **Last upstream check:** 2026-11-29. The watermark still points to [#1431](https://github.com/bpatrik/pigallery2/pull/1431), the search-size error ported in P17. New since then: [#1436](https://github.com/bpatrik/pigallery2/pull/1436) (`e5e9f4cf`, the lightbox loops back from the first photo), to be assigned a pack in the next survey; U2 took the translations of strings the fork shares from its `.xlf` files, not its own new strings.
+- **Last surveyed upstream commit:** `e5e9f4cf` (2026-11-29)
+- **Last upstream check:** 2026-11-29. [#1436](https://github.com/bpatrik/pigallery2/pull/1436) was the only merge since [#1431](https://github.com/bpatrik/pigallery2/pull/1431). It is listed under **Planned** for pack assignment in the next survey.
 
 Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Before merging a ledger update, run `node scripts/upstream-status.mjs --fetch --check` to verify the watermark, PR entries, direct commit references and individual hashes in the selective PR table.
 
@@ -62,12 +62,11 @@ Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Bef
 
 ## Planned (Queued in Priority Order)
 
-No new upstream changes are queued: every upstream change up to the watermark is **Ported**, **Obsolete / Skipped**, or reopened below. Assign new upstream commits found after the watermark to a pack during the next survey ([Upstream-Port-Packs.md](Upstream-Port-Packs.md), section 5).
-
-On 2026-11-28 these commits of the stack PRs, previously skipped, were reopened for the S packs in [Fork-Packs.md](Fork-Packs.md):
+Assign new upstream changes to a pack during the next survey ([Upstream-Port-Packs.md](Upstream-Port-Packs.md), section 5). The reopened stack changes are assigned to S packs in [Fork-Packs.md](Fork-Packs.md).
 
 | Upstream PR / Commits | Change | Pack |
 | --- | --- | --- |
+| `e5e9f4cf`, `2bddf4bb` ([#1436](https://github.com/bpatrik/pigallery2/pull/1436)) | Loop back from the first lightbox photo. | Next upstream survey |
 | `016763dd` ([#1296](https://github.com/bpatrik/pigallery2/pull/1296)) | archiver 8 and ejs 7 (nodemailer is already newer in the fork); compare the tests of `da27bf81` | S1a |
 | `d08f1559` ([#1296](https://github.com/bpatrik/pigallery2/pull/1296)), `5b98e12f` ([#1265](https://github.com/bpatrik/pigallery2/pull/1265)) | mocha 12, chai 6, jsdom 31 and other test tooling; Cypress 16 (S1b). It has no ESLint part: ESLint 10 is `3a1b7258` (#1277), ported in G5 (see **Ported**). | S1b |
 | `0879fc39`, `6277afeb`, `5b7a9d8a` ([#1295](https://github.com/bpatrik/pigallery2/pull/1295)) | Node 26 for development, CI and the Docker images; Alpine 3.24 | S2 |
