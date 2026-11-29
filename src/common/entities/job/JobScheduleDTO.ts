@@ -1,4 +1,4 @@
-/* eslint-disable no-case-declarations */
+/* eslint-disable no-case-declarations -- the switch over trigger types declares constants per case */
 import {MediaPickDTO} from '../MediaPickDTO';
 
 export enum JobTriggerType {

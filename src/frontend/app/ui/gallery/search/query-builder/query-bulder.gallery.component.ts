@@ -85,7 +85,7 @@ export class GallerySearchQueryBuilderComponent
     return null;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op until Angular registers its form callback
   public onTouched(): void {
   }
 

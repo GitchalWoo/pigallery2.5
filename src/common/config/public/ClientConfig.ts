@@ -1,5 +1,5 @@
+/* eslint-disable @typescript-eslint/no-inferrable-types -- typeconfig reads each property type from its annotation (decorator metadata) */
 import {PRISM_THEME} from './PrismTheme';
-/* eslint-disable @typescript-eslint/no-inferrable-types */
 import 'reflect-metadata';
 import {DirectoryGroupByTypes, DirectorySortByTypes, FaceSortByTypes, GroupByTypes, GroupingMethod, SortByTypes, SortingMethod} from '../../entities/SortingMethods';
 import {UserRoles} from '../../entities/UserDTO';
@@ -11,8 +11,7 @@ import {Utils} from '../../Utils';
 
 declare let $localize: (s: TemplateStringsArray) => string;
 if (typeof $localize === 'undefined') {
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
+  // @ts-expect-error $localize is not declared on the Node global; the backend has no Angular localize
   global.$localize = (s: TemplateStringsArray) => s[0];
 }
 

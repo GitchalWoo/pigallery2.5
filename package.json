@@ -83,6 +83,7 @@
     "@angular/router": "22.3.0",
     "@bluehalo/ngx-leaflet": "22.0.0",
     "@bluehalo/ngx-leaflet-markercluster": "22.0.0",
+    "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@ng-icons/core": "36.1.0",
     "@ng-icons/ionicons": "36.1.0",
     "@schematics/angular": "22.3.0",

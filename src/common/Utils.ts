@@ -500,8 +500,7 @@ export class Utils {
   public static enumToArray(EnumType: Record<string, string | number>): { key: number; value: string }[] {
     const arr: { key: number; value: string }[] = [];
     for (const enumMember in EnumType) {
-      // eslint-disable-next-line no-prototype-builtins
-      if (!EnumType.hasOwnProperty(enumMember)) {
+      if (!Object.prototype.hasOwnProperty.call(EnumType, enumMember)) {
         continue;
       }
       const key = parseInt(enumMember, 10);

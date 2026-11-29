@@ -156,8 +156,7 @@ export class SearchQueryParser {
       if (parts && parts.length === 3) {
         timestamp = Date.UTC(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0); // Note: months are 0-based
       }
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (e) {
+    } catch {
       // ignoring errors
     }
     // If it could not parse as ISO string, try our luck with Date.parse

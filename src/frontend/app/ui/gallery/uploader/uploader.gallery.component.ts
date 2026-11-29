@@ -1,5 +1,4 @@
 import {Component, Input, computed, ChangeDetectionStrategy} from '@angular/core';
-import { NgStyle } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {UploaderService} from './uploader.service';
 
@@ -10,8 +9,7 @@ import {UploaderService} from './uploader.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     NgIconComponent,
-    NgStyle
-]
+  ]
 })
 export class UploaderComponent {
   public readonly Date = Date;

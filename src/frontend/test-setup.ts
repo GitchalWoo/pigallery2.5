@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-empty-function */
 if (typeof window !== 'undefined') {
   if (!window.matchMedia) {
     window.matchMedia = (query: string) => ({

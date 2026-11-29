@@ -32,8 +32,8 @@ export class PasswordHelper {
   ): boolean {
     try {
       return bcrypt.compareSync(password, encryptedPassword);
-      // eslint-disable-next-line no-empty
     } catch {
+      // a malformed hash matches no password
     }
     return false;
   }

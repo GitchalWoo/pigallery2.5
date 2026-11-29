@@ -69,6 +69,8 @@ jobs:
     - name: lint
       run: |
         npm run lint
+    - name: type-check frontend specs
+      run: npx tsc -p src/frontend/tsconfig.spec.json --noEmit # Vitest compiles with esbuild, which does not type-check
     - name: test
       run: npm --ignore-scripts test # The build step already ran pretest's backend compile
       env:

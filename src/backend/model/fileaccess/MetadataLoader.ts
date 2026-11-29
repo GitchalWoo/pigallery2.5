@@ -5,8 +5,6 @@ import {FaceRegion, PhotoMetadata} from '../../../common/entities/PhotoDTO';
 import {VideoMetadata} from '../../../common/entities/VideoDTO';
 import {RatingTypes} from '../../../common/entities/MediaDTO';
 import {Logger} from '../../Logger';
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
 import * as exifr from 'exifr';
 import exifReader from 'exif-reader';
 const sharp = require('sharp') as typeof import('sharp');

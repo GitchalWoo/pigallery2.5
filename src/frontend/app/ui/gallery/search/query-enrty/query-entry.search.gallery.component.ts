@@ -26,7 +26,7 @@ import {
   type ValidationErrors,
   type Validator
 } from '@angular/forms';
-import { DatePipe, NgClass } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {StringifySearchType} from '../../../../pipes/StringifySearchType';
 
@@ -49,7 +49,6 @@ import {StringifySearchType} from '../../../../pipes/StringifySearchType';
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     FormsModule,
-    NgClass,
     NgIconComponent,
     DatePipe,
     StringifySearchType
@@ -290,7 +289,7 @@ export class GallerySearchQueryEntryComponent
     this.onChange();
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op until Angular registers its form callback
   public onTouched(): void {
   }
 
@@ -321,11 +320,11 @@ export class GallerySearchQueryEntryComponent
   }
 
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op until Angular registers its form callback
   private propagateChange = (_: unknown): void => {
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op until Angular registers its form callback
   private propagateTouch = (_: unknown): void => {
   };
 }

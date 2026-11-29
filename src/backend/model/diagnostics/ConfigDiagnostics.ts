@@ -44,10 +44,8 @@ export class ConfigDiagnostics {
   private static adjustConfigWarn = 'To fix it, edit the setting on this admin page, or edit config.json directly (or delete config.json to let the app recreate it with default values).';
 
   static testAlbumsConfig(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    albumConfig: ClientAlbumConfig,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    original: PrivateConfigClass
+    _albumConfig: ClientAlbumConfig,
+    _original: PrivateConfigClass
   ): void {
     Logger.debug(LOG_TAG, 'Testing album config');
     // nothing to check
@@ -225,10 +223,8 @@ export class ConfigDiagnostics {
   }
 
   static async testTasksConfig(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    task: ServerJobConfig,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    config: PrivateConfigClass
+    _task: ServerJobConfig,
+    _config: PrivateConfigClass
   ): Promise<void> {
     Logger.debug(LOG_TAG, 'Testing tasks config');
     return;
@@ -247,10 +243,8 @@ export class ConfigDiagnostics {
   }
 
   static async testSearchConfig(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    search: ClientSearchConfig,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    config: PrivateConfigClass
+    _search: ClientSearchConfig,
+    _config: PrivateConfigClass
   ): Promise<void> {
     Logger.debug(LOG_TAG, 'Testing search config');
     //nothing to check
@@ -270,10 +264,8 @@ export class ConfigDiagnostics {
   }
 
   static async testRandomPhotoConfig(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    sharing: ClientRandomPhotoConfig,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    config: PrivateConfigClass
+    _sharing: ClientRandomPhotoConfig,
+    _config: PrivateConfigClass
   ): Promise<void> {
     Logger.debug(LOG_TAG, 'Testing random photo config');
     //nothing to check

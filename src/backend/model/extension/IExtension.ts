@@ -169,14 +169,14 @@ export interface IExtensionDB {
    * Adds SQL tables to typeorm
    * @param tables
    */
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- entity classes, typed as TypeORM's `entities` option takes them (extension API)
   setExtensionTables(tables: Function[]): Promise<void>;
 
   /**
    * Exposes all tables. You can use this if you van to have a foreign key to a built-in table.
    * Use with caution. This exposes the app's internal working.
    */
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type -- entity classes, typed as TypeORM's `entities` option takes them (extension API)
   _getAllTables(): Function[];
 }
 
@@ -255,7 +255,7 @@ export interface IExtensionObject<C = void> {
 }
 
 // C is part of the published extension API (IExtensionObject<C>.ui), kept for compatibility
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- C is part of the public extension API although no member uses it yet
 export interface IUIExtension<C> {
   /**
    * Adds a new button on to UI to all media (photo, video).

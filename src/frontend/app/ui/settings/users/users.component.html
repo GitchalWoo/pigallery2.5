@@ -29,12 +29,14 @@
                 (click)="unlinkOidc(user)" i18n>Unlink OIDC</button>
             }
             <button type="button" [disabled]="!canDeleteUser(user)" (click)="deleteUser(user)"
-              [ngClass]="canDeleteUser(user)? 'btn-danger':'btn-secondary'"
+              [class.btn-danger]="canDeleteUser(user)"
+              [class.btn-secondary]="!canDeleteUser(user)"
               class="btn float-end ms-2">
               <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
             </button>
             <button type="button" [disabled]="!canModifyUser(user)" (click)="openEditUser(user)"
-              [ngClass]="canModifyUser(user)? 'btn-primary':'btn-secondary'"
+              [class.btn-primary]="canModifyUser(user)"
+              [class.btn-secondary]="!canModifyUser(user)"
               class="btn float-end ms-2">
               <ng-icon name="ionPencil" title="Edit" i18n-title></ng-icon>
             </button>

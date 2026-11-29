@@ -63,7 +63,7 @@ class IndexingManagerTest extends IndexingManager {
 declare let describe: any;
 declare const after: any;
 declare const it: any;
-// eslint-disable-next-line prefer-const
+// eslint-disable-next-line prefer-const -- replaces Mocha's global describe, declared with let above
 describe = DBTestHelper.describe();
 
 describe('IndexingManager', (sqlHelper: DBTestHelper) => {
@@ -864,16 +864,13 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     });
 
     afterEach(() => {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
       fs.promises.stat = originalStat;
     });
 
     it('with re indexing severity low', async () => {
       Config.Indexing.reIndexingSensitivity = ReIndexingSensitivity.low;
 
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
+      // @ts-expect-error fs.promises.stat is read-only; the test swaps it for a stub
       fs.promises.stat = async () => ({ctime: new Date(dirTime), mtime: new Date(dirTime)});
       const gm = new GalleryManagerTest();
       const session = DBTestHelper.defaultSession;
@@ -963,8 +960,6 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
         metaFile: []
       } as unknown as ParentDirectoryDTO);
 
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
       DiskManager.scanDirectory = async (rel: string): Promise<ParentDirectoryDTO> => makeDir(rel);
 
       const im = new IMWithDelay();
@@ -991,8 +986,6 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
         expect(completedSaves[completedSaves.length - 1]).to.equal('C');
       } finally {
         // restore stubs
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
         DiskManager.scanDirectory = originalScan;
         ProjectPath.reset();
       }

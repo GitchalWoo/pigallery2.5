@@ -4,8 +4,30 @@ import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
 import angular from "angular-eslint";
 import chaiFriendly from 'eslint-plugin-chai-friendly';
+import eslintComments from '@eslint-community/eslint-plugin-eslint-comments/configs';
+
+// `import fs from 'fs'` should name the Node builtin explicitly
+const nodeBuiltinImports = builtinModules
+  .filter(name => !name.startsWith('_') && !name.startsWith('node:'))
+  .map(name => ({name, message: `Import it as 'node:${name}'.`}));
 
 export default tseslint.config(
+  {
+    // a check may be switched off only with a reason, for one rule, and only while it still reports something
+    linterOptions: {
+      reportUnusedDisableDirectives: 'error',
+    },
+  },
+  {
+    files: ["src/**/*.ts", "src/**/*.html", "test/**/*.ts"],
+    extends: [eslintComments.recommended],
+    rules: {
+      '@eslint-community/eslint-comments/require-description': 'error',
+      '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
+      // a file-wide disable at the top of a file is fine, with its reason
+      '@eslint-community/eslint-comments/disable-enable-pair': ['error', {allowWholeFile: true}],
+    },
+  },
   {
     files: ["src/frontend/**/*.ts"],
     extends: [
@@ -49,6 +71,10 @@ export default tseslint.config(
       "@angular-eslint/template/eqeqeq": ["error", {allowNullOrUndefined: true}],
       // a button without a type submits its form: the Enter key in any field of the form clicks the first one
       "@angular-eslint/template/button-has-type": "error",
+      // block control flow (@if, @for) and class/style bindings instead of *ngIf, *ngFor, ngClass and ngStyle
+      "@angular-eslint/template/prefer-control-flow": "error",
+      "@angular-eslint/template/prefer-class-binding": "error",
+      "@angular-eslint/template/prefer-style-binding": "error",
     },
   },
   {
@@ -104,11 +130,7 @@ export default tseslint.config(
   {
     files: ["src/**/*.ts", "test/**/*.ts"],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', {
-        paths: builtinModules
-          .filter(name => !name.startsWith('_') && !name.startsWith('node:'))
-          .map(name => ({name, message: `Import it as 'node:${name}'.`})),
-      }],
+      '@typescript-eslint/no-restricted-imports': ['error', {paths: nodeBuiltinImports}],
       // CommonJS backend: native modules are loaded lazily, extensions and fixtures from runtime paths
       '@typescript-eslint/no-require-imports': 'off',
       // `_` marks an intentionally unused name, and `const {a, ...rest} = x` may drop `a`.
@@ -123,13 +145,30 @@ export default tseslint.config(
     },
   },
   {
+    files: ["src/frontend/**/*.ts"],
+    rules: {
+      // the browser bundle must not pull in backend code or the config loader
+      // (PrivateConfig/WebConfig are fine: the settings pages use them with typeconfig/web)
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        paths: [
+          ...nodeBuiltinImports,
+          {name: 'typeconfig/node', message: 'Node-only config loading; the frontend uses typeconfig/common or typeconfig/web.'},
+        ],
+        patterns: [
+          {regex: '(^|/)backend(/|$)', message: 'Frontend code must not import backend code.'},
+          {regex: '(^|/)common/config/private/Config$', message: 'This loads the server config; import the public Config instead.'},
+        ],
+      }],
+    },
+  },
+  {
     files: ["src/**/*.ts"],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
     },
   },
   {
-    files: ["src/**/*.spec.ts", "test/**/*.ts"],
+    files: ["src/**/*.spec.ts", "src/frontend/test-setup.ts", "test/**/*.ts"],
     rules: {
       // Partial fixtures and mocks follow the upstream test exception.
       '@typescript-eslint/no-explicit-any': 'off',

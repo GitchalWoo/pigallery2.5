@@ -9,7 +9,6 @@ import {NotificationService} from '../../../model/notification.service';
 import {Utils} from '../../../../../common/Utils';
 import {ErrorCodes, ErrorDTO, isErrorDTO, errorMessage} from '../../../../../common/entities/Error';
 import {UsersSettingsService} from './users.service';
-import { NgClass } from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {NgIconComponent} from '@ng-icons/core';
 import {StringifyRole} from '../../../pipes/StringifyRolePipe';
@@ -23,7 +22,7 @@ import {DirectorySearchListSettingsComponent} from '../directory-search-list/dir
   templateUrl: './users.component.html',
   styleUrls: ['./users.component.css'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, NgClass, NgIconComponent, ModalDirective, StringifyRole, GallerySearchFieldComponent,
+  imports: [FormsModule, NgIconComponent, ModalDirective, StringifyRole, GallerySearchFieldComponent,
     DirectorySearchListSettingsComponent]
 })
 export class UsersComponent implements OnInit {

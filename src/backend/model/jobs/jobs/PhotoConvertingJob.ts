@@ -67,8 +67,7 @@ export class PhotoConvertingJob extends FileJob<{
     return files;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  protected override async filterMetaFiles(files: FileDTO[]): Promise<FileDTO[]> {
+  protected override async filterMetaFiles(_files: FileDTO[]): Promise<FileDTO[]> {
     return []; // never called: the job scans without meta files
   }
 

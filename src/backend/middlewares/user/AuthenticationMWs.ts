@@ -160,8 +160,7 @@ export class AuthenticationMWs {
       }
       req.params[paramName] = path
         .normalize(val || path.sep)
-        // eslint-disable-next-line no-useless-escape
-        .replace(/^(\.\.[\/\\])+/, '');
+        .replace(/^(\.\.[/\\])+/, '');
       return next();
     };
   }

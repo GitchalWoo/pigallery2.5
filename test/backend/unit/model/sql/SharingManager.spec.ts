@@ -16,7 +16,7 @@ chai.use(chaiAsPromised);
 declare let describe: any;
 declare const after: any;
 // replaces mocha's global describe for this file
-// eslint-disable-next-line prefer-const
+// eslint-disable-next-line prefer-const -- replaces Mocha's global describe, declared with let above
 describe = DBTestHelper.describe();
 
 describe('SharingManager', (sqlHelper: DBTestHelper) => {

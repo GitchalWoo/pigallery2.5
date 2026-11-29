@@ -15,8 +15,8 @@ export class DatabaseMigrations {
     let version = null;
     try {
       version = (await connection.getRepository(VersionEntity).find())[0];
-      // eslint-disable-next-line no-empty
     } catch {
+      // no version table yet: the database is new or older than versioning, and is migrated below
     }
     if (version && version.version === DataStructureVersion) {
       return;
