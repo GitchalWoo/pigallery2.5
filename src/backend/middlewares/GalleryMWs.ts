@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import {promises as fsp} from 'node:fs';
-import archiver from 'archiver';
+import {ZipArchive} from 'archiver';
 import {NextFunction, Request, Response} from 'express';
 import {ErrorCodes, ErrorDTO, errorMessage} from '../../common/entities/Error';
 import {ParentDirectoryDTO,} from '../../common/entities/DirectoryDTO';
@@ -177,7 +177,7 @@ export class GalleryMWs {
       // sets filename* too, so non-ASCII names survive
       res.attachment(GalleryMWs.zipName(query));
 
-      const archive = archiver('zip', {
+      const archive = new ZipArchive({
         store: true, // disable compression
       });
 
