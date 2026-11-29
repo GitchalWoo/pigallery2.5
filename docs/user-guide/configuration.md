@@ -11,8 +11,13 @@ gallery operations. Managing user accounts requires signing in as an Admin or De
 Switching an existing installation to optional login makes its stored accounts available for
 sign-in again. If the database has no Admin or Developer account, startup creates an
 `admin` account with a random password and saves it in `admin-bootstrap.txt` in the
-database folder. `Users.suppressDefUserWarn` controls the warning for legacy default
-credentials.
+database folder.
+
+`Users.suppressDefUserWarn` only hides the warning about the default user. It no longer
+gives the initial `admin` account the fixed password `admin`: every new database gets a
+random password, also with login required. Scripted setups or demos that logged in as
+`admin`/`admin` must read the password from `admin-bootstrap.txt` (or the startup log)
+instead.
 
 Visitors can open **Log in** from the gallery menu and use a local account or the configured
 OpenID Connect provider. Signing out restores the visitor role. API clients making changes

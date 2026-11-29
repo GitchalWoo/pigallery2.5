@@ -32,6 +32,13 @@ DBTestHelper.describe()('Optional login', (db) => {
     id: null, name: credentials.username, password: credentials.password, role,
   });
 
+  // the client has to notice the end of an account session (frontend: ErrorInterceptor), not silently become the visitor
+  const expectSessionEnded = async (agent: ReturnType<typeof request.agent>) => {
+    const ended = await agent.get(api('/gallery/content/'));
+    expect(ended.status).to.equal(401);
+    expect(ended.body.error.code).to.equal(ErrorCodes.NOT_AUTHENTICATED);
+  };
+
   for (const role of [UserRoles.Guest, UserRoles.Admin]) {
     it('restores the account and returns to visitor ' + UserRoles[role] + ' after logout', async () => {
       Config.Users.unAuthenticatedUserRole = role;
@@ -104,7 +111,7 @@ DBTestHelper.describe()('Optional login', (db) => {
     }
   });
 
-  it('falls back after an expired or revoked account session', async () => {
+  it('answers one 401 after an expired or revoked account session, then the visitor', async () => {
     const account = await createAccount(UserRoles.Admin);
     const expires = request.agent(server.Server);
     const revoked = request.agent(server.Server);
@@ -114,10 +121,12 @@ DBTestHelper.describe()('Optional login', (db) => {
       expect((await expires.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
       await delay(5);
       Config.Server.sessionTimeout = timeout;
+      await expectSessionEnded(expires);
       expect((await expires.get(api('/user/me'))).body.result.role).to.equal(UserRoles.Guest);
 
       expect((await revoked.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
       await ObjectManagers.getInstance().UserManager.updateSettings(account.id, {newPassword: 'changed'}, UserRoles.Admin);
+      await expectSessionEnded(revoked);
       expect((await revoked.get(api('/user/me'))).body.result.role).to.equal(UserRoles.Guest);
     } finally {
       Config.Server.sessionTimeout = timeout;

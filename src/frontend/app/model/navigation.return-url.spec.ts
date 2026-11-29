@@ -184,4 +184,19 @@ describe('NavigationService return url', () => {
       expect(sessionStorage.length).toBe(0);
     });
   });
+
+  it('keeps the session-ended notice for exactly one reloaded page', () => {
+    expect(service.takeSessionEndedNotice()).toBe(false);
+    sessionStorage.setItem('pigallery2-sessionEnded', '1');
+    expect(service.takeSessionEndedNotice()).toBe(true);
+    expect(service.takeSessionEndedNotice()).toBe(false);
+  });
+
+  it('leaves the notice only when the session ended, not after a logout', () => {
+    // JSDOM does not navigate: only the stored flag is checked
+    service.toVisitorView(false);
+    expect(sessionStorage.getItem('pigallery2-sessionEnded')).toBeNull();
+    service.toVisitorView(true);
+    expect(sessionStorage.getItem('pigallery2-sessionEnded')).toBe('1');
+  });
 });

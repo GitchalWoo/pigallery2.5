@@ -7,6 +7,7 @@ import {skip, Subscription} from 'rxjs';
 import {NavigationService} from './model/navigation.service';
 import {ThemeService} from './model/theme.service';
 import { RouterOutlet } from '@angular/router';
+import {NotificationService} from './model/notification.service';
 
 @Component({
     selector: 'app-pi-gallery2',
@@ -23,6 +24,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private shareService: ShareService,
     private navigation: NavigationService,
     private title: Title,
+    private notification: NotificationService,
     // injected so the theme is applied on start (its constructor initializes it)
     private themeService: ThemeService
   ) {
@@ -30,6 +32,10 @@ export class AppComponent implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     this.title.setTitle(Config.Server.applicationTitle);
+    if (this.navigation.takeSessionEndedNotice()) {
+      // the toast of the ErrorInterceptor was lost with the reload of toVisitorView
+      this.notification.warning($localize`Your session has ended. Please log in again.`);
+    }
     await this.shareService.wait();
     // The share guard handles the first unauthenticated entry, before Router has committed the URL.
     const guardHandlesEntry = this.shareService.isSharing() && !this.authenticationService.hasSession();
@@ -47,7 +53,7 @@ export class AppComponent implements OnInit, OnDestroy {
         }
       } else if (!Config.Users.authenticationRequired && !this.shareService.isSharing()) {
         if (sessionEnded && this.navigation.hasNavigated()) {
-          this.navigation.toVisitorView();
+          this.navigation.toVisitorView(!this.authenticationService.loggedOutByUser);
         }
       } else {
         // before the first page, the guards send the user to the login page (with the url they opened)

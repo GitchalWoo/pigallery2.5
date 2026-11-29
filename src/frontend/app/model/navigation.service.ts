@@ -228,9 +228,33 @@ export class NavigationService {
     return ['gallery', ''];
   }
 
-  public toVisitorView(): void {
+  private static readonly SESSION_ENDED_STORAGE_KEY = 'pigallery2-sessionEnded';
+
+  /**
+   * @param sessionEnded the account session ended (not an explicit logout): the reloaded page tells the user,
+   * see takeSessionEndedNotice
+   */
+  public toVisitorView(sessionEnded = false): void {
+    try {
+      if (sessionEnded) {
+        sessionStorage.setItem(NavigationService.SESSION_ENDED_STORAGE_KEY, '1');
+      }
+    } catch {
+      // no session storage (e.g. blocked): the reloaded page opens without the notice
+    }
     // Start a new document so even a reused gallery route discards the previous account's content.
     window.location.replace(Config.Server.getAppUrl());
+  }
+
+  /** Whether the previous page reloaded because its session ended (once). */
+  public takeSessionEndedNotice(): boolean {
+    try {
+      const ended = sessionStorage.getItem(NavigationService.SESSION_ENDED_STORAGE_KEY) !== null;
+      sessionStorage.removeItem(NavigationService.SESSION_ENDED_STORAGE_KEY);
+      return ended;
+    } catch {
+      return false;
+    }
   }
 
   public async toGallery(): Promise<boolean> {

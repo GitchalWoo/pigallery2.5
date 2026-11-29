@@ -71,8 +71,15 @@ export class AuthenticationMWs {
     next: NextFunction
   ): Promise<void> {
     try {
+      const hadAccount = typeof req.session.context?.user?.id === 'number';
       if (await AuthenticationMWs.restoreSession(req)) {
         return next();
+      }
+      // An account session that ended (timeout, password change, deleted user) answers one 401, so the
+      // client notices it. The session is already cleared, so the next request gets the visitor role.
+      if (hadAccount && !Config.Users.authenticationRequired) {
+        res.status(401);
+        return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Session ended'));
       }
       if (await AuthenticationMWs.establishContext(req)) {
         // The global CSRF middleware ran before the new context was available.
