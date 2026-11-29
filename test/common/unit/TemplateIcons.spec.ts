@@ -39,4 +39,20 @@ describe('Frontend icons', () => {
     }
     expect(missing).to.deep.equal([]);
   });
+
+  // The check above sees only whole names: the search query builder bound
+  // [name]="'ionAddOutline'+id", a name never registered, so its Add button had no icon
+  // (upstream 2372ee00). A name glued from a literal and a value cannot be checked here.
+  it('names no icon that is built at runtime', () => {
+    const built: string[] = [];
+    const sources = files(path.join(root, 'app'), (n) => n.endsWith('.html') ||
+      (n.endsWith('.ts') && !n.endsWith('.spec.ts')));
+    for (const file of sources) {
+      const text = fs.readFileSync(file, 'utf8');
+      // 'ionX' + value, value + 'ionX', `ionX${value}` and name="ionX{{value}}"
+      const used = text.match(/["']ion[A-Z]\w*["']\s*\+|\+\s*["']ion[A-Z]\w*["']|`ion[A-Z]\w*\$\{|["']ion[A-Z]\w*\{\{/g) || [];
+      built.push(...used.map((u) => path.relative(root, file) + ': ' + u));
+    }
+    expect(built).to.deep.equal([]);
+  });
 });
