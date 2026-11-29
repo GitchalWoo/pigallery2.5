@@ -5,6 +5,7 @@ import {Server} from '../../../../src/backend/server';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as os from 'os';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {Utils} from '../../../../src/common/Utils';
@@ -546,6 +547,45 @@ describe('PublicRouter', () => {
         expect(res.status, file).to.equal(200);
         expect(res.headers['cache-control'], file).to.equal('no-cache');
         expect(res.headers['etag'], file).to.be.a('string');
+      }
+    });
+
+    it('should not answer 304 with the file of the language the browser cached before', async () => {
+      // like a real build: a lazy chunk has the same name, size and modification time in every language,
+      // only the imported <locale>.main-*.js differs
+      const frontend = fs.mkdtempSync(path.join(os.tmpdir(), 'pg-frontend-'));
+      const frontendFolder = ProjectPath.FrontendFolder;
+      const languages = Config.Server.languages;
+      const time = new Date('2026-11-29T10:00:00Z');
+      for (const locale of ['en', 'pl']) {
+        fs.mkdirSync(path.join(frontend, locale));
+        const chunk = path.join(frontend, locale, 'chunk-AbCdEf12.js');
+        fs.writeFileSync(chunk, `import "./${locale}.main-XJR4Z5FC.js";`);
+        fs.utimesSync(chunk, time, time);
+      }
+      try {
+        ProjectPath.FrontendFolder = frontend;
+        Config.Server.languages = ['en', 'pl'];
+        const get = (locale: string, etag?: string) => {
+          const req = request.execute(server.Server).get('/chunk-AbCdEf12.js').set('Cookie', 'pigallery2-lang=' + locale);
+          return etag ? req.set('If-None-Match', etag).set('If-Modified-Since', time.toUTCString()) : req;
+        };
+        const pl = await get('pl');
+        expect(pl.status).to.equal(200);
+        expect(pl.text).to.include('pl.main');
+        // the browser switches to English with the Polish copy cached
+        const en = await get('en', pl.headers['etag']);
+        expect(en.status).to.equal(200);
+        expect(en.text).to.include('en.main');
+        expect(en.headers['etag']).not.to.equal(pl.headers['etag']);
+        // no If-Modified-Since match either: both copies have the same time
+        expect(pl.headers['last-modified']).to.equal(undefined);
+        // the same language still revalidates cheaply
+        expect((await get('en', en.headers['etag'])).status).to.equal(304);
+      } finally {
+        ProjectPath.FrontendFolder = frontendFolder;
+        Config.Server.languages = languages;
+        fs.rmSync(frontend, {recursive: true, force: true});
       }
     });
   });

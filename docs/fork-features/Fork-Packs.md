@@ -49,8 +49,9 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` | M | — | Cookie handling |
 | S4a | Signals for shared state (zoneless plan phases 0–5) | L | S3 | — |
 | S4b | Zoneless cutover (phase 6) | M | S4a | — |
+| T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-Suggested order: **S0 next** (FI5 is done), then UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S and U tracks do not depend on each other. S0 comes first so every later pack compiles under strict TypeScript. U1 and U2 are small, user-visible fixes; each gets its own PR. UX1 follows S0 by user decision (2026-11-29), so its new code is written under strict.
+Suggested order: **S0 next** (FI5 is done), then UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S, U and T tracks do not depend on each other; T9 can go any time (its interim fix is already on master). S0 comes first so every later pack compiles under strict TypeScript. U1 and U2 are small, user-visible fixes; each gets its own PR. UX1 follows S0 by user decision (2026-11-29), so its new code is written under strict.
 
 ---
 
@@ -256,7 +257,22 @@ Today the menu is written inline in the gallery navigator ([navigator.gallery.co
 
 Tests: Vitest for the menu component (render, active item, output), for the navigator still using it, and for the Timeline's saved size (default, saved, not written to a folder key). Cypress: change the size on the Timeline, open a folder and come back; each view keeps its own size, also after a reload. Gates: `ng lint` (template accessibility: the items stay buttons), `npm run build-en`, the Classic and Prism themes at phone and desktop width.
 
-## 7. Done when
+## 7. T packs (fork tech debt)
+
+### T9 — Language in every lazy chunk name (M)
+
+Branch `fork/t9-locale-chunk-names`. From [Techdebt T9](Techdebt.md). Each language build has its own `<locale>.main-*.js` (`scripts/tooling.mjs` `localizeBundles`), but the lazy `chunk-*.js` files keep one name across languages, although each imports its own language's `main`. On 2026-11-29 a language switch reused the other language's cached chunk (same name, size and modification time, so the same ETag), its `main` import failed and the page reloaded into a blank page or the login screen. The interim fix (`PublicRouter.localeETag`, no `Last-Modified` on frontend files) stops the wrong 304; this pack removes the cause.
+
+| Item | Change |
+| --- | --- |
+| Build | Give every lazy chunk a name with the language and a hash of its localized content (e.g. `pl.chunk-<hash>.js`), and rewrite the imports between chunks and `main` to match, like `localizeBundles` does for `main`. |
+| Caching | With unique names per language and content, serve hashed frontend files `max-age=365d, immutable` as upstream does; keep `no-cache` for unhashed files and `index.html` (`no-store`). |
+| Upgrades | Keep the previous release's chunks for a short grace period, so an open page can still load its lazy routes after an upgrade (`model/lazy-loading.ts` reloads otherwise). |
+| Interim fix | Keep the language in the ETag for the unhashed files; drop it for the hashed files only if a test shows they can no longer collide. |
+
+Tests: a build check that no two languages share a chunk name with different contents; `PublicRouter.spec.ts` for the cache headers of hashed and unhashed files; Cypress switching Polish → English → Polish on `/admin` and in a folder with a warm cache (an optional-login server, as `optional-login.cy.ts`). Check upstream's build: if its chunks also share names across languages, offer the fix upstream.
+
+## 8. Done when
 
 - Every FI row in [Fork-Inclusions.md](Fork-Inclusions.md) is closed or has a recorded decision.
 - Every S and U commit in the ledger's **Planned** section is **Ported** or moved back to **Obsolete / Skipped** with a reason.
