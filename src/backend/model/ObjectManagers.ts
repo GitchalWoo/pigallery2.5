@@ -23,7 +23,7 @@ const LOG_TAG = '[ObjectManagers]';
 
 export class ObjectManagers {
 
-  private static instance: ObjectManagers = null;
+  private static instance: ObjectManagers | null = null;
 
   private readonly managers: IObjectManager[];
   private galleryManager: GalleryManager;
@@ -43,8 +43,8 @@ export class ObjectManagers {
   private sessionManager: SessionManager;
   private timelineManager: TimelineManager;
   private initDone = false;
-  private lastDayKey: string = null;
-  private dayChangePromise: Promise<void> = null;
+  private lastDayKey: string | null = null;
+  private dayChangePromise: Promise<void> | null = null;
 
   constructor() {
     this.managers = [];
@@ -82,7 +82,7 @@ export class ObjectManagers {
   }
 
   public static isReady(): boolean {
-    return this.instance && this.instance.initDone;
+    return this.instance?.initDone ?? false;
   }
 
 
@@ -155,7 +155,7 @@ export class ObjectManagers {
   }
 
   public async onDataChange(
-    changedDir: DirectoryPathDTO = null
+    changedDir: DirectoryPathDTO | null = null
   ): Promise<void> {
     await this.VersionManager.onNewDataVersion();
 

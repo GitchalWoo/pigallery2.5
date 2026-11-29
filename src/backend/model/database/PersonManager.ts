@@ -88,7 +88,7 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
     }
   }
 
-  protected async invalidateDBCache(changedDir?: DirectoryPathDTO & {id?: number}): Promise<void> {
+  protected async invalidateDBCache(changedDir?: (DirectoryPathDTO & {id?: number}) | null): Promise<void> {
     if (!changedDir || !changedDir.id) {
       await this.invalidateAllDBCache();
       return;

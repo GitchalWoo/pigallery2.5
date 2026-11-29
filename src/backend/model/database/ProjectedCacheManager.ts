@@ -32,7 +32,7 @@ export class ProjectedCacheManager implements IObjectManager {
     await this.cleanupNonExistingProjections();
   }
 
-  public async onNewDataVersion(changedDir?: DirectoryPathDTO): Promise<void> {
+  public async onNewDataVersion(changedDir?: DirectoryPathDTO | null): Promise<void> {
     if (!changedDir) {
       return;
     }

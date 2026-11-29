@@ -31,7 +31,7 @@ export abstract class ProjectionAwareManager<T> implements IObjectManager {
     return entities;
   }
 
-  public async invalidateCache(changedDir?: DirectoryPathDTO): Promise<void> {
+  public async invalidateCache(changedDir?: DirectoryPathDTO | null): Promise<void> {
     await this.invalidateDBCache(changedDir);
     this.resetMemoryCache();
   }
@@ -40,7 +40,7 @@ export abstract class ProjectionAwareManager<T> implements IObjectManager {
    * Default implementation of onNewDataVersion that invalidates cache.
    * Subclasses can override for more specific behavior.
    */
-  public async onNewDataVersion(changedDir?: DirectoryPathDTO): Promise<void> {
+  public async onNewDataVersion(changedDir?: DirectoryPathDTO | null): Promise<void> {
     await this.invalidateCache(changedDir);
   }
 
@@ -68,7 +68,7 @@ export abstract class ProjectionAwareManager<T> implements IObjectManager {
    * Abstract method that subclasses must implement to invalidate
    * projection-aware cache entries in the database
    */
-  protected abstract invalidateDBCache(changedDir?: DirectoryPathDTO): Promise<void>;
+  protected abstract invalidateDBCache(changedDir?: DirectoryPathDTO | null): Promise<void>;
 
   /**
    * Get cached entities for the given session projection
