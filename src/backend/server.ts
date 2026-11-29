@@ -62,7 +62,7 @@ export class Server {
     this.app.set('view engine', 'ejs');
 
     Logger.info(LOG_TAG, 'running diagnostics...');
-    await ConfigDiagnostics.runDiagnostics();
+    await ConfigDiagnostics.runDiagnostics({waitForDatabase: true});
     Logger.verbose(
       LOG_TAG,
       () => 'using config from ' +
