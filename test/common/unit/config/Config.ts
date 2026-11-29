@@ -41,7 +41,7 @@ describe('Config UI', () => {
   it('should mark every visible setting with an empty default as uiOptional', () => {
     const conf = ExtensionConfigWrapper.originalSync();
     const offenders: string[] = [];
-     
+
     const walk = (state: Record<string, any>, prefix: string) => {
       for (const key of Object.keys(state)) {
         const s = state[key];
