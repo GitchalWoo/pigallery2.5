@@ -2,7 +2,7 @@ import {PRISM_THEME} from '../../common/config/public/PrismTheme';
 import {Express, NextFunction, Request, Response} from 'express';
 import * as path from 'path';
 import * as ejs from 'ejs';
-import {promises as fs} from 'node:fs';
+import {promises as fs, type Stats} from 'node:fs';
 import {randomBytes} from 'node:crypto';
 import {Config} from '../../common/config/private/Config';
 import {ProjectPath} from '../ProjectPath';
@@ -38,6 +38,11 @@ declare global {
 }
 
 export class PublicRouter {
+  /** A weak ETag of a frontend file, like Express's (size and modification time), with the language. */
+  public static localeETag(locale: string, stat: Pick<Stats, 'size' | 'mtime'>): string {
+    return 'W/"' + locale + '-' + stat.size.toString(16) + '-' + stat.mtime.getTime().toString(16) + '"';
+  }
+
   public static route(app: Express): void {
     const setLocale = (req: Request, res: Response, next: NextFunction) => {
       let selectedLocale = req.locale;
@@ -346,9 +351,11 @@ export class PublicRouter {
           return next();
         }
         let file: string;
+        let stat: Stats;
         try {
           const base = path.join(ProjectPath.FrontendFolder, req.localePath, subDir);
           file = await SafePath.resolveExisting(base, req.params.file as string);
+          stat = await fs.stat(file);
         } catch (err) {
           if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {
             return subDir ? res.sendStatus(404) : next();
@@ -357,9 +364,17 @@ export class PublicRouter {
         }
         // Revalidated with the ETag: lazy chunks have the same names in every language,
         // and a translation-only release keeps the content hashes.
+        // The ETag names the language: the chunk-*.js of two languages have the same name, size and
+        // modification time (only the imported <locale>.main-*.js differs), so the default ETag
+        // (size and time) and Last-Modified would answer 304 with the other language's file.
+        // The proper fix is a locale in every chunk name (Techdebt T9).
         res.sendFile(file, {
           cacheControl: false,
-          headers: {'Cache-Control': 'no-cache'},
+          lastModified: false,
+          headers: {
+            'Cache-Control': 'no-cache',
+            'ETag': PublicRouter.localeETag(req.localePath, stat),
+          },
           dotfiles: 'allow',
         });
       };
