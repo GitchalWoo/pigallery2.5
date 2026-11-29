@@ -31,7 +31,7 @@ export const FunctionTime = (id: string, name: string) => {
     }
     const originalMethod = descriptor.value;
 
-    descriptor.value = function (...args: any[]): any {
+    descriptor.value = function (this: unknown, ...args: any[]): any {
       const timer = new ServerTimeEntry(name);
       timer.start();
 
@@ -68,10 +68,10 @@ export const FunctionTime = (id: string, name: string) => {
 };
 
 export const ServerTime = (id: string, name: string) => {
-  return (
+  return <Result extends void | Promise<void>>(
       target: unknown,
       propertyName: string,
-      descriptor: TypedPropertyDescriptor<(req: unknown, res: unknown, next: () => void) => void>
+      descriptor: TypedPropertyDescriptor<(req: Request, res: Response, next: NextFunction) => Result>
   ): void => {
     if (Config.Server.Log.logServerTiming === false) {
       return;
@@ -82,7 +82,7 @@ export const ServerTime = (id: string, name: string) => {
       req.timing[id] = new ServerTimeEntry(name);
       req.timing[id].start();
       // return the promise of an async middleware, so Express catches its rejection
-      return m(req, res, (err?: Error) => {
+      return m(req, res, (err?: unknown) => {
         req.timing[id].end();
         next(err);
       });

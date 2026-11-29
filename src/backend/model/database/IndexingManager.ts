@@ -579,7 +579,7 @@ export class IndexingManager {
     }
     if (entities.length < size) {
       return (await repository.insert(entities)).identifiers.map(
-        (i: { id: number }) => i.id
+        (identifier) => identifier['id'] as number
       );
     }
     let list: number[] = [];

@@ -450,7 +450,7 @@ export class SettingsEntryComponent
     this.ngOnChanges();
   }
 
-  public registerOnChange(fn: (v: never) => void): void {
+  public registerOnChange(fn: (value: unknown) => void): void {
     this.onChange = fn;
   }
 

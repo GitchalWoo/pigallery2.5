@@ -31,8 +31,10 @@ export const ExtensionDecorator = <I extends unknown[], O>(fn: (ee: IExtensionEv
       if (eventObj.stopPropagation) {
         return input as O;
       }
-      const out = await targetMethod.apply(this, input);
-      return await event.triggerAfter(input as I, out);
+      // Before handlers return arguments unless they stop propagation.
+      const argsAfterHandlers = input as I;
+      const out = await targetMethod.apply(this, argsAfterHandlers);
+      return await event.triggerAfter(argsAfterHandlers, out);
     };
 
     return descriptor;

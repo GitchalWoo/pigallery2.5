@@ -118,10 +118,11 @@ describe('InfoPanelLightboxComponent - Live Photo', () => {
     component.ngOnChanges();
     fixture.detectChanges();
 
-    const rows = fixture.nativeElement.querySelectorAll('.row');
+    const root: HTMLElement = fixture.nativeElement;
+    const rows = root.querySelectorAll('.row');
     const videoRow = Array.from(rows).find(
-      (r: HTMLElement) => r.querySelector('ng-icon[name="ionVideocamOutline"]')
-    ) as HTMLElement;
+      row => row.querySelector('ng-icon[name="ionVideocamOutline"]')
+    );
     expect(videoRow).toBeTruthy();
     expect(videoRow.textContent).toContain('IMG_7936_HEVC.MOV');
     expect(videoRow.textContent).toContain('1920');
@@ -138,7 +139,7 @@ describe('InfoPanelLightboxComponent - Live Photo', () => {
     // (videocam may appear in other sections for regular videos)
     const fileInfoRows = el.querySelectorAll('.row[title="File information and properties"], .row[title="Companion video"]');
     let hasCompanionRow = false;
-    fileInfoRows.forEach((row: HTMLElement) => {
+    fileInfoRows.forEach(row => {
       if (row.getAttribute('title') === 'Companion video') {
         hasCompanionRow = true;
       }

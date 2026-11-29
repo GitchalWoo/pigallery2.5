@@ -235,7 +235,7 @@ describe('ConfigDiagnostics', () => {
       expect(SupportedFormats.WithDots.Photos).to.not.include('.heic');
     });
 
-    it('keeps JPEG XL exactly when the installed libvips can decode it (real probe)', async function() {
+    it('keeps JPEG XL exactly when the installed libvips can decode it (real probe)', async function(this: Mocha.Context) {
       this.timeout(60000);
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const sharp = require('sharp') as {format: Record<string, {input: {file: boolean}}>};
@@ -282,7 +282,7 @@ describe('ConfigDiagnostics', () => {
       expect((err as Error).message).to.contain('Images folder not exists');
     });
 
-    it('waits for the read access check', async function() {
+    it('waits for the read access check', async function(this: Mocha.Context) {
       if (process.getuid?.() === 0) {
         this.skip(); // root can read anything
       }

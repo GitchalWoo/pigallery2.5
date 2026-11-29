@@ -230,8 +230,10 @@ describe('JobManager progress and schedules', () => {
     manager.stop(jobA.Name);
     await until(() => !jobA.InProgress);
     await manager.cleanUp();
-    const saved = JSON.parse(await readFile(path.join(directory, 'jobs.db'), 'utf8'));
-    expect(Object.values(saved.progresses).map((p: {progress: {jobName: string}}) => p.progress.jobName))
+    const saved = JSON.parse(await readFile(path.join(directory, 'jobs.db'), 'utf8')) as {
+      progresses: Record<string, {progress: {jobName: string}}>;
+    };
+    expect(Object.values(saved.progresses).map(p => p.progress.jobName))
       .to.include(jobA.Name);
   });
 });

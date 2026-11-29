@@ -131,10 +131,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
     this.extensionService.UIExtensionConfig.forEach(config => {
       if (config.mediaButtons) {
         const buttons: IClientMediaButtonConfigWithBaseApiPath[] = Utils.clone(config.mediaButtons)
-          .map((b: IClientMediaButtonConfigWithBaseApiPath) => {
-            b.extensionBasePath = config.extensionBasePath;
-            return b;
-          });
+          .map(button => ({...button, extensionBasePath: config.extensionBasePath}));
 
         allButtons.push(...buttons);
       }

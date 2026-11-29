@@ -109,7 +109,7 @@ export class DBTestHelper {
         }
         if (settings.mysql) {
           const helper = new DBTestHelper(DatabaseType.mysql);
-          savedDescribe('mysql', function(): void {
+          savedDescribe('mysql', function(this: Mocha.Suite): void {
             this.timeout(99999999); // hint for the test environment
             return tests(helper);
           });
