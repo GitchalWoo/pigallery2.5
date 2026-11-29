@@ -99,6 +99,8 @@ describe('ContentWrapper', () => {
       resultOverflow: false,
       searchQuery: {type: SearchQueryTypes.any_text, value: ''} as TextSearch
     };
+    sr.media[0].metadata.title = 'Photo title';
+    sr.media[3].metadata.title = 'Video title';
 
     const cw = ContentWrapperUtils.build(null, sr);
     expect(ContentWrapperUtils.unpack(ContentWrapperUtils.pack(Utils.clone(cw)))).to.deep.equals(cleanUpCW(cw));
