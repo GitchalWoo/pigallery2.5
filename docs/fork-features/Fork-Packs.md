@@ -57,8 +57,8 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | G5 | ESLint 10 (done, #82) | XS | G1 | — |
 | G6 | `knip` CI gate, parallel CI jobs (done, #83) | S | G4 | — |
 | UX1 | Grid size menu on the Timeline (done, #84) | S–M | S0, G1–G5 | — |
-| U1 | Search query builder Add icon; icon names built at runtime (done, PR_TBD) | S | — | — |
-| U2 | Translations from upstream's `.xlf` files (done, PR_TBD) | M | — | — |
+| U1 | Search query builder Add icon; icon names built at runtime (done, #85) | S | — | — |
+| U2 | Translations from upstream's `.xlf` files (done, #85) | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
 | FI2 | Access regression tests (album delete, covers) (done, #77) | S | — | **Yes** |
 | FI3 | Thumbnail processing limits | S–M | — | Resource limits |
@@ -72,7 +72,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84) and U1–U2 (PR_TBD) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84) and U1–U2 (#85) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -231,7 +231,7 @@ Branch `port/upstream-s4b-zoneless`. Adapted from `d2a4b3b8` (#1248).
 
 ## 5. U packs (upstream fixes missed by skip decisions)
 
-### U1 — Search query builder Add icon (S, done, PR_TBD)
+### U1 — Search query builder Add icon (S, done, #85)
 
 Branch `port/upstream-u1-u2` (with U2). Adapted from `2372ee00` (#1272, not swept in P15).
 
@@ -241,7 +241,7 @@ Branch `port/upstream-u1-u2` (with U2). Adapted from `2372ee00` (#1272, not swep
 
 **Done.** `name="ionAddOutline"`; upstream's spec is a second `describe` in the fork's query entry spec, with the two icons the entry renders registered (the fork has no `appIcons`). `Frontend icons` also fails on `'ion…' +`, `+ 'ion…'`, `` `ion…${} `` and `ion…{{}}`.
 
-### U2 — Translations from upstream (M, done, PR_TBD)
+### U2 — Translations from upstream (M, done, #85)
 
 Branch `port/upstream-u1-u2` (with U1). Replaces the earlier skip of upstream's translation-only commits (ledger, **Obsolete / Skipped**).
 
