@@ -32,7 +32,8 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Monorepo tooling (pnpm workspaces, Nx, Turborepo), a `packages/contracts` package | **Skip.** | Single-package application. Backend and frontend already share DTOs through `src/common/entities/`. |
 | Zod / OpenAPI contracts, `Result` objects, `pino` | **Skip.** | `typeconfig` validates and types the config; `ErrorDTO` / `ErrorCodes` are the failure contract (with `httpStatus` since P06); the zero-dependency `Logger` fits low-memory installs. A second style for each would split the code base and diverge from upstream. Request correlation IDs, PII redaction and idempotency keys do not fit a single-process gallery; the in-memory upload semaphore stays. |
 | File and function length limits (400 / 75 lines) | **Skip as a lint gate.** | More than 30 files are over 400 lines (`ClientConfig.ts` 1,947, `SearchManager.ts` 1,509), most of them from upstream. Splitting them conflicts with every later port. |
-| Removing dead code found by `knip` | **Audit only** (G4), no CI gate. | Deleting code in files that came from upstream conflicts with later ports, like the length limits. Angular DI, decorators, `loadComponent`, `typeconfig` and the extension interface also give `knip` false positives. |
+| Removing dead code found by `knip` | **CI gate with documented exceptions (G6)**, reversing the G4 "audit only" decision. | User decision (2026-11-29). Configuration (`ignoreExportsUsedInFile`, no enum-member check, one comment per ignored dependency or file in `knip.jsonc`) removes the false positives. The six unused upstream files from 2019–2021 are deleted: a later port conflicts only if upstream edits them. `npm run knip` runs on a copy of the sources, since the compiled `.js` next to them hides every import. |
+| Faster CI | **Split the `test` job (G6).** | User request (2026-11-29). One serial job took about 9 minutes; checks, Mocha per database engine and two Cypress shards now run in parallel behind a single `ci` gate. |
 | `dependency-cruiser` | **Skip; `no-restricted-imports` instead** (G1). | The boundary that matters (frontend code must not import `src/backend` or `src/common/config/private`) needs no new tool. A cycle check would start with a large baseline: TypeORM entities refer to each other by design. |
 | `CODEOWNERS` | **Skip.** | With one maintainer it does nothing: the owner cannot approve their own PR. Edits to guardrail files are handled by the agent permissions of G2. |
 | Gitleaks / TruffleHog, `lefthook` | **Skip.** | GitHub secret scanning and push protection are already enabled on the repository (checked 2026-11-29); push protection blocks a secret before it is public, which a CI job cannot. A pre-commit hook stays optional for local use. |
@@ -52,6 +53,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | G3 | Timeouts on outbound requests (done, #82) | XS | — | Resource limits |
 | G4 | `knip` audit of dependencies and fork-owned code (done, #82) | S | — | — |
 | G5 | ESLint 10 (done, #82) | XS | G1 | — |
+| G6 | `knip` CI gate, parallel CI jobs | S | G4 | — |
 | UX1 | Grid size menu on the Timeline | S–M | S0, G1–G5 | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
@@ -361,6 +363,56 @@ Same branch, last commit. Moved here from S1b (decision in section 1). Adapted f
 - The repo already uses flat config, the only format ESLint 10 reads. Read the ESLint 10 migration guide: fix the findings of rules newly added to `eslint:recommended` in the same commit (no new disable comments to silence them), and check any changed defaults against `eslint.config.mjs`.
 - Run `npm ls --all` after the lockfile change (keep the Chokidar 6 pin).
 - Gates: `ng lint` with 0 errors, `npm run build-en`, `npm run verify` from G2, CI on the PR.
+
+### G6 — `knip` CI gate, parallel CI jobs (S)
+
+Outside the planned order, after G1–G5 and before UX1 (decisions in section 1). Branch `fork/g6-knip-ci`, one PR, two commits: knip, then CI.
+
+**Why.** G4 left knip as a one-off audit, so new dead code and stray dependencies come back unnoticed. CI ran everything in one serial `test` job: on #82 it took 9 min 17 s (Mocha on both engines 3 min 50 s, Cypress 3 min 10 s, MariaDB start, install and build about 1 min 50 s), while the Docker builds finished after 2 min 30 s. GitHub's graph also drew `test` and `create-release` as if both fed the Docker builds.
+
+**Commit 1 — knip gate**
+
+- `knip` 6.45.1 as an exact dev dependency (no install script). `knip.jsonc` with a comment per exception:
+  - `ignoreExportsUsedInFile` (parts of exported shapes: Ffprobe types, `ScrubberTick`) and no enum-member check (config values such as `LogLevel.error`).
+  - `ignoreDependencies`: `chokidar` (pin), `xlf-google-translate` (run by path), `@angular/language-service` (editors), `@angular-eslint/builder` (named in `angular.json`), `express-serve-static-core` and `superagent` (type-only imports; their `@types` are listed).
+  - `ignoreIssues`: upstream's unused `@FunctionTime` decorator, and the extension API types in `IExtension.ts`.
+  - `src/frontend/polyfills.ts` as an entry: the tsconfigs list it, and its import types `$localize`.
+- `npm run knip` (`scripts/knip.mjs`) copies the files git knows about (tracked and new, not ignored; without `demo/`, `docs/` and the test media) to a temporary folder, links `node_modules`, and runs knip there. In the working tree the compiled `.js` next to each `.ts` hide every import (335 false "unused files").
+- Delete the six unused upstream files from G4: `PasswordChangeRequest`, `UserModificationRequest`, `settings/IndexingDTO`, `Event2Args`, `EventLimit`, `FileDTOToPathPipe`. Upstream last changed `EventLimit` (`8d178692`, ported in S0) and `FileDTOToPathPipe` (`b45b8e56`, Angular stack, skipped); a later upstream edit to them is a modify/delete conflict, resolved by keeping the deletion.
+- `npm run verify` runs knip after the spec type check. Tooling test for the file list.
+
+**Commit 2 — parallel CI**
+
+| Job | Runs | Needs |
+| --- | --- | --- |
+| `checks` | lint, spec types, knip, tooling tests, Vitest (no build) | — |
+| `backend (sqlite)`, `backend (mysql)` | `build-en`, Mocha under c8 with `TEST_SQLITE` / `TEST_MYSQL`; MariaDB only in the `mysql` job | — |
+| `coverage` | Coveralls `parallel-finished` for the two backend uploads | `backend` |
+| `e2e (1/2)`, `e2e (2/2)` | `build-en`, Cypress on the specs from `scripts/cypress-shard.mjs` | — |
+| `create-release` → `build-verify-docker-image` | unchanged | — |
+| `ci` | fails unless every job above succeeded | all test jobs, Docker matrix |
+| `publish-ghcr`, `push-docker` | unchanged | `ci` |
+
+- `scripts/cypress-shard.mjs <shard> <total>` balances the specs by file size (greedy); every spec lands in exactly one shard, so a new spec needs no workflow change. Today: 79 s and 74 s of specs.
+- The `build-verify-docker` gate is replaced by `ci`; there is no branch protection that names the old checks (checked 2026-11-29). `Container-Images.md` names `ci`.
+- Tests that use no database run in both backend jobs (about 700: 1,313 tests on SQLite alone, 1,923 on both engines); that duplication is cheaper than another job.
+- Target: about 4–5 minutes, set by the MariaDB backend job.
+
+**Upstream (#1254, checked 2026-11-29 up to `e5e9f4cf`)**
+
+| Upstream | Decision |
+| --- | --- |
+| `10977e7a` job and step timeouts | **Adapted** (user approval 2026-11-29): the `timeout-minutes` part, 45 min per test job and 20 min per test step; a hung run otherwise holds the runner for 6 hours. Its known-failure summaries, `expectToFail()`, OpenHandles and Playwright type check stay skipped. |
+| `b68d9106` ffmpeg-static check | **Adapted** (user approval 2026-11-29) into both backend jobs: `npm ci` succeeds when the `ffmpeg-static` download fails, and the video tests then fail with `spawn ffmpeg ENOENT`. |
+| `52fa08aa` Cypress in its own job | **Covered by G6**: Cypress runs in its own sharded jobs. Its "build Docker only after e2e passes" is not taken: the fork builds Docker in parallel and gates publishing on `ci`. |
+| `9b2cb664` Coveralls may fail | **Covered**: already in the fork (`fail-on-error: false`), kept in both backend jobs and `coverage`. |
+| `dd648c65` remove `@types/adm-zip` | **Covered**: the same change was made in G4 (#82). |
+
+`e5e9f4cf` (#1436, lightbox loop-back) is not part of G6; it goes to the next upstream survey.
+
+**Gates.** `npm run verify`; `npm run knip` reports a new unused file (probe); the tooling tests; the PR's CI run shows the new graph and the two shards together run all 15 specs; Coveralls shows one combined report. No application code changes besides the deleted files, so no Cypress or container run beyond CI.
+
+**Done when.** The PR is merged; this section and section 2 mark G6 done with the PR number; the ledger rows above are updated; AGENTS.md describes `npm run knip` and the CI jobs.
 
 ## 9. Done when
 

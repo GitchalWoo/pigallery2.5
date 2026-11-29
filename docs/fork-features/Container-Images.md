@@ -1,6 +1,6 @@
 # Container images
 
-Every push to `master` that passes the `test` and `build-verify-docker` jobs
+Every push to `master` that passes the `ci` job (all test jobs and Docker builds)
 publishes the `debian-trixie` image (`linux/amd64`) to the GitHub Container
 Registry:
 
