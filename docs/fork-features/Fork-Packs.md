@@ -24,6 +24,8 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Zoneless | **Do it** (S4). | User decision: upstream has been zoneless since #1272 (`d2a4b3b8`), so future upstream frontend ports conflict less when the fork works the same way. Supersedes the F7 evaluation that kept Zone.js. |
 | Grid size menu on the Timeline | **Add it** (UX1), right after the guardrails, reusing the existing components. Done in #84. | User request of 2026-11-29: the Timeline should offer the same grid size menu as the folder and search pages, on the right side. |
 | Optional login & gateway identity | **Do Optional login next (FI5); skip gateway header/JWT identity.** | User decision (2026-11-29): `Users.authenticationRequired = false` should mean login is optional rather than disabled, so visitors can browse with `unAuthenticatedUserRole` (e.g. `Guest`) while local/OIDC accounts (e.g. `Admin`) can still log in. No custom reverse-proxy header or gateway JWT auth path: keep security aligned with upstream. Candidate to offer upstream. |
+| U1 and U2 together, T9 after | **One PR for U1 and U2** (one commit per pack); T9 in its own PR right after. | User decision (2026-11-29). U1 is a few lines and both are upstream ports checked the same way. T9 changes how long browsers cache frontend files (a year, `immutable`), which a revert cannot undo, so it gets its own review and CI run. |
+| Messages missing from the `.xlf` files | **Sync the files with the code in U2.** | User decision (2026-11-29). The fork's `.xlf` files lacked 106 messages of its code (English in every language; upstream has 51 of them translated) and kept 22 unused ones. |
 | `inject()` instead of constructor injection | **Skip.** | Style only; `prefer-inject` stays off. |
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
 | Same-path thumbnail refresh (upstream issue #1178) | **Not planned.** | User decision: not this deployment's case. The [Derivative Cache Freshness plan](Derivative-Cache-Freshness-and-Regeneration-Plan.md) stays a proposal. |
@@ -55,8 +57,8 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | G5 | ESLint 10 (done, #82) | XS | G1 | — |
 | G6 | `knip` CI gate, parallel CI jobs (done, #83) | S | G4 | — |
 | UX1 | Grid size menu on the Timeline (done, #84) | S–M | S0, G1–G5 | — |
-| U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
-| U2 | Translations from upstream's `.xlf` files | M | — | — |
+| U1 | Search query builder Add icon; icon names built at runtime (done, PR_TBD) | S | — | — |
+| U2 | Translations from upstream's `.xlf` files (done, PR_TBD) | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
 | FI2 | Access regression tests (album delete, covers) (done, #77) | S | — | **Yes** |
 | FI3 | Thumbnail processing limits | S–M | — | Resource limits |
@@ -70,11 +72,11 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83) and UX1 (#84) are done. Suggested order: U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84) and U1–U2 (PR_TBD) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
-- U1 and U2 are small, user-visible fixes; each gets its own PR.
+- U1 and U2 are small, user-visible fixes, done in one PR with one commit each (user decision, 2026-11-29).
 - ESLint 10 moved from S1b to G5 (user decision, 2026-11-29); S1b keeps the test tooling.
 
 ---
@@ -229,17 +231,19 @@ Branch `port/upstream-s4b-zoneless`. Adapted from `d2a4b3b8` (#1248).
 
 ## 5. U packs (upstream fixes missed by skip decisions)
 
-### U1 — Search query builder Add icon (S)
+### U1 — Search query builder Add icon (S, done, PR_TBD)
 
-Branch `port/upstream-u1-add-icon`. Adapted from `2372ee00` (#1272, not swept in P15).
+Branch `port/upstream-u1-u2` (with U2). Adapted from `2372ee00` (#1272, not swept in P15).
 
 - `query-entry.search.gallery.component.html` binds `[name]="'ionAddOutline'+id"`, a name that is never registered, so the query builder's **Add** button has no icon. Use `name="ionAddOutline"`. Upstream added a Vitest spec for it; adapt it to the fork's setup.
 - Extend `test/common/unit/TemplateIcons.spec.ts` so it fails on an icon name built from a string and another value (`'ion…' +`). Today it only checks whole literals, which is why it missed this one. It is the only such binding in the fork (checked 2026-11-28).
 - Gates: Vitest, Mocha `Frontend icons`, `ng lint`, `npm run build-en`; check the Add button in the search query builder in a browser.
 
-### U2 — Translations from upstream (M)
+**Done.** `name="ionAddOutline"`; upstream's spec is a second `describe` in the fork's query entry spec, with the two icons the entry renders registered (the fork has no `appIcons`). `Frontend icons` also fails on `'ion…' +`, `+ 'ion…'`, `` `ion…${} `` and `ion…{{}}`.
 
-Branch `port/upstream-u2-translations`. Replaces the earlier skip of upstream's translation-only commits (ledger, **Obsolete / Skipped**).
+### U2 — Translations from upstream (M, done, PR_TBD)
+
+Branch `port/upstream-u1-u2` (with U1). Replaces the earlier skip of upstream's translation-only commits (ledger, **Obsolete / Skipped**).
 
 The fork's `.xlf` files show English for many strings that upstream has translated (measured 2026-11-28 on the fork's master and upstream `9cf64ad0`; "English" means target equals source):
 
@@ -265,6 +269,10 @@ The fork's `.xlf` files show English for many strings that upstream has translat
 - The rest (fork-only strings and strings the fork reworded) stay English; machine-translating them with the fork's `xlf-google-translate` setup is optional and goes in a separate commit.
 - Gates: `npm run build` (all 16 locales), a Vitest/Mocha check that each locale keeps its placeholders, and a browser look at the Polish settings and gallery pages.
 - Record the source (upstream commit of the `.xlf` files) in the PR and in the ledger.
+
+**Done.** Source: upstream `e5e9f4cf` (2026-11-29). `scripts/import-upstream-translations.mjs <ref>` copied 207–752 translations per locale (Polish 628, German 548). Two sources count as the same when their words and placeholders match: whitespace, where a placeholder sits and its `equiv-text` hint are ignored, because the fork's files kept three sources with every `<code>` tag moved to the end and others name `count` where upstream's code names `count()`. Placeholders are checked against the fork's source; none was refused.
+
+The fork's files also lacked 106 messages of its own code, and kept 22 unused ones (user decision: sync in U2). `npm run extract-locale`, then `node scripts/import-upstream-translations.mjs <ref> --sync locale.source.xlf` adds each missing message to every file, English included, at the end, with the upstream translation where it can be used (51) and the English source otherwise, and removes the unused ones. The build reports no missing translation any more. To add new strings without machine translation, run it again; `npm run merge-new-translation` machine-translates them. Mocha `Translations` checks that each locale keeps its source's placeholders and has the messages of `messages.en.xlf`.
 
 ## 6. UX packs (fork features)
 
