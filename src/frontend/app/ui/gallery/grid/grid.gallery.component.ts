@@ -520,12 +520,12 @@ export class GalleryGridComponent
     this.scrollFrame = window.requestAnimationFrame((): void => {
       this.scrollFrame = null;
       this.renderVisibleLines();
-      if (Config.Gallery.enableOnScrollThumbnailPrioritising === true) {
-        for (const pc of this.photoComponents()) {
-          if (pc.ScrollListener) {
-            pc.onScroll();
-          }
+      const prioritise = Config.Gallery.enableOnScrollThumbnailPrioritising === true;
+      for (const pc of this.photoComponents()) {
+        if (prioritise && pc.ScrollListener) {
+          pc.onScroll();
         }
+        pc.retryFailedThumbnail();
       }
     });
   }

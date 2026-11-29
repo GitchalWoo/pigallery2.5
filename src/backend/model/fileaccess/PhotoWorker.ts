@@ -4,12 +4,41 @@ import {Logger} from '../../Logger';
 import {FFmpegCommand, FFmpegFactory} from '../FFmpegFactory';
 import {promises as fsp} from 'node:fs';
 import * as path from 'node:path';
+import * as crypto from 'node:crypto';
 import * as exifr from 'exifr';
 import {ExtensionDecorator} from '../extension/ExtensionDecorator';
 
 const RAW_EXTENSIONS = new Set(['.cr2', '.cr3', '.arw', '.nef', '.nrw', '.orf', '.rw2', '.pef', '.raf']);
 
 sharp.cache(false);
+
+/**
+ * Limits for decoding an animated GIF/WebP (FI3): above either one, only the first frame is rendered.
+ * Sharp decodes every frame of an animation at once, so a long or large one can take a lot of memory and time.
+ */
+export const MAX_ANIMATION_FRAMES = 100;
+export const MAX_ANIMATION_PIXELS = 32_000_000; // width x frame height x frames
+
+/**
+ * Lets `write` create the file under a temporary name next to `outPath` and moves it into place only when it succeeded.
+ * A failed or interrupted render then leaves no partial file that later requests would serve as the cached derivative.
+ */
+export async function writeAtomically(outPath: string, write: (tmpPath: string) => Promise<void>): Promise<void> {
+  const ext = path.extname(outPath);
+  const tmpPath = path.join(
+    path.dirname(outPath),
+    '.' + path.basename(outPath, ext) + '.' + crypto.randomBytes(6).toString('hex') + '.tmp' + ext
+  );
+  try {
+    await write(tmpPath);
+    await fsp.rename(tmpPath, outPath);
+  } catch (err) {
+    await fsp.rm(tmpPath, {force: true}).catch((): void => {
+      // the render error matters, not the cleanup
+    });
+    throw err;
+  }
+}
 
 export class PhotoWorker {
   private static videoRenderer: ((input: MediaRendererInput) => Promise<void>) | null = null;
@@ -74,7 +103,7 @@ export interface SvgRendererInput extends RendererInput {
 export class VideoRendererFactory {
   public static build(): (input: MediaRendererInput) => Promise<void> {
     const ffmpeg = FFmpegFactory.get();
-    return (input: MediaRendererInput): Promise<void> => {
+    const render = (input: MediaRendererInput): Promise<void> => {
       return new Promise((resolve, reject): void => {
         Logger.silly('[FFmpeg] rendering thumbnail: ' + input.mediaPath);
 
@@ -132,6 +161,12 @@ export class VideoRendererFactory {
           }
         }).catch((err: unknown) => reject(new Error('[FFmpeg] ' + String(err), {cause: err})));
       });
+    };
+    return (input: MediaRendererInput): Promise<void> => {
+      if (!input.outPath) {
+        return render(input);
+      }
+      return writeAtomically(input.outPath, (tmpPath) => render({...input, outPath: tmpPath}));
     };
   }
 }
@@ -352,6 +387,31 @@ export class ImageRendererFactory {
     return preview ? preview.buffer : null;
   }
 
+  /**
+   * Tells from the header (no pixels decoded) if an image has more than one frame
+   * and is small enough to decode all of them: see MAX_ANIMATION_FRAMES and MAX_ANIMATION_PIXELS.
+   */
+  public static async isAnimationWithinLimits(mediaPath: string, sharpOptions: SharpOptions = {}): Promise<boolean> {
+    let metadata: Metadata;
+    try {
+      metadata = await sharp(mediaPath, {...sharpOptions, animated: false, pages: 1}).metadata();
+    } catch (e) {
+      Logger.debug('[SharpRenderer] Can not read the frames of ' + mediaPath + ': ' + String(e));
+      return false;
+    }
+    const frames = metadata.pages ?? 1;
+    if (frames <= 1) {
+      return false;
+    }
+    const pixels = (metadata.width ?? 0) * (metadata.height ?? 0) * frames;
+    if (frames > MAX_ANIMATION_FRAMES || pixels > MAX_ANIMATION_PIXELS) {
+      Logger.debug('[SharpRenderer] Rendering only the first frame of ' + mediaPath + ': ' +
+        frames + ' frames, ' + pixels + ' pixels');
+      return false;
+    }
+    return true;
+  }
+
   @ExtensionDecorator(e => e.gallery.ImageRenderer.render)
   public static async render(input: MediaRendererInput | SvgRendererInput, dryRun = false): Promise<void> {
 
@@ -385,11 +445,12 @@ export class ImageRendererFactory {
         }
       }
       if (!image) {
-        image = sharp(mediaPath, {
-          failOn: 'none',
-          animated: (input as MediaRendererInput).animate,
-          ...((input as MediaRendererInput).sharpOptions || {})
-        });
+        const sharpOptions: SharpOptions = {failOn: 'none', ...((input as MediaRendererInput).sharpOptions || {})};
+        // `pages` would override `animated`; the frame limit decides instead
+        delete sharpOptions.pages;
+        sharpOptions.animated = (input as MediaRendererInput).animate === true &&
+          await ImageRendererFactory.isAnimationWithinLimits(mediaPath, sharpOptions);
+        image = sharp(mediaPath, sharpOptions);
         image.rotate();
       }
     } else {
@@ -476,7 +537,9 @@ export class ImageRendererFactory {
       throw new Error('No output path to render to');
     }
     try {
-      await processedImg.toFile(input.outPath);
+      await writeAtomically(input.outPath, async (tmpPath) => {
+        await processedImg.toFile(tmpPath);
+      });
     } catch (err) {
       if (previewExtractError) {
         Logger.error('[SharpRenderer] Error rendering photo with raw preview extraction failure:', previewExtractError);

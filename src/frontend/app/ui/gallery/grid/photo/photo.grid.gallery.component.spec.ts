@@ -240,6 +240,71 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
     expect(loadingComp.querySelector('.static')).not.toBeNull();
   });
 
+  describe('retrying a failed thumbnail (FI3)', () => {
+    let inView: boolean;
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('gridMedia', makeGridMedia());
+      mockThumbnailService.mockThumbnail.Available = false;
+      mockThumbnailService.mockThumbnail.Error = true;
+      mockThumbnailService.mockThumbnail.retry = vi.fn(() => {
+        mockThumbnailService.mockThumbnail.Error = false;
+        return true;
+      });
+      fixture.detectChanges();
+      inView = true;
+      vi.spyOn(component, 'isInView').mockImplementation(() => inView);
+    });
+
+    it('does not retry while the tile stays in view', () => {
+      component.retryFailedThumbnail();
+      component.retryFailedThumbnail();
+
+      expect(mockThumbnailService.mockThumbnail.retry).not.toHaveBeenCalled();
+      expect(component.hasError).toBe(true);
+    });
+
+    it('retries when the tile comes back into view', () => {
+      component.retryFailedThumbnail();
+      inView = false;
+      component.retryFailedThumbnail();
+      expect(mockThumbnailService.mockThumbnail.retry).not.toHaveBeenCalled();
+
+      inView = true;
+      component.retryFailedThumbnail();
+      fixture.detectChanges();
+
+      expect(mockThumbnailService.mockThumbnail.retry).toHaveBeenCalledTimes(1);
+      expect(component.hasError).toBe(false);
+      expect(fixture.nativeElement.querySelector('app-gallery-grid-photo-loading .sk-cube-grid.animate')).not.toBeNull();
+    });
+
+    it('leaves a tile alone once the thumbnail refuses another retry', () => {
+      mockThumbnailService.mockThumbnail.retry = vi.fn(() => false);
+      inView = false;
+      component.retryFailedThumbnail();
+      inView = true;
+      component.retryFailedThumbnail();
+      inView = false;
+      component.retryFailedThumbnail();
+      inView = true;
+      component.retryFailedThumbnail();
+
+      expect(mockThumbnailService.mockThumbnail.retry).toHaveBeenCalledTimes(2);
+      expect(component.hasError).toBe(true);
+    });
+
+    it('does nothing for a thumbnail without an error', () => {
+      mockThumbnailService.mockThumbnail.Error = false;
+      inView = false;
+      component.retryFailedThumbnail();
+      inView = true;
+      component.retryFailedThumbnail();
+
+      expect(mockThumbnailService.mockThumbnail.retry).not.toHaveBeenCalled();
+    });
+  });
+
   it('should clear local image error when thumbnail receives a new source via OnLoad', () => {
     fixture.componentRef.setInput('gridMedia', makeGridMedia());
     mockThumbnailService.mockThumbnail.Available = true;
