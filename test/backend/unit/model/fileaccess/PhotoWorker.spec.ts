@@ -100,8 +100,8 @@ describe('PhotoWorker Video Rendering', () => {
         animate: false,
       });
       expect.fail('Should have failed');
-    } catch (err: any) {
-      expect(err.toString()).to.include('[FFmpeg]');
+    } catch (err) {
+      expect(err).to.be.instanceOf(Error).and.have.property('message').that.includes('[FFmpeg]');
     }
   });
 });

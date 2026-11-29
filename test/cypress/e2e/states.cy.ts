@@ -91,7 +91,7 @@ describe('Loading, empty and error states', () => {
     cy.get('#toast-container .toast-message').should('be.visible').should($message => {
       const message = $message[0];
       expect(message.scrollHeight).to.be.greaterThan(message.clientHeight);
-      expect(message.ownerDocument.defaultView.getComputedStyle(message).overflowY).to.equal('auto');
+      expect(message.ownerDocument.defaultView!.getComputedStyle(message).overflowY).to.equal('auto');
     });
     cy.get('#toast-container .toast-close-button').click();
     cy.get('#toast-container .toast-message').should('not.exist');

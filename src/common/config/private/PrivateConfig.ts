@@ -39,7 +39,7 @@ declare let $localize: (s: TemplateStringsArray) => string;
 if (typeof $localize === 'undefined') {
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
   // @ts-ignore
-  global.$localize = (s) => s;
+  global.$localize = (s: TemplateStringsArray) => s;
 }
 
 
@@ -228,7 +228,7 @@ export class UserConfig {
       {
         priority: ConfigPriority.underTheHood,
         relevant: () => false // never render this on UI. Only used to indicate that encryption is done.
-      } as TAGS,
+      },
   })
   encrypted!: boolean; // loaded from the config
 
@@ -255,7 +255,7 @@ export class ServerDataBaseConfig {
         priority: ConfigPriority.advanced,
         uiResetNeeded: {db: true},
         githubIssue: 573
-      } as TAGS,
+      },
     description: $localize`SQLite is recommended.`
   })
   type: DatabaseType = DatabaseType.sqlite;
@@ -309,7 +309,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       uiWarning: (value: unknown) => typeof value === 'string' && /^http:\/\//i.test(value.trim())
         ? $localize`An HTTP issuer sends login traffic without encryption. Use it only for local testing.`
         : undefined
-    } as TAGS,
+    },
     description: $localize`OIDC provider Issuer URL`
   })
   issuerUrl: string = '';
@@ -333,7 +333,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       uiOptional:true,
       relevant: (c: ServerUserOIDCConfig) => c.enabled,
       uiResetNeeded: {server: true}
-    } as TAGS
+    }
   })
   clientSecret: string = '';
 
@@ -409,7 +409,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       priority: ConfigPriority.advanced,
       // LimitedGuest is reserved for sharing users
       uiOptions: [UserRoles.Guest, UserRoles.User, UserRoles.Admin, UserRoles.Developer]
-    } as TAGS,
+    },
     constraint: {
       // undefined: the frontend can see this server-only property without its value
       // (when the PrivateConfig module is loaded before the client config is built); there is nothing to check
@@ -438,7 +438,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       relevant: (c: ServerUserOIDCConfig) => c.enabled && c.strictSecurity,
       priority: ConfigPriority.advanced,
       uiOptions: [UserRoles.Guest, UserRoles.User]
-    } as TAGS,
+    },
     constraint: {
       assert: (v: UserRoles) => v === undefined || v === UserRoles.Guest || v === UserRoles.User,
       assertReason: 'Users.oidc.strictLinkMaxRole should be Guest or User.',
@@ -510,7 +510,7 @@ export class ServerUserConfig extends ClientUserConfig {
         uiResetNeeded: {server: true},
         uiOptional: true,
         githubIssue: 575
-      } as TAGS,
+      },
     description: $localize`Creates these users in the DB during startup if they do not exist. If a user with this name exist, it won't be overwritten, even if the role is different.`,
   })
   enforcedUsers: UserConfig[] = [];
@@ -678,7 +678,7 @@ export class ServerGPXCompressingConfig extends ClientGPXCompressingConfig {
         priority: ConfigPriority.underTheHood,
         unit: 'm',
         uiDisabled: (sc: ServerGPXCompressingConfig, c: ServerConfig) => !c.Map.enabled || !sc.enabled || !c.MetaFile.gpx
-      } as TAGS,
+      },
     description: $localize`Filters out entry that are closer than this to each other in meters.`
   })
   minDistance: number = 5;
@@ -690,7 +690,7 @@ export class ServerGPXCompressingConfig extends ClientGPXCompressingConfig {
         priority: ConfigPriority.underTheHood,
         unit: 'm',
         uiDisabled: (sc: ServerGPXCompressingConfig, c: ServerConfig) => !c.Map.enabled || !sc.enabled || !c.MetaFile.gpx
-      } as TAGS,
+      },
     description: $localize`Filters out entry that would fall on the line if we would just connect the previous and the next points. This setting sets the sensitivity for that (higher number, more points are filtered).`
   })
   maxMiddleDeviance: number = 5;
@@ -702,7 +702,7 @@ export class ServerGPXCompressingConfig extends ClientGPXCompressingConfig {
         priority: ConfigPriority.underTheHood,
         unit: 'ms',
         uiDisabled: (sc: ServerGPXCompressingConfig, c: ServerConfig) => !c.Map.enabled || !sc.enabled || !c.MetaFile.gpx
-      } as TAGS,
+      },
     description: $localize`Filters out entry that are closer than this in time in milliseconds.`
   })
   minTimeDistance: number = 5000;
@@ -717,12 +717,12 @@ export class ServerMetaFileConfig extends ClientMetaFileConfig {
         priority: ConfigPriority.advanced,
         uiJob: [{
           job: DefaultsJobs[DefaultsJobs['GPX Compression']],
-          relevant: (c) => c.MetaFile.GPXCompressing.enabled
+          relevant: (c: ServerConfig) => c.MetaFile.GPXCompressing.enabled
         }, {
           job: DefaultsJobs[DefaultsJobs['Delete Compressed GPX']],
-          relevant: (c) => c.MetaFile.GPXCompressing.enabled
+          relevant: (c: ServerConfig) => c.MetaFile.GPXCompressing.enabled
         }]
-      } as TAGS
+      }
   })
   override GPXCompressing: ServerGPXCompressingConfig = new ServerGPXCompressingConfig();
 }
@@ -737,7 +737,7 @@ export class ServerSharingConfig extends ClientSharingConfig {
         name: $localize`Update timeout`,
         priority: ConfigPriority.underTheHood,
         unit: 'ms'
-      } as TAGS,
+      },
     description: $localize`After creating a sharing link, it can be updated for this long.`
   })
   updateTimeout: number = 1000 * 60 * 5;
@@ -752,7 +752,7 @@ export class ServerIndexingConfig {
         name: $localize`Index cache timeout`,
         priority: ConfigPriority.underTheHood,
         unit: 'ms'
-      } as TAGS,
+      },
     description: $localize`If there was no indexing in this time, it reindexes. (skipped if indexes are in DB and sensitivity is low).`
   })
   cachedFolderTimeout: number = 1000 * 60 * 60; // Do not rescans the folder if seems ok
@@ -775,7 +775,7 @@ export class ServerIndexingConfig {
         uiResetNeeded: {server: true, db: true},
         uiOptional: true,
         uiAllowSpaces: true
-      } as TAGS,
+      },
     description: $localize`Skip folders by name or path. Names match anywhere, ignore case, and support '*' and '?'. Paths are case-sensitive: 'a/b' is relative to the gallery root and '/a/b' is absolute.`,
   })
   excludeFolderList: string[] = ['.Trash-1000', '.dtrash', '$RECYCLE.BIN'];
@@ -788,7 +788,7 @@ export class ServerIndexingConfig {
         uiResetNeeded: {server: true, db: true},
         uiOptional: true,
         hint: $localize`.ignore;.pg2ignore`
-      } as TAGS,
+      },
     description: $localize`Skip folders containing a marker file with any of these names.`,
   })
   excludeFileList: string[] = [];
@@ -801,7 +801,7 @@ export class ServerIndexingConfig {
         uiResetNeeded: {server: true, db: true},
         uiOptional: true,
         hint: $localize`.*;*.rm`
-      } as TAGS,
+      },
     description: $localize`Skip files by name. Patterns ignore case and support '*' and '?'. Separate patterns with ';', for example '._*;*.rm'.`,
   })
   excludeFilenameList: string[] = [];
@@ -1150,7 +1150,7 @@ export class VideoTranscodingConfig {
       hint: '-option1; -option2 param2; -option3; -option4 param4',
       githubIssue: 592,
       uiAllowSpaces: true
-    } as TAGS,
+    },
     description: $localize`It will be sent to ffmpeg as it is, as custom input options.`,
   })
   customInputOptions: string[] = [];
@@ -1198,7 +1198,7 @@ export class ServerAlbumCoverConfig {
     constraint: {
       assert: (v: ClientSortingConfig[], _c: ServerConfig) => {
         // random should stand on its own
-        return !Array.isArray(v) || v.filter((s) => s.method == SortByTypes.Random).length == 0 || v.length == 1;
+        return !Array.isArray(v) || v.filter((s) => s.method === Number(SortByTypes.Random)).length == 0 || v.length == 1;
       },
       assertReason: 'Albums.Cover.Sorting config error: Random should stand on its own. You can\'t combine random with other sorting methods.',
     },
@@ -1244,9 +1244,9 @@ export class ServerMediaConfig extends ClientMediaConfig {
       uiJob: [
         {
           job: DefaultsJobs[DefaultsJobs['Video Converting']],
-          relevant: (c) => c.Media.Video.enabled
+          relevant: (c: ServerConfig) => c.Media.Video.enabled
         }]
-    } as TAGS,
+    },
     description: $localize`Video support uses ffmpeg. ffmpeg and ffprobe binaries need to be available in the PATH or the @ffmpeg-installer/ffmpeg and @ffprobe-installer/ffprobe optional node packages need to be installed.`
   })
   override Video: ServerVideoConfig = new ServerVideoConfig();
@@ -1256,7 +1256,7 @@ export class ServerMediaConfig extends ClientMediaConfig {
       uiIcon: 'ionCameraOutline',
       priority: ConfigPriority.advanced,
       uiJob: [{job: DefaultsJobs[DefaultsJobs['Photo Converting']]}]
-    } as TAGS
+    }
   })
   override Photo: ServerPhotoConfig = new ServerPhotoConfig();
 }
@@ -1396,7 +1396,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Server`,
       uiIcon: 'ionCloudOutline'
-    } as TAGS,
+    },
   })
   override Server: ServerServiceConfig = new ServerServiceConfig();
 
@@ -1404,7 +1404,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Database`,
       uiIcon: 'ionServerOutline'
-    } as TAGS
+    }
   })
   Database: ServerDataBaseConfig = new ServerDataBaseConfig();
 
@@ -1412,7 +1412,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Users`,
       uiIcon: 'ionPersonOutline'
-    } as TAGS,
+    },
   })
   override Users: ServerUserConfig = new ServerUserConfig();
 
@@ -1428,7 +1428,7 @@ export class ServerConfig extends ClientConfig {
           job: DefaultsJobs[DefaultsJobs['Gallery Reset']],
           hideProgress: true
         }]
-    } as TAGS
+    }
   })
   Indexing: ServerIndexingConfig = new ServerIndexingConfig();
 
@@ -1436,7 +1436,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Media`,
       uiIcon: 'ionImagesOutline'
-    } as TAGS,
+    },
   })
   override Media: ServerMediaConfig = new ServerMediaConfig();
 
@@ -1444,7 +1444,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Meta file`,
       uiIcon: 'ionDocumentOutline'
-    } as TAGS,
+    },
   })
   override MetaFile: ServerMetaFileConfig = new ServerMetaFileConfig();
 
@@ -1460,7 +1460,7 @@ export class ServerConfig extends ClientConfig {
           job: DefaultsJobs[DefaultsJobs['Album Cover Reset']],
           hideProgress: true
         }]
-    } as TAGS,
+    },
     description: $localize`Specify a search query and sorting that the app can use to pick the best photo for an album and folder cover. There is no way to manually pick folder and album cover in the app. You can tag some of your photos with 'cover' and set that as search query or rate them to 5 and set sorting to descending by rating.`
   })
   AlbumCover: ServerAlbumCoverConfig = new ServerAlbumCoverConfig();
@@ -1469,7 +1469,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Sharing`,
       uiIcon: 'ionShareSocialOutline'
-    } as TAGS,
+    },
   })
   override Sharing: ServerSharingConfig = new ServerSharingConfig();
 
@@ -1477,7 +1477,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Duplicates`,
       uiIcon: 'ionCopyOutline'
-    } as TAGS
+    }
   })
   Duplicates: ServerDuplicatesConfig = new ServerDuplicatesConfig();
 
@@ -1486,7 +1486,7 @@ export class ServerConfig extends ClientConfig {
       name: $localize`Messaging`,
       uiIcon: 'ionChatboxOutline',
       githubIssue: 683
-    } as TAGS,
+    },
     description: $localize`The App can send messages (like photos on the same day a year ago. aka: "Top Pick"). Here you can configure the delivery method.`
   })
   Messaging: MessagingConfig = new MessagingConfig();
@@ -1496,7 +1496,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Extensions`,
       uiIcon: 'ionExtensionPuzzleOutline'
-    } as TAGS
+    }
   })
   override Extensions: ServerExtensionsConfig = new ServerExtensionsConfig();
 
@@ -1504,7 +1504,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Upload`,
       uiIcon: 'ionCloudUploadOutline'
-    } as TAGS
+    }
   })
   override Upload: ServerUploadConfig = new ServerUploadConfig();
 
@@ -1512,7 +1512,7 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Jobs`,
       uiIcon: 'ionPlayOutline'
-    } as TAGS
+    }
   })
   Jobs: ServerJobConfig = new ServerJobConfig();
 }

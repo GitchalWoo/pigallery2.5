@@ -107,7 +107,8 @@ export class UploadMWs {
       activeUploads = Math.max(0, activeUploads - 1);
     };
 
-    upload(req, res, async (err: unknown) => {
+    // multer calls back without awaiting: an error of the async part goes to next()
+    upload(req, res, (err: unknown) => void (async (): Promise<void> => {
       let error: ErrorDTO | undefined;
       let tooLarge = false;
       try {
@@ -150,7 +151,7 @@ export class UploadMWs {
         return;
       }
       return next(error);
-    });
+    })().catch(next));
   }
 
   private static async removeTempFiles(files: UploadedFile[]): Promise<void> {

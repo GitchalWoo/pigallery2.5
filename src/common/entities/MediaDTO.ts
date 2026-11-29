@@ -1,5 +1,5 @@
 import {DirectoryPathDTO} from './DirectoryDTO';
-import {PhotoDTO} from './PhotoDTO';
+import type {PhotoMetadata} from './PhotoDTO';
 import {FileDTO} from './FileDTO';
 import {SupportedFormats} from '../SupportedFormats';
 import {Utils} from '../Utils';
@@ -47,7 +47,7 @@ export interface MediaDimension {
 
 export const MediaDTOUtils = {
   hasPositionData: (media: MediaDTO): boolean => {
-    const position = (media as PhotoDTO).metadata.positionData;
+    const position = (media.metadata as PhotoMetadata).positionData;
     return (
         !!position &&
         !!(

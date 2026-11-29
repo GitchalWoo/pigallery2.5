@@ -406,7 +406,7 @@ export class GalleryMWs {
       return next(
         new ErrorDTO(
           ErrorCodes.PATH_ERROR,
-          'no such file:' + req.params['mediaPath'],
+          'no such file:' + String(req.params['mediaPath']),
           'can\'t find file: ' + fullMediaPath
         )
       );

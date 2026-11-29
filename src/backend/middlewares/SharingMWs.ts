@@ -1,5 +1,5 @@
 import {NextFunction, Request, Response} from 'express';
-import {CreateSharingDTO, PublicSharingDTO, UpdateSharingDTO} from '../../common/entities/SharingDTO';
+import {CreateSharingDTO, UpdateSharingDTO} from '../../common/entities/SharingDTO';
 import {ObjectManagers} from '../model/ObjectManagers';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {Config} from '../../common/config/private/Config';
@@ -19,7 +19,7 @@ export class SharingMWs {
       value: directoryName,
       matchType: TextSearchQueryMatchTypes.exact_match,
       negate: false
-    } as DirectorySearch;
+    };
   }
 
   public static async getSharing(
@@ -69,7 +69,7 @@ export class SharingMWs {
         {
           sharingKey: sharing.sharingKey,
           passwordProtected: Config.Sharing.passwordRequired || (typeof sharing.password === 'string' && sharing.password !== '')
-        } as PublicSharingDTO;
+        };
 
       return next();
     } catch (err) {
@@ -93,15 +93,12 @@ export class SharingMWs {
       if (Config.Sharing.enabled === false) {
         return next();
       }
-      if (
-        typeof req.body === 'undefined' ||
-        typeof req.body.createSharing === 'undefined'
-      ) {
+      const createSharing = (req.body as { createSharing?: CreateSharingDTO } | undefined)?.createSharing;
+      if (typeof createSharing === 'undefined') {
         return next(
           new ErrorDTO(ErrorCodes.INPUT_ERROR, 'createSharing filed is missing')
         );
       }
-      const createSharing: CreateSharingDTO = req.body.createSharing;
 
       if (Config.Sharing.passwordRequired && !createSharing.password) {
 
@@ -194,15 +191,12 @@ export class SharingMWs {
       if (Config.Sharing.enabled === false) {
         return next();
       }
-      if (
-        typeof req.body === 'undefined' ||
-        typeof req.body.updateSharing === 'undefined'
-      ) {
+      const updateSharing = (req.body as { updateSharing?: CreateSharingDTO } | undefined)?.updateSharing;
+      if (typeof updateSharing === 'undefined') {
         return next(
           new ErrorDTO(ErrorCodes.INPUT_ERROR, 'updateSharing filed is missing')
         );
       }
-      const updateSharing: CreateSharingDTO = req.body.updateSharing;
       const sharingId = updateSharing?.id;
       if (sharingId === undefined || !Number.isInteger(sharingId) || sharingId < 1 || sharingId > 0xffffffff) {
         res.status(400);

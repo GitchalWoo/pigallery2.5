@@ -46,12 +46,9 @@ export class PublicRouter {
   public static route(app: Express): void {
     const setLocale = (req: Request, res: Response, next: NextFunction) => {
       let selectedLocale = req.locale;
-      if (req.cookies && req.cookies[CookieNames.lang]) {
-        if (
-          (Config.Server.languages ?? []).indexOf(req.cookies[CookieNames.lang]) !== -1
-        ) {
-          selectedLocale = req.cookies[CookieNames.lang];
-        }
+      const language: unknown = req.cookies?.[CookieNames.lang];
+      if (typeof language === 'string' && (Config.Server.languages ?? []).includes(language)) {
+        selectedLocale = language;
       }
       if (!selectedLocale) {
         const match = typeof req.acceptsLanguages === 'function' ? req.acceptsLanguages(Config.Server.languages ?? []) : 'en';
@@ -175,7 +172,7 @@ export class PublicRouter {
       });
     });
 
-    const getIcon = (theme: 'auto' | string | null = null, paddingPercent = 0, size?: number): string => {
+    const getIcon = (theme: string | null = null, paddingPercent = 0, size?: number): string => {
       const vBs = (Config.Server.svgIcon.viewBox || '').split(' ').slice(0, 4).map(s => parseFloat(s));
       vBs[0] = vBs[0] || 0;
       vBs[1] = vBs[1] || 0;

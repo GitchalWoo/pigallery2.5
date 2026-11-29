@@ -189,10 +189,10 @@ export class SearchManager {
 
       q.orderBy('media.metadata.keywords', 'ASC')
         .limit(SearchManager.AUTOCOMPLETE_CANDIDATE_LIMIT);
-      (await q.getRawMany())
+      (await q.getRawMany<{metadataKeywords: string}>())
         .map(
           (r): string[] =>
-            (r.metadataKeywords as string).split(',') as string[]
+            r.metadataKeywords.split(',')
         )
         .forEach((keywords): void => {
           acList.push(
@@ -230,7 +230,7 @@ export class SearchManager {
                 Config.Search.AutoComplete.ItemsPerCategory.person
               )
               .orderBy('cache.count', 'DESC')
-              .getRawMany()
+              .getRawMany<{name: string}>()
           ).map((r) => r.name),
           SearchQueryTypes.person
         )
@@ -279,12 +279,12 @@ export class SearchManager {
         .limit(SearchManager.AUTOCOMPLETE_CANDIDATE_LIMIT);
       (
 
-        await q.getRawMany()
+        await q.getRawMany<{city: string | null; country: string | null; state: string | null}>()
       )
         .filter((pm): boolean => !!pm)
         .map(
           (pm): string[] =>
-            [pm.city || '', pm.country || '', pm.state || ''] as string[]
+            [pm.city || '', pm.country || '', pm.state || '']
         )
         .forEach((positions): void => {
           acList.push(
@@ -327,7 +327,7 @@ export class SearchManager {
       partialResult.push(
         this.encapsulateAutoComplete(
           (
-            await q.getRawMany()
+            await q.getRawMany<{name: string}>()
           ).map((r) => r.name),
           SearchQueryTypes.file_name
         )
@@ -358,7 +358,7 @@ export class SearchManager {
       partialResult.push(
         this.encapsulateAutoComplete(
           (
-            await q.getRawMany()
+            await q.getRawMany<{caption: string}>()
           ).map((r) => r.caption),
           SearchQueryTypes.caption
         )
@@ -389,7 +389,7 @@ export class SearchManager {
       partialResult.push(
         this.encapsulateAutoComplete(
           (
-            await q.getRawMany()
+            await q.getRawMany<{title: string}>()
           ).map((r) => r.title),
           SearchQueryTypes.title
         )
@@ -491,7 +491,7 @@ export class SearchManager {
           .getRepository(FileEntity)
           .createQueryBuilder('file')
           .select(['file', ...this.DIRECTORY_SELECT])
-          .where(`file.directoryId IN(${dIds})`)
+          .where(`file.directoryId IN(${dIds.join(',')})`)
           .leftJoin('file.directory', 'directory')
           .getMany();
       }
@@ -526,7 +526,7 @@ export class SearchManager {
         // setting covers
         if (result.directories) {
           for (const item of result.directories) {
-            await ObjectManagers.getInstance().GalleryManager.fillCacheForSubDir(connection, session, item as DirectoryEntity);
+            await ObjectManagers.getInstance().GalleryManager.fillCacheForSubDir(connection, session, item);
           }
         }
         // do not show empty directories in search results
@@ -1024,7 +1024,7 @@ export class SearchManager {
     return new Brackets((q: WhereExpressionBuilder) => {
       const convertGlobToLike = (str: string): string => {
         // Match either an escaped character \\(.) or any unescaped SQL/glob special character
-        return str.replace(/\\(.)|([*?%_])/g, (_, escaped, special) => {
+        return str.replace(/\\(.)|([*?%_])/g, (_, escaped?: string, special?: string) => {
           if (escaped) {
             if (escaped === '*' || escaped === '?') {
               return escaped;

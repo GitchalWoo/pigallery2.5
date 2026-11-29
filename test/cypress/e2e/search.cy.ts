@@ -44,7 +44,7 @@ describe('Search', () => {
       const input = $input[0] as HTMLInputElement;
       input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
       // the browser's implicit submission of a form by Enter
-      input.form.requestSubmit();
+      input.form!.requestSubmit();
     });
   };
 

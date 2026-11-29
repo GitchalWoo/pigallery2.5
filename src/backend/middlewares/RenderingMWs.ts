@@ -8,7 +8,6 @@ import {Logger} from '../Logger';
 import {ResponseSharingDTO} from '../../common/entities/SharingDTO';
 import {Utils} from '../../common/Utils';
 import {LoggerRouter} from '../routes/LoggerRouter';
-import {TAGS} from '../../common/config/public/ClientConfig';
 import {ExtensionConfigWrapper} from '../model/extension/ExtensionConfigWrapper';
 import {SharingEntity} from '../model/database/enitites/SharingEntity';
 import type {UserEntity} from '../model/database/enitites/UserEntity';
@@ -148,8 +147,8 @@ export class RenderingMWs {
     const originalConfJSON = JSON.parse(JSON.stringify(originalConf.toJSON({
       attachState: true,
       attachVolatile: true,
-      skipTags: {secret: true} as TAGS
-    }) as PrivateConfigClass));
+      skipTags: {secret: true}
+    }))) as PrivateConfigClass;
 
     const message = new Message<PrivateConfigClass>(
       null,
@@ -182,7 +181,7 @@ export class RenderingMWs {
     // A second response can't be sent. Do not raise an "unknown server error" for the failed attempt.
     if (res.headersSent) {
       Logger.warn('[RenderingMWs]', 'Error after the response was sent:', req.method,
-        LoggerRouter.sanitizeUrl(req.originalUrl), (err as Error)?.message ?? String(err));
+        LoggerRouter.sanitizeUrl(req.originalUrl), (err)?.message ?? String(err));
       // the client must not take a cut-off response for a complete one
       if (!res.writableEnded) {
         res.destroy();

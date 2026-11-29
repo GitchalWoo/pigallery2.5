@@ -17,8 +17,8 @@ describe('Login', () => {
     }).as('getContent');
     cy.get('form#form button[type="submit"]').click();
     cy.wait('@getContent').then((interception) => {
-      expect(interception.response.statusCode).to.eq(200);
-      assert.isNotNull(interception.response.body, '1st API call has data');
+      expect(interception.response!.statusCode).to.eq(200);
+      assert.isNotNull(interception.response!.body, '1st API call has data');
     });
     cy.location('pathname').should('include', '/gallery');
   });

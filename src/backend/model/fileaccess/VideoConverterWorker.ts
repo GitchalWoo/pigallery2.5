@@ -61,7 +61,7 @@ export class VideoConverterWorker {
             resolve();
           })
           .on('error', (e: unknown) => {
-            reject('[FFmpeg] ' + String(e) + ' executed: ' + executedCmd);
+            reject(new Error('[FFmpeg] ' + String(e) + ' executed: ' + executedCmd, {cause: e}));
           })
           .on('stderr', function(line: string) {
             // Although this is under `stderr` event, all of ffmpeg output come here.

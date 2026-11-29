@@ -134,7 +134,7 @@ export class OIDCAuthService {
       if (existingUserByName) {
         // AUD2 sets the upper bound for name-based linking in both modes.
         const maxRole = strict ? Math.min(Config.Users.oidc.strictLinkMaxRole, UserRoles.User) : UserRoles.User;
-        if (existingUserByName.role > maxRole) {
+        if (Number(existingUserByName.role) > maxRole) {
           throw new ErrorDTO(
             ErrorCodes.NOT_AUTHORISED,
             'The user role does not allow automatic OIDC linking.'

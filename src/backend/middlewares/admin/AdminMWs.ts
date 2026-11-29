@@ -1,7 +1,6 @@
 import {NextFunction, Request, Response} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ObjectManagers} from '../../model/ObjectManagers';
-import {StatisticDTO} from '../../../common/entities/settings/StatisticDTO';
 import {MessengerRepository} from '../../model/messenger/MessengerRepository';
 import {JobStartDTO} from '../../../common/entities/job/JobDTO';
 
@@ -23,7 +22,7 @@ export class AdminMWs {
         videos: await galleryManager.countVideos(),
         diskUsage: await galleryManager.countMediaSize(),
         persons: await personManager.countFaces(),
-      } as StatisticDTO;
+      };
       return next();
     } catch (err) {
       if (err instanceof Error) {
@@ -82,7 +81,7 @@ export class AdminMWs {
   ): Promise<void> {
     try {
       const id = req.params['id'] as string;
-      const jobStart: JobStartDTO = req.body ?? {};
+      const jobStart = (req.body ?? {}) as JobStartDTO;
       const JobConfig: Record<string, unknown> = jobStart.config ?? {};
       const soloRun: boolean = jobStart.soloRun;
       const allowParallelRun: boolean = jobStart.allowParallelRun;

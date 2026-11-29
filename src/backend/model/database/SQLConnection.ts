@@ -240,10 +240,10 @@ export class SQLConnection {
     let currentTables: string[];
 
     if (Config.Database.type === DatabaseType.sqlite) {
-      currentTables = (await conn.query('SELECT name FROM sqlite_master  WHERE type=\'table\''))
+      currentTables = (await conn.query<{name: string}[]>('SELECT name FROM sqlite_master  WHERE type=\'table\''))
         .map((r: { name: string }) => r.name);
     } else {
-      currentTables = (await conn.query(`SELECT table_name
+      currentTables = (await conn.query<{table_name: string}[]>(`SELECT table_name
                                          FROM information_schema.tables ` +
         `WHERE table_schema = '${SQLConnection.getMySQLConfig(Config.Database).database}'`))
         .map((r: { table_name: string }) => r.table_name);
@@ -269,8 +269,8 @@ export class SQLConnection {
     try {
       return await initialize(options);
     } catch (e) {
-      if (e && typeof e === 'object' && 'sqlMessage' in e && e.sqlMessage === 'Unknown database \'' + options.database + '\'') {
-        Logger.debug(LOG_TAG, 'creating database: ' + options.database);
+      if (e && typeof e === 'object' && 'sqlMessage' in e && e.sqlMessage === 'Unknown database \'' + String(options.database) + '\'') {
+        Logger.debug(LOG_TAG, 'creating database: ' + String(options.database));
         const tmpOption = Utils.clone(options);
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
@@ -278,7 +278,7 @@ export class SQLConnection {
         const tmpConn = await initialize(tmpOption);
         try {
           await tmpConn.query(
-            'CREATE DATABASE IF NOT EXISTS ' + options.database
+            'CREATE DATABASE IF NOT EXISTS ' + String(options.database)
           );
         } finally {
           await tmpConn.destroy();

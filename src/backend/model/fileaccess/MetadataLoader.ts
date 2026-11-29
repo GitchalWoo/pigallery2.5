@@ -18,7 +18,7 @@ import {DateTags} from './MetadataCreationDate';
 import {ProjectPath} from '../../ProjectPath';
 import {SafePath} from './SafePath';
 
-const {imageSizeFromFile} = require('image-size/fromFile');
+const {imageSizeFromFile} = require('image-size/fromFile') as typeof import('image-size/fromFile');
 const LOG_TAG = '[MetadataLoader]';
 
 interface ExifFaceArea {
@@ -94,9 +94,18 @@ sharp.cache(false);
 // exifr (unmaintained) leaves its FileHandle open whenever reading or parsing throws (e.g. on an empty file).
 // Node 26 turns a FileHandle that the garbage collector closes into an uncaught error that crashes the app (#1408),
 // so it gets closed on every error here and in MetadataLoader.parseExif().
-const ExifrFsReader = exifr.fileReaders.get('fs');
+interface ExifrFsReaderInstance {
+  read(): Promise<void>;
+  open(): Promise<void>;
+  close(): Promise<void>;
+  fh?: fs.promises.FileHandle;
+  fs: typeof fs.promises;
+  input: string;
+  size: number;
+}
+const ExifrFsReader = exifr.fileReaders.get('fs') as new (...args: unknown[]) => ExifrFsReaderInstance;
 exifr.fileReaders.set('fs', class extends ExifrFsReader {
-  async read(): Promise<void> {
+  override async read(): Promise<void> {
     try {
       await super.read();
     } catch (err) {
@@ -106,7 +115,7 @@ exifr.fileReaders.set('fs', class extends ExifrFsReader {
   }
 
   // exifr calls fileHandle.stat(path). Node 26 rejects the string as `options`, so every chunked read throws.
-  async open(): Promise<void> {
+  override async open(): Promise<void> {
     if (this['fh'] === undefined) {
       this['fh'] = await this['fs'].open(this['input'], 'r');
       this['size'] = (await this['fh'].stat()).size;
@@ -457,10 +466,10 @@ export class MetadataLoader {
   private static getOrientation(exif: ExifData): number {
     let orientation = 1; //Orientation 1 is normal
     if (exif.ifd0?.Orientation != undefined) {
-      orientation = parseInt(String(exif.ifd0.Orientation), 10) as number;
+      orientation = parseInt(String(exif.ifd0.Orientation), 10);
     } else if (exif.tiff?.Orientation != undefined) {
       // Fallback to tiff.Orientation for XMP sidecars
-      orientation = parseInt(String(exif.tiff.Orientation), 10) as number;
+      orientation = parseInt(String(exif.tiff.Orientation), 10);
     }
     return orientation;
   }
@@ -653,7 +662,7 @@ export class MetadataLoader {
         }
       }
     } catch (err) {
-      Logger.error(LOG_TAG, 'Error during reading of GPS data: ' + err);
+      Logger.error(LOG_TAG, 'Error during reading of GPS data: ' + String(err));
     } finally {
       if (metadata.positionData) {
         Utils.removeNullOrEmptyObj(metadata.positionData);
@@ -964,7 +973,7 @@ export class MetadataLoader {
         return str.trim() || undefined;
       }
     } catch (err) {
-      Logger.silly(LOG_TAG, 'Error parsing Apple MakerNote: ' + err);
+      Logger.silly(LOG_TAG, 'Error parsing Apple MakerNote: ' + String(err));
     }
     return undefined;
   }

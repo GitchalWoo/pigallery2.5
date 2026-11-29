@@ -8,7 +8,7 @@ declare let $localize: (s: TemplateStringsArray) => string;
 if (typeof $localize === 'undefined') {
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
   // @ts-ignore
-  global.$localize = (s) => s;
+  global.$localize = (s: TemplateStringsArray) => s;
 }
 
 @SubConfigClass<TAGS>({softReadonly: true})
@@ -64,7 +64,7 @@ export class ServerExtensionsConfig extends ClientExtensionsConfig {
       priority: ConfigPriority.underTheHood,
       dockerSensitive: true,
       uiResetNeeded: {server: true},
-    } as TAGS,
+    },
     description: $localize`Folder where the app stores all extensions. Individual extensions live in their own sub-folders.`,
   })
   folder: string = 'extensions';
@@ -75,7 +75,7 @@ export class ServerExtensionsConfig extends ClientExtensionsConfig {
       name: $localize`Installed extensions`,
       uiIcon: 'ionList',
       priority: ConfigPriority.advanced
-    } as TAGS
+    }
   })
   extensions = new ConfigMap<ServerExtensionsEntryConfig>();
 

@@ -121,7 +121,7 @@ export class ExtensionConfigTemplateLoader {
     let template: { folder: string, template?: new() => unknown } = {folder: extFolder};
 
     if (configExtPath) {
-      const extCfg = require(configExtPath);
+      const extCfg = require(configExtPath) as Partial<import('./IExtension').IServerExtensionConfig<unknown>>;
       if (typeof extCfg?.initConfig === 'function') {
         extCfg?.initConfig({
           setConfigTemplate: (templateClass: new() => unknown): void => {

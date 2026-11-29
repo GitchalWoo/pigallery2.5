@@ -73,7 +73,7 @@ export class Server {
         ':'
     );
     const SENSITIVE_CONFIG_KEY = /(password|secret|token|credential|cookieSecret)/i;
-    Logger.verbose(LOG_TAG, () => JSON.stringify(Config.toJSON({attachDescription: false}), (k, v) => {
+    Logger.verbose(LOG_TAG, () => JSON.stringify(Config.toJSON({attachDescription: false}), (k: string, v: unknown) => {
       if (typeof k === 'string' && SENSITIVE_CONFIG_KEY.test(k) && typeof v === 'string' && v.length > 0) {
         return '***REDACTED***';
       }
@@ -120,7 +120,7 @@ export class Server {
       // no upload is running yet: whatever is in the upload temp folder was left behind by a previous run
       await UploadManager.removeStaleTempFiles();
     } catch (err) {
-      Logger.warn(LOG_TAG, 'Could not remove the stale upload temp files: ' + err);
+      Logger.warn(LOG_TAG, 'Could not remove the stale upload temp files: ' + String(err));
     }
 
     this.app.use((req, res, next) => {
@@ -174,13 +174,7 @@ export class Server {
    *
    * Event listener for HTTP server "error" event.
    */
-  private onError = (error: {
-    errno?: number,
-    code?: string,
-    path?: string,
-    syscall?: string,
-    stack?: string
-  }) => {
+  private onError = (error: NodeJS.ErrnoException) => {
     if (error.syscall !== 'listen') {
       Logger.error(LOG_TAG, 'Server error', error);
       throw error;

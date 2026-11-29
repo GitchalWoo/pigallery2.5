@@ -1,7 +1,7 @@
 const sharp = require('sharp') as typeof import('sharp');
 import {Metadata, Sharp, SharpOptions} from 'sharp';
 import {Logger} from '../../Logger';
-import {FFmpegCommand, FfprobeData, FFmpegFactory} from '../FFmpegFactory';
+import {FFmpegCommand, FFmpegFactory} from '../FFmpegFactory';
 import {promises as fsp} from 'node:fs';
 import * as path from 'node:path';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -23,7 +23,7 @@ export class PhotoWorker {
     if (input.type === ThumbnailSourceType.Video) {
       return this.renderFromVideo(input as MediaRendererInput);
     }
-    throw new Error('Unsupported media type to render thumbnail:' + input.type);
+    throw new Error('Unsupported media type to render thumbnail:' + String(input.type));
   }
 
   public static renderFromImage(input: SvgRendererInput | MediaRendererInput, dryRun = false): Promise<void> {
@@ -80,10 +80,7 @@ export class VideoRendererFactory {
       return new Promise((resolve, reject): void => {
         Logger.silly('[FFmpeg] rendering thumbnail: ' + input.mediaPath);
 
-        ffmpeg(input.mediaPath).ffprobe((err: Error | null, data?: FfprobeData): void => {
-          if (!!err || !data) {
-            return reject('[FFmpeg] ' + String(err));
-          }
+        ffmpeg(input.mediaPath).ffprobe().then(data => {
           const outPath = input.outPath;
           if (!outPath) {
             return reject(new Error('[FFmpeg] No output path for the video thumbnail: ' + input.mediaPath));
@@ -99,7 +96,7 @@ export class VideoRendererFactory {
             }
           }
           if (!width || !height || isNaN(width) || isNaN(height)) {
-            return reject(`[FFmpeg] Can not read video dimension. Found: ${width}x${height}`);
+            return reject(new Error(`[FFmpeg] Can not read video dimension. Found: ${width}x${height}`));
           }
           const command: FFmpegCommand = ffmpeg(input.mediaPath);
           const fileName = path.basename(outPath);
@@ -113,7 +110,7 @@ export class VideoRendererFactory {
               resolve();
             })
             .on('error', (e: unknown): void => {
-              reject('[FFmpeg] ' + String(e) + ' executed: ' + executedCmd);
+              reject(new Error('[FFmpeg] ' + String(e) + ' executed: ' + executedCmd, {cause: e}));
             })
             .outputOptions(['-qscale:v 50']);
           if (input.makeSquare === false) {
@@ -135,7 +132,7 @@ export class VideoRendererFactory {
               folder,
             });
           }
-        });
+        }).catch((err: unknown) => reject(new Error('[FFmpeg] ' + String(err), {cause: err})));
       });
     };
   }
@@ -215,7 +212,7 @@ export class ImageRendererFactory {
         await handle.close();
       } catch (closeErr) {
         if (primaryError) {
-          Logger.warn('[ImageRendererFactory] Failed to close handle after error: ' + closeErr);
+          Logger.warn('[ImageRendererFactory] Failed to close handle after error: ' + String(closeErr));
         } else {
           // only a close error without an earlier error is thrown, the earlier error wins otherwise
           // eslint-disable-next-line no-unsafe-finally
@@ -270,16 +267,20 @@ export class ImageRendererFactory {
   }
 
   public static async getRawPreview(filePath: string): Promise<RawPreviewResult | null> {
-    let parsed: {ifd0?: Record<string, unknown>; tiff?: Record<string, unknown>} | null = null;
+    interface RawExif {
+      ifd0?: Record<string, unknown>;
+      tiff?: Record<string, unknown>;
+    }
+    let parsed: RawExif | null = null;
     let containerOrientation: number | undefined = undefined;
     try {
-      parsed = await exifr.parse(filePath, {tiff: true, mergeOutput: false, translateValues: false});
+      parsed = await exifr.parse(filePath, {tiff: true, mergeOutput: false, translateValues: false}) as RawExif;
       const rawOri = parsed?.ifd0?.['Orientation'] ?? parsed?.tiff?.['Orientation'];
       if (typeof rawOri === 'number' && Number.isInteger(rawOri) && rawOri >= 1 && rawOri <= 8) {
         containerOrientation = rawOri;
       }
     } catch (e) {
-      Logger.debug('[ImageRendererFactory] exifr.parse failed: ' + e);
+      Logger.debug('[ImageRendererFactory] exifr.parse failed: ' + String(e));
     }
 
     // Candidate 1: Strip offsets / counts
@@ -299,7 +300,7 @@ export class ImageRendererFactory {
           };
         }
       } catch (e) {
-        Logger.debug('[ImageRendererFactory] Strip preview candidate failed: ' + e);
+        Logger.debug('[ImageRendererFactory] Strip preview candidate failed: ' + String(e));
       }
     }
 
@@ -320,7 +321,7 @@ export class ImageRendererFactory {
           };
         }
       } catch (e) {
-        Logger.debug('[ImageRendererFactory] Thumbnail offset candidate failed: ' + e);
+        Logger.debug('[ImageRendererFactory] Thumbnail offset candidate failed: ' + String(e));
       }
     }
 
@@ -342,7 +343,7 @@ export class ImageRendererFactory {
         }
       }
     } catch (e) {
-      Logger.debug('[ImageRendererFactory] exifr.thumbnail candidate failed: ' + e);
+      Logger.debug('[ImageRendererFactory] exifr.thumbnail candidate failed: ' + String(e));
     }
 
     return null;
@@ -382,7 +383,7 @@ export class ImageRendererFactory {
           }
         } catch (e) {
           previewExtractError = e;
-          Logger.debug('[SharpRenderer] Failed to extract raw preview: ' + e);
+          Logger.debug('[SharpRenderer] Failed to extract raw preview: ' + String(e));
         }
       }
       if (!image) {

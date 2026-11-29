@@ -129,17 +129,14 @@ export class ConfigDiagnostics {
                 )
               );
             }
-            ffmpeg(__dirname + '/blank.jpg').ffprobe((err2: Error | null) => {
-              if (err2) {
+            ffmpeg(__dirname + '/blank.jpg').ffprobe().then(() => resolve(), (err2: unknown) => {
                 return reject(
                   new Error(
                     'Error accessing ffmpeg-probe, cant find executable: ' +
-                    err2.toString(),
+                    String(err2),
                     {cause: err2}
                   )
                 );
-              }
-              return resolve();
             });
           });
         } else {
@@ -154,7 +151,7 @@ export class ConfigDiagnostics {
 
   static async testSharp(): Promise<void> {
     Logger.debug(LOG_TAG, 'Testing sharp package');
-    const sharp = require('sharp');
+    const sharp = require('sharp') as typeof import('sharp');
     sharp();
   }
 
@@ -399,10 +396,11 @@ export class ConfigDiagnostics {
   static async removeUnsupportedPhotoExtensions(config: ClientPhotoConfig): Promise<void> {
     Logger.verbose(LOG_TAG, 'Checking for supported image formats');
 
-    const sharp = require('sharp');
+    const sharp = require('sharp') as typeof import('sharp');
     let text = '';
-    for (const f in sharp.format) {
-      text += `${f}: {\n\tid:${JSON.stringify(sharp.format[f].id)},\n\tinput:${JSON.stringify(sharp.format[f].input)},\n\toutput:${JSON.stringify(sharp.format[f].output)}}\n`;
+    for (const f of Object.keys(sharp.format) as (keyof typeof sharp.format)[]) {
+      const format = sharp.format[f];
+      text += `${f}: {\n\tid:${JSON.stringify(format.id)},\n\tinput:${JSON.stringify(format.input)},\n\toutput:${JSON.stringify(format.output)}}\n`;
     }
     Logger.silly(LOG_TAG, 'Sharp supports:\n' + text);
     Logger.silly(LOG_TAG, 'Sharp versions:' + JSON.stringify(sharp.versions));
@@ -450,7 +448,7 @@ export class ConfigDiagnostics {
     await ConfigDiagnostics.testTempFolder(config.Media.tempFolder);
     await ConfigDiagnostics.testVideoConfig(config.Media.Video, config);
     await ConfigDiagnostics.testMetaFileConfig(config.MetaFile, config);
-    await ConfigDiagnostics.testAlbumsConfig(config.Album, config);
+    ConfigDiagnostics.testAlbumsConfig(config.Album, config);
     await ConfigDiagnostics.testImageFolder(config.Media.folder);
     await ConfigDiagnostics.testPhotoConfig(config.Media.Photo);
     await ConfigDiagnostics.testSearchConfig(config.Search, config);

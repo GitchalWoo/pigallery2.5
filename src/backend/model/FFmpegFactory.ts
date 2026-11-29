@@ -9,7 +9,7 @@ export interface FfprobeStream {
   codec_name?: string;
   codec_long_name?: string;
   profile?: string;
-  codec_type?: 'video' | 'audio' | 'subtitle' | 'data' | string;
+  codec_type?: string;
   width?: number;
   height?: number;
   rotation?: number;
@@ -141,7 +141,7 @@ export class FFmpegCommand extends EventEmitter {
     }
     const promise = FFmpegFactory.probe(this.inputPath);
     if (cb) {
-      promise.then(data => cb(null, data), err => cb(err));
+      promise.then(data => cb(null, data), (err: unknown) => cb(err instanceof Error ? err : new Error(String(err))));
     }
     return promise;
   }

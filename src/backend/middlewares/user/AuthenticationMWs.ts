@@ -1,4 +1,5 @@
 import {NextFunction, Request, Response} from 'express';
+import type {LoginCredential} from '../../../common/entities/LoginCredential';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {UserRoles,} from '../../../common/entities/UserDTO';
 import {ObjectManagers} from '../../model/ObjectManagers';
@@ -296,7 +297,8 @@ export class AuthenticationMWs {
     }
 
     try {
-      const password = (req.body ? req.body.password : null) || null;
+      const body = req.body as { password?: string } | undefined;
+      const password = (body ? body.password : null) || null;
       const sharingKey: string =
         (req.query[QueryParams.gallery.sharingKey_query] as string) ||
         (req.params[QueryParams.gallery.sharingKey_params] as string);
@@ -350,13 +352,13 @@ export class AuthenticationMWs {
     AuthenticationMWs.warnIfBehindUntrustedProxy(req);
 
     // not enough parameters
+    const loginCredential = (req.body as { loginCredential?: Partial<LoginCredential> } | undefined)?.loginCredential;
     if (
-      typeof req.body === 'undefined' ||
-      typeof req.body.loginCredential === 'undefined' ||
-      typeof req.body.loginCredential.username !== 'string' ||
-      typeof req.body.loginCredential.password !== 'string' ||
-      req.body.loginCredential.username.length === 0 ||
-      req.body.loginCredential.password.length === 0
+      typeof loginCredential === 'undefined' ||
+      typeof loginCredential.username !== 'string' ||
+      typeof loginCredential.password !== 'string' ||
+      loginCredential.username.length === 0 ||
+      loginCredential.password.length === 0
     ) {
       AuthenticationMWs.logFailedLogin(req, 'no user or password provided');
       return next(
@@ -369,16 +371,16 @@ export class AuthenticationMWs {
     try {
       // let's find the user
       const user = await ObjectManagers.getInstance().UserManager.findOne({
-        name: req.body.loginCredential.username,
-        password: req.body.loginCredential.password,
+        name: loginCredential.username,
+        password: loginCredential.password,
       });
       if (!user) {
         throw new Error('No entry found');
       }
-      await AuthenticationMWs.startSession(req, user, req.body.loginCredential.rememberMe);
+      await AuthenticationMWs.startSession(req, user, loginCredential.rememberMe);
       return next();
     } catch (err) {
-      AuthenticationMWs.logFailedLogin(req, 'for user:' + JSON.stringify(req.body.loginCredential.username)
+      AuthenticationMWs.logFailedLogin(req, 'for user:' + JSON.stringify(loginCredential.username)
         + ', bad password');
       return next(
         new ErrorDTO(

@@ -13,7 +13,7 @@ import {ExtensionDecorator} from '../extension/ExtensionDecorator';
 import {Logger} from '../../Logger';
 import {SessionManager} from './SessionManager';
 import * as path from 'node:path';
-import {SessionContext, SessionUser} from '../SessionContext';
+import {SessionContext} from '../SessionContext';
 import {MediaEntity} from './enitites/MediaEntity';
 import {Config} from '../../../common/config/private/Config';
 import {DatabaseType} from '../../../common/config/private/PrivateConfig';
@@ -59,7 +59,7 @@ export class ProjectedCacheManager implements IObjectManager {
     // Visitors when authentication is disabled
     if (Config.Users.authenticationRequired === false) {
       try {
-        activeKeys.add(sm.getProjectionKeyForUser(ObjectManagers.getInstance().UserManager.getUnAuthenticatedUser() as unknown as SessionUser));
+        activeKeys.add(sm.getProjectionKeyForUser(ObjectManagers.getInstance().UserManager.getUnAuthenticatedUser()));
       } catch (e) {
         Logger.warn(LOG_TAG, 'Skipping invalid unauthenticated projection: ' + (e as Error)?.message);
       }
@@ -69,7 +69,7 @@ export class ProjectedCacheManager implements IObjectManager {
     const users = await connection.getRepository(UserEntity).find();
     for (const user of users) {
       try {
-        activeKeys.add(sm.getProjectionKeyForUser(user as unknown as SessionUser));
+        activeKeys.add(sm.getProjectionKeyForUser(user));
       } catch (e) {
         // fail closed in buildContext too: such a user can't open the gallery, so it has no projection
         Logger.warn(LOG_TAG, 'Skipping invalid user projection for user id=' + user.id + ': ' + (e as Error)?.message);
@@ -285,7 +285,7 @@ export class ProjectedCacheManager implements IObjectManager {
       // Compute cover respecting projection
       coverMedia = await ObjectManagers.getInstance().CoverManager.getCoverForAlbum(session, album);
     } catch (e) {
-      Logger.error(LOG_TAG, `Error computing album cache for album "${album.name}": ` + e);
+      Logger.error(LOG_TAG, `Error computing album cache for album "${album.name}": ` + String(e));
       NotificationManager.warning(`Error computing album cache for album "${album.name}"`);
     }
 

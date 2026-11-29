@@ -53,12 +53,12 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
               private readonly extLogger: ILogger) {
   }
 
-  public mediaJsonResponse(paths: string[], minRole: UserRoles, invalidateDirectory: boolean, cb: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => Promise<unknown> | unknown): string {
+  public mediaJsonResponse(paths: string[], minRole: UserRoles, invalidateDirectory: boolean, cb: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => unknown): string {
     const fullPaths = paths.map(p => (Utils.concatUrls('/' + this.name + '/' + p)));
     this.router[this.func](fullPaths,
       ...(this.getAuthMWs(minRole).concat([
         async (req: Request, res: Response, next: NextFunction) => {
-          req.params['mediaPath'] = req.body.media;
+          req.params['mediaPath'] = (req.body as IMediaRequestBody).media;
           next();
         },
         AuthenticationMWs.normalizePathParam('mediaPath'),
@@ -69,7 +69,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
             const media = req.resultPipe as MediaEntity;
             const connection = await SQLConnection.getConnection();
             await cb(req.params,
-              req.body,
+              req.body as IMediaRequestBody,
               RequestSession.getContext(req).user,
               media,
               connection.getRepository(MediaEntity));
@@ -80,17 +80,17 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
             next();
           } catch (e) {
             this.extLogger.error(e);
-            next(new Error(`[${this.name}] Error during processing: '${paths}'`));
+            next(new Error(`[${this.name}] Error during processing: '${paths.join(',')}'`));
           }
         },
         RenderingMWs.renderResult
       ])));
-    const p = ExtensionManager.EXTENSION_API_PATH + fullPaths;
+    const p = ExtensionManager.EXTENSION_API_PATH + fullPaths.join(',');
     this.extLogger.silly(`Listening on ${this.func} ${p}`);
     return p;
   }
 
-  public jsonResponse<Body = unknown>(paths: string[], minRole: UserRoles, cb: (params?: ParamsDictionary, body?: Body, user?: UserDTO) => Promise<unknown> | unknown): string {
+  public jsonResponse<Body = unknown>(paths: string[], minRole: UserRoles, cb: (params?: ParamsDictionary, body?: Body, user?: UserDTO) => unknown): string {
     const fullPaths = paths.map(p => (Utils.concatUrls('/' + this.name + '/' + p)));
     this.router[this.func](fullPaths,
       ...(this.getAuthMWs(minRole).concat([
@@ -99,12 +99,12 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
             req.resultPipe = await cb(req.params, req.body as Body, RequestSession.getContext(req).user);
             next();
           } catch {
-            next(new Error(`[${this.name}]Error during processing:${paths}`));
+            next(new Error(`[${this.name}]Error during processing:${paths.join(',')}`));
           }
         },
         RenderingMWs.renderResult
       ])));
-    const p = ExtensionManager.EXTENSION_API_PATH + fullPaths;
+    const p = ExtensionManager.EXTENSION_API_PATH + fullPaths.join(',');
     this.extLogger.silly(`Listening on ${this.func} ${p}`);
     return p;
   }
@@ -114,7 +114,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
     this.router[this.func](fullPaths,
       ...this.getAuthMWs(minRole),
       mw);
-    const p = ExtensionManager.EXTENSION_API_PATH + fullPaths;
+    const p = ExtensionManager.EXTENSION_API_PATH + fullPaths.join(',');
     this.extLogger.silly(`Listening on ${this.func} ${p}`);
     return p;
   }

@@ -21,7 +21,7 @@ describe('Grid and lightbox navigation', () => {
     cy.wait('@initialGallery');
 
     cy.get(photo, {timeout: 15000}).should('have.class', 'loaded').then(img => {
-      const win = img[0].ownerDocument.defaultView;
+      const win = img[0].ownerDocument.defaultView!;
       win.scrollBy({top: img[0].getBoundingClientRect().top - 110, behavior: 'instant'});
     });
     cy.get(photo).closest('.photo-container').trigger('mouseenter', {scrollBehavior: false});
@@ -50,7 +50,7 @@ describe('Grid and lightbox navigation', () => {
     cy.get(photo).closest('.photo-link').focus().closest('.photo-container').should(container => {
       const info = container[0].querySelector('.info');
       expect(info, 'the focused photo info bar').not.to.be.null;
-      expect(info.getBoundingClientRect().bottom).to.be.closeTo(container[0].getBoundingClientRect().bottom, 1);
+      expect(info!.getBoundingClientRect().bottom).to.be.closeTo(container[0].getBoundingClientRect().bottom, 1);
     });
     cy.press(Cypress.Keyboard.Keys.ENTER);
     cy.get('app-lightbox-controls a.face').contains('Alvin the Squirrel').click({force: true, scrollBehavior: false});

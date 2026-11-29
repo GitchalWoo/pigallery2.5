@@ -549,7 +549,7 @@ export class Utils {
       const name = enumType[v];
       return typeof name === 'string' ? name.toLowerCase() : '';
     };
-    return (values as number[])
+    return (values)
       .map(v => toName(v))
       .filter(s => s && s.length > 0)
       .join(',');
@@ -567,7 +567,7 @@ export class Utils {
       return;
     }
     seen.add(obj);
-    for (const key of Object.keys(obj as Record<string, unknown>)) {
+    for (const key of Object.keys(obj)) {
       const val = (obj as Record<string, unknown>)[key];
       if (typeof val === 'number' && !Number.isFinite(val)) {
         (obj as Record<string, unknown>)[key] = null;

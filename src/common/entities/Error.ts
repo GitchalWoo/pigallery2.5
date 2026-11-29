@@ -50,8 +50,8 @@ export class ErrorDTO {
     public details?: unknown,
     req?: Request
   ) {
-    this.detailsStr =
-      (this.details ? this.details.toString() : '') || ErrorCodes[code];
+    const detailsString = String(this.details);
+    this.detailsStr = (this.details ? detailsString : '') || ErrorCodes[code];
     if (req) {
       this.request = {
         method: req.method,

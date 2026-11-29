@@ -54,42 +54,42 @@ export class Logger {
   public static fileSizeLimit = 10 * 1024 * 1024;
   private static logFile: { path: string, resolved: string | null, fd: number | null, size: number } | null = null;
 
-  public static silly(...args: LoggerArgs[]): void {
+  public static silly(this: void, ...args: LoggerArgs[]): void {
     if (!forcedDebug && Config.Server.Log.level < LogLevel.silly) {
       return;
     }
     Logger.log('SILLY', '35', console.debug, ...args);
   }
 
-  public static debug(...args: LoggerArgs[]): void {
+  public static debug(this: void, ...args: LoggerArgs[]): void {
     if (!forcedDebug && Config.Server.Log.level < LogLevel.debug) {
       return;
     }
     Logger.log('DEBUG', '34', console.debug, ...args);
   }
 
-  public static verbose(...args: LoggerArgs[]): void {
+  public static verbose(this: void, ...args: LoggerArgs[]): void {
     if (!forcedDebug && Config.Server.Log.level < LogLevel.verbose) {
       return;
     }
     Logger.log('VERBS', '36', console.debug, ...args);
   }
 
-  public static info(...args: LoggerArgs[]): void {
+  public static info(this: void, ...args: LoggerArgs[]): void {
     if (!forcedDebug && Config.Server.Log.level < LogLevel.info) {
       return;
     }
     Logger.log('INFO_', '32', console.log, ...args);
   }
 
-  public static warn(...args: LoggerArgs[]): void {
+  public static warn(this: void, ...args: LoggerArgs[]): void {
     if (!forcedDebug && Config.Server.Log.level < LogLevel.warn) {
       return;
     }
     Logger.log('WARN_', '33', console.warn, ...args);
   }
 
-  public static error(...args: LoggerArgs[]): void {
+  public static error(this: void, ...args: LoggerArgs[]): void {
     Logger.log('ERROR', '31', console.error, ...args);
   }
 
@@ -236,7 +236,7 @@ export class Logger {
     }
     args.forEach((element: LoggerArgs, index: number) => {
       if (typeof element === 'function') {
-        args[index] = element(); //execute function, put resulting string in the array
+        args[index] = (element as () => unknown)(); //execute function, put resulting string in the array
       }
     });
     fn(now.toLocaleString() + `[\x1b[${color}m${level}\x1b[0m]` + LOG_TAG, ...args);

@@ -55,7 +55,7 @@ export class IndexingManager {
           fullMediaPath
         );
         const savedSearches: { name: string; searchQuery: SearchQueryDTO }[] =
-          JSON.parse(await fs.promises.readFile(fullMediaPath, 'utf8'));
+          JSON.parse(await fs.promises.readFile(fullMediaPath, 'utf8')) as { name: string; searchQuery: SearchQueryDTO }[];
         for (const s of savedSearches) {
           await ObjectManagers.getInstance().AlbumManager.addIfNotExistSavedSearch(
             s.name,
@@ -254,8 +254,8 @@ export class IndexingManager {
           lastScanned: scannedDirectory.lastScanned,
           name: scannedDirectory.name,
           path: scannedDirectory.path,
-        } as DirectoryEntity)
-      ).identifiers[0]['id'];
+        })
+      ).identifiers[0]['id'] as number;
     }
   }
 
@@ -306,7 +306,7 @@ export class IndexingManager {
 
         await this.saveMedia(
           connection,
-          d.identifiers[0]['id'],
+          d.identifiers[0]['id'] as number,
           directory.media ?? []
         );
       }
@@ -587,7 +587,7 @@ export class IndexingManager {
       list = list.concat(
         (
           await repository.insert(entities.slice(i * size, (i + 1) * size))
-        ).identifiers.map((ids) => ids['id'])
+        ).identifiers.map((ids) => ids['id'] as number)
       );
     }
     return list;

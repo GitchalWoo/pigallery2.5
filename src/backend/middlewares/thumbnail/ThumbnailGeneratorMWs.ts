@@ -35,7 +35,7 @@ export class ThumbnailGeneratorMWs {
     }
 
     try {
-      const cw: ContentWrapper = req.resultPipe as ContentWrapper;
+      const cw: ContentWrapper = req.resultPipe;
       if (cw.notModified === true) {
         return next();
       }

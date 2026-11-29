@@ -130,7 +130,7 @@ export interface IExtensionRESTRoute {
    * @param cb function callback
    * @return newly added REST api path
    */
-  mediaJsonResponse(paths: string[], minRole: UserRoles, invalidateDirectory: boolean, cb: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => Promise<unknown> | unknown): string;
+  mediaJsonResponse(paths: string[], minRole: UserRoles, invalidateDirectory: boolean, cb: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => unknown): string;
 
   /**
    * Sends a pigallery2 standard JSON object with payload or error message back to the client.
@@ -139,7 +139,7 @@ export interface IExtensionRESTRoute {
    * @param cb function callback
    * @return newly added REST api path
    */
-  jsonResponse<Body = unknown>(paths: string[], minRole: UserRoles, cb: (params?: ParamsDictionary, body?: Body, user?: UserDTO) => Promise<unknown> | unknown): string;
+  jsonResponse<Body = unknown>(paths: string[], minRole: UserRoles, cb: (params?: ParamsDictionary, body?: Body, user?: UserDTO) => unknown): string;
 
   /**
    * Exposes a standard expressjs middleware

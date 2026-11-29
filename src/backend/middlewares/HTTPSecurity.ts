@@ -50,7 +50,7 @@ function tileOrigins(): string[] {
 }
 
 export class HTTPSecurity {
-  static setHeaders(req: Request, res: Response, next: NextFunction): void {
+  static setHeaders(this: void, req: Request, res: Response, next: NextFunction): void {
     if (Config.Server.securityHeaders) {
       res.set(BASELINE_HEADERS);
     }
@@ -61,7 +61,7 @@ export class HTTPSecurity {
   }
 
   // Mounted at the API path. The reverse proxy strips the configured URL base.
-  static checkOrigin(req: Request, _res: Response, next: NextFunction): void {
+  static checkOrigin(this: void, req: Request, _res: Response, next: NextFunction): void {
     if (!['POST', 'PUT', 'DELETE'].includes(req.method) || /^\/auth\/oidc\/callback\/?$/i.test(req.path)) {
       return next();
     }

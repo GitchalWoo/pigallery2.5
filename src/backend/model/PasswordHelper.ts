@@ -12,10 +12,11 @@ export class PasswordHelper {
   }
 
   public static async comparePasswordAsync(
-    password: string,
+    password: string | null | undefined,
     encryptedPassword: string | null | undefined
   ): Promise<boolean> {
-    if (!encryptedPassword) {
+    // bcrypt throws on a missing value, which is a failed comparison too
+    if (password == null || !encryptedPassword) {
       return false;
     }
     try {

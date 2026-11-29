@@ -35,9 +35,9 @@ const interceptNoCache = (alias: string, url: string | RegExp) => {
 
 const expectContent = (alias: string) => {
   cy.wait(`@${alias}`).then((interception) => {
-    expect(interception.response.statusCode).to.eq(200);
-    assert.isNotNull(interception.response.body, 'API call has data');
-    assert.notExists(interception.response.body?.error, 'API call has no error: ' + JSON.stringify(interception.response.body?.error) + ' ' + interception.request.url);
+    expect(interception.response!.statusCode).to.eq(200);
+    assert.isNotNull(interception.response!.body, 'API call has data');
+    assert.notExists(interception.response!.body?.error, 'API call has no error: ' + JSON.stringify(interception.response!.body?.error) + ' ' + interception.request.url);
   });
 };
 
@@ -190,7 +190,7 @@ describe('Share', () => {
       // other tests might have shared this directory already
       cy.request('/pgapi/share/listAll').then((resp) => {
         const before = resp.body.result.filter((s: { directoryQuery?: { value: string } }) =>
-          ['timestamps', 'timestamps/*'].includes(s.directoryQuery?.value)).length;
+          ['timestamps', 'timestamps/*'].includes(s.directoryQuery?.value ?? '')).length;
 
         openDirectory('timestamps');
         createSharing();
@@ -292,7 +292,7 @@ describe('Share', () => {
       cy.request({
         method: 'POST',
         url: '/pgapi/share/timestamps',
-        headers: {'PI-GALLERY2-CSRF-TOKEN': cookie.value},
+        headers: {'PI-GALLERY2-CSRF-TOKEN': cookie!.value},
         body: {createSharing: {valid: 15_000}},
       }).then(response => {
         expect(response.body.error).to.equal(null);

@@ -4,6 +4,7 @@ import {ObjectManagers} from '../model/ObjectManagers';
 import {Utils} from '../../common/Utils';
 import {Config} from '../../common/config/private/Config';
 import {RequestSession} from './RequestSession';
+import type {SearchQueryDTO} from '../../common/entities/SearchQueryDTO';
 
 export class AlbumMWs {
   public static async listAlbums(
@@ -61,10 +62,11 @@ export class AlbumMWs {
     if (Config.Album.enabled === false) {
       return next();
     }
+    const body = req.body as { name?: unknown, searchQuery?: unknown } | undefined;
     if (
-      typeof req.body === 'undefined' ||
-      typeof req.body.name !== 'string' ||
-      typeof req.body.searchQuery !== 'object'
+      typeof body === 'undefined' ||
+      typeof body.name !== 'string' ||
+      typeof body.searchQuery !== 'object' || body.searchQuery === null
     ) {
       return next(
         new ErrorDTO(ErrorCodes.INPUT_ERROR, 'updateSharing filed is missing')
@@ -72,8 +74,8 @@ export class AlbumMWs {
     }
     try {
       await ObjectManagers.getInstance().AlbumManager.addSavedSearch(
-        req.body.name,
-        req.body.searchQuery
+        body.name,
+        body.searchQuery as SearchQueryDTO
       );
       req.resultPipe = 'ok';
       return next();

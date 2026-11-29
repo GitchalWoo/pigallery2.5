@@ -38,7 +38,7 @@ if (isTesting) {
       enabled: true,
     },
   },
-  onLoadedSync: async (config) => {
+  onLoadedSync: (config) => {
     let changed = false;
     for (let i = 0; i < config.Users.enforcedUsers.length; ++i) {
       const uc = config.Users.enforcedUsers[i];
@@ -77,10 +77,11 @@ export class PrivateConfigClass extends ServerConfig {
     }
 
     // Releases embed provenance in package.json; local builds use an ignored sidecar.
-    let buildInfo = require('../../../../package.json');
+    interface BuildInfo { appVersion?: string; appVersionUrl?: string; buildTime?: string; buildCommitHash?: string; }
+    let buildInfo = require('../../../../package.json') as BuildInfo;
     const buildInfoPath = path.join(__dirname, '../../../../build-info.json');
     if (!buildInfo.appVersion && fs.existsSync(buildInfoPath)) {
-      buildInfo = JSON.parse(fs.readFileSync(buildInfoPath, 'utf8'));
+      buildInfo = JSON.parse(fs.readFileSync(buildInfoPath, 'utf8')) as BuildInfo;
     }
     this.Environment.appVersion = buildInfo.appVersion || 'pigallery2.5@source';
     this.Environment.appVersionUrl = buildInfo.appVersionUrl || 'https://github.com/GitchalWoo/pigallery2.5/';
@@ -93,7 +94,7 @@ export class PrivateConfigClass extends ServerConfig {
   getClientConfig() {
     return (this as unknown as IConfigClass<TAGS>).toJSON({
       attachVolatile: true,
-      skipTags: {secret: true} as TAGS,
+      skipTags: {secret: true},
       keepTags: {client: true}
     }) as unknown as ClientConfig;
   }

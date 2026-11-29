@@ -3,9 +3,9 @@ import {ClientClass} from './config/public/Config';
 let Config: ClientClass;
 
 if (typeof window !== 'undefined') {
-  Config = require('./config/public/Config').Config;
+  Config = (require('./config/public/Config') as { Config: ClientClass }).Config;
 } else {
-  Config = require('./config/private/Config').Config;
+  Config = (require('./config/private/Config') as { Config: ClientClass }).Config;
 }
 
 export class SupportedFormats {

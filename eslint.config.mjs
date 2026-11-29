@@ -53,15 +53,35 @@ export default tseslint.config(
   },
   {
     files: ["src/common/**/*.ts", "src/backend/**/*.ts"],
+    ignores: ["**/*.spec.ts"],
     extends: [
       eslint.configs.recommended,
-      ...tseslint.configs.recommended,
+      ...tseslint.configs.recommendedTypeChecked,
       ...tseslint.configs.stylistic,
     ],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
     rules: {
       '@typescript-eslint/prefer-for-of': 'off',
       // the jobs override abstract getters (Name, Supported, ...); fields would change when they are set
       '@typescript-eslint/class-literal-property-style': 'off',
+      // ErrorDTO is the app's error: thrown or passed to next(), RenderingMWs sends it to the client
+      '@typescript-eslint/only-throw-error': ['error', {
+        allow: [{from: 'file', name: 'ErrorDTO', path: 'src/common/entities/Error.ts'}],
+      }],
+      // overrides of async hooks (Job.init, FileJob.filter*, Messenger.sendMedia, ...) stay async without awaiting anything
+      '@typescript-eslint/require-await': 'off',
+    }
+  },
+  {
+    // routers list the static middlewares of the *MWs classes, which don't use `this`
+    files: ["src/backend/routes/**/*.ts", "src/backend/model/extension/ExpressRouterWrapper.ts"],
+    rules: {
+      '@typescript-eslint/unbound-method': 'off',
     }
   },
   {

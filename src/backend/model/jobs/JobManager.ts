@@ -166,7 +166,7 @@ export class JobManager implements IJobListener, IObjectManager {
         nextDate.toLocaleString(undefined, {hour12: false})
       );
 
-      const timer: NodeJS.Timeout = setTimeout(async (): Promise<void> => {
+      const runScheduledJob = async (): Promise<void> => {
         this.timers = this.timers.filter((t): boolean => t.timer !== timer);
         try {
           await this.run(
@@ -182,6 +182,9 @@ export class JobManager implements IJobListener, IObjectManager {
           );
         }
         this.runSchedule(schedule);
+      };
+      const timer = setTimeout(() => {
+        runScheduledJob().catch((e: unknown) => NotificationManager.warning('Job schedule error:' + schedule.name, String(e)));
       }, nextDate.getTime() - Date.now());
       this.timers.push({schedule, timer});
     } else {

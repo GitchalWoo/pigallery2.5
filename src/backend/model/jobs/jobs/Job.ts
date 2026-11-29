@@ -78,7 +78,7 @@ export abstract class Job<T extends Record<string, unknown> = Record<string, unk
         JobDTOUtils.getHashName(this.Name, this.config),
         this.LOG_TAG
       );
-      this.progress.OnChange = this.jobListener.onProgressUpdate;
+      this.progress.OnChange = progress => this.jobListener.onProgressUpdate(progress);
       const pr = new Promise<void>((resolve): void => {
         this.prResolve = resolve;
       });
@@ -173,7 +173,7 @@ export abstract class Job<T extends Record<string, unknown> = Record<string, unk
         Logger.error(this.LOG_TAG, 'Job failed with:');
         Logger.error(this.LOG_TAG, e);
         if (this.progress) {
-          this.progress.log('Failed with: ' + (typeof e?.toString === 'function' ? e.toString() : JSON.stringify(e)));
+          this.progress.log('Failed with: ' + (e instanceof Error ? e.toString() : JSON.stringify(e)));
           this.progress.State = JobProgressStates.failed;
         }
       }

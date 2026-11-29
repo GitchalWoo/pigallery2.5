@@ -158,12 +158,12 @@ export class GalleryManager {
 
   async countMediaSize(): Promise<number> {
     const connection = await SQLConnection.getConnection();
-    const {sum} = await connection
+    const row = await connection
       .getRepository(MediaEntity)
       .createQueryBuilder('media')
       .select('SUM(media.metadata.fileSize)', 'sum')
-      .getRawOne();
-    return sum || 0;
+      .getRawOne<{ sum: number | null }>();
+    return row?.sum || 0;
   }
 
   async countPhotos(): Promise<number> {
@@ -483,7 +483,7 @@ export class GalleryManager {
 
       return dir;
     } catch (e) {
-      Logger.error(LOG_TAG, 'Failed to get parent directory: ' + e);
+      Logger.error(LOG_TAG, 'Failed to get parent directory: ' + String(e));
       Logger.debug(LOG_TAG, query.getQuery(), query.getParameters());
       throw e;
     }

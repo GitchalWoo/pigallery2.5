@@ -106,9 +106,10 @@ export class GPXProcessing {
       attributeNamePrefix: '@_',
       isArray: (name) => ['trk', 'trkseg', 'trkpt'].includes(name)
     });
-    const gpxObj = parser.parse(gpxStr);
+    const gpxObj = parser.parse(gpxStr) as {gpx?: {trk?: {trkseg?: {trkpt?: gpxEntry[]}[]}[]}};
+    const tracks = gpxObj.gpx?.trk;
 
-    if (gpxObj.gpx?.trk?.[0]?.trkseg?.[0]?.trkpt) { // only compress paths if there is any
+    if (tracks?.[0]?.trkseg?.[0]?.trkpt) { // only compress paths if there is any
       const distance = (entry1: gpxEntry, entry2: gpxEntry) => {
         const lat1 = parseFloat(String(entry1['@_lat']));
         const lon1 = parseFloat(String(entry1['@_lon']));
@@ -170,12 +171,8 @@ export class GPXProcessing {
         return !(deviation < Config.MetaFile.GPXCompressing.maxMiddleDeviance); // keep if deviation is too big
       };
 
-      for (let i = 0; i < gpxObj.gpx.trk.length; ++i) {
-        if (!gpxObj.gpx.trk[i]?.trkseg) {
-          continue;
-        }
-        for (let j = 0; j < gpxObj.gpx.trk[i].trkseg.length; ++j) {
-          const trkseg: { trkpt?: gpxEntry[] } = gpxObj.gpx.trk[i].trkseg[j];
+      for (const track of tracks) {
+        for (const trkseg of track?.trkseg ?? []) {
           if (!trkseg?.trkpt) {
             continue;
           }

@@ -162,7 +162,7 @@ export class DatabaseMigrations {
         }
       }
       if (sqlite) {
-        const violations = await runner.query('PRAGMA foreign_key_check');
+        const violations = await runner.query('PRAGMA foreign_key_check') as unknown[];
         if (violations.length > 0) {
           throw new Error('Cannot migrate directory access: foreign key check failed: ' + JSON.stringify(violations));
         }

@@ -25,7 +25,7 @@ import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig
 import {ExtensionConfigWrapper} from './ExtensionConfigWrapper';
 import {ExtensionPath} from './ExtensionPath';
 import {SafePath} from '../fileaccess/SafePath';
-const exec = util.promisify(require('node:child_process').exec);
+const exec = util.promisify((require('node:child_process') as typeof import('node:child_process')).exec);
 const LOG_TAG = '[ExtensionManager]';
 
 export class ExtensionManager implements IObjectManager {
@@ -363,7 +363,7 @@ export class ExtensionManager implements IObjectManager {
           cwd: extPath
         });
       }
-      const pkg = require(packageJsonPath);
+      const pkg = require(packageJsonPath) as {name?: string};
       if (pkg.name) {
         extName = pkg.name;
       }

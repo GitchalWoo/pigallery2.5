@@ -13,7 +13,10 @@ export class EventLoopHandler {
   step(fn: () => Promise<void> | void) {
 
     this.eventCounter = this.eventCounter % 10;
-    const eventFN = this.eventCounter++ === 1 ? setImmediate : process.nextTick;
-    eventFN(fn);
+    if (this.eventCounter++ === 1) {
+      setImmediate(() => { void fn(); });
+    } else {
+      process.nextTick(fn);
+    }
   }
 }

@@ -13,7 +13,7 @@ describe('HTTP security', () => {
       expect(headers['content-security-policy-report-only']).to.be.undefined;
       expect(headers['x-frame-options']).to.equal('SAMEORIGIN');
     });
-    const galleryOrigin = new URL(Cypress.config('baseUrl')).origin;
+    const galleryOrigin = new URL(Cypress.config('baseUrl')!).origin;
     cy.intercept('https://*.tile.openstreetmap.org/**', req => {
       req.redirect(galleryOrigin + '/icon.png', 302);
     }).as('tile');

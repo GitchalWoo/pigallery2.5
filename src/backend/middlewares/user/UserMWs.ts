@@ -3,7 +3,8 @@ import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ObjectManagers} from '../../model/ObjectManagers';
 import {Utils} from '../../../common/Utils';
 
-import {UserRoles} from '../../../common/entities/UserDTO';
+import {UserDTO, UserRoles} from '../../../common/entities/UserDTO';
+import type {UserSettingsDTO} from '../../../common/entities/UserSettingsDTO';
 import {RequestSession} from '../RequestSession';
 
 export class UserMWs {
@@ -18,7 +19,7 @@ export class UserMWs {
     // HTML selects submit their enum keys as strings.
     const role = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
     if (typeof role === 'number' && Number.isInteger(role) &&
-        role >= UserRoles.Guest && role <= UserRoles.Developer && role <= (req.session?.context?.user?.role ?? 0)) {
+        role >= Number(UserRoles.Guest) && role <= Number(UserRoles.Developer) && role <= Number(req.session?.context?.user?.role ?? 0)) {
       return role;
     }
     return null;
@@ -29,14 +30,11 @@ export class UserMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (
-      typeof req.body === 'undefined' ||
-      typeof req.body.newUser === 'undefined'
-    ) {
+    const user = (req.body as { newUser?: UserDTO } | undefined)?.newUser;
+    if (typeof user === 'undefined') {
       return next();
     }
 
-    const user = req.body.newUser;
     const role = UserMWs.grantableRole(req, user?.role);
     if (role === null || user.id != null || Array.isArray(user)) {
       return next(new ErrorDTO(ErrorCodes.USER_CREATION_ERROR, 'Invalid user or role above your own.'));
@@ -80,13 +78,12 @@ export class UserMWs {
     if (
       typeof req.params === 'undefined' ||
       typeof req.params['id'] === 'undefined' ||
-      typeof req.body === 'undefined' ||
-      typeof req.body.newRole === 'undefined'
+      typeof (req.body as { newRole?: unknown } | undefined)?.newRole === 'undefined'
     ) {
       return next();
     }
 
-    const role = UserMWs.grantableRole(req, req.body.newRole);
+    const role = UserMWs.grantableRole(req, (req.body as { newRole: unknown }).newRole);
     if (role === null) {
       return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid role or role above your own.'));
     }
@@ -109,16 +106,16 @@ export class UserMWs {
     if (
       typeof req.params === 'undefined' ||
       typeof req.params['id'] === 'undefined' ||
-      typeof req.body === 'undefined' ||
-      typeof req.body.settings === 'undefined'
+      typeof (req.body as { settings?: UserSettingsDTO } | undefined)?.settings === 'undefined'
     ) {
       return next();
     }
+    const settings = (req.body as { settings: UserSettingsDTO }).settings;
 
     try {
       const updatedUser = await ObjectManagers.getInstance().UserManager.updateSettings(
         parseInt(req.params['id'] as string, 10),
-        req.body.settings, RequestSession.getContext(req).user.role
+        settings, RequestSession.getContext(req).user.role
       );
       if (req.session?.context?.user?.id === updatedUser.id) {
         //clean up after a change

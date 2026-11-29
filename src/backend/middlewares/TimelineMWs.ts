@@ -1,8 +1,6 @@
 import {NextFunction, Request, Response} from 'express';
 import {Config} from '../../common/config/private/Config';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
-import {TimelinePageDTO} from '../../common/entities/TimelineDTO';
-import {TimelineSummaryDTO} from '../../common/entities/TimelineDTO';
 import {ThumbnailGeneratorMWs} from './thumbnail/ThumbnailGeneratorMWs';
 import {ObjectManagers} from '../model/ObjectManagers';
 import {TimelinePageOptions} from '../model/timeline/TimelineManager';
@@ -102,7 +100,7 @@ export class TimelineMWs {
         options
       );
       ThumbnailGeneratorMWs.addThumbnailInfoToMedia(page.media);
-      req.resultPipe = page as TimelinePageDTO;
+      req.resultPipe = page;
       return next();
     } catch (error) {
       return next(
@@ -119,7 +117,7 @@ export class TimelineMWs {
     try {
       req.resultPipe = await ObjectManagers.getInstance().TimelineManager.getSummary(
         req.session.context!
-      ) as TimelineSummaryDTO;
+      );
       return next();
     } catch (error) {
       return next(
