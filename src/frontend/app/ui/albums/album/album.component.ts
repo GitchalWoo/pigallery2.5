@@ -54,7 +54,7 @@ export class AlbumComponent implements OnInit, OnDestroy {
     return this.authenticationService.user.getValue().role >= UserRoles.Admin;
   }
 
-  get RouterLink(): any[] {
+  get RouterLink(): string[] | null {
     if (this.IsSavedSearch) {
       return ['/search', SearchQueryUtils.urlify(this.AsSavedSearch.searchQuery)];
     }

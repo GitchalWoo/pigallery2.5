@@ -91,8 +91,6 @@ export default tseslint.config(
       }],
       // CommonJS backend: native modules are loaded lazily, extensions and fixtures from runtime paths
       '@typescript-eslint/no-require-imports': 'off',
-      // the remaining explicit any are cleaned up after the upstream ports (Techdebt T8)
-      '@typescript-eslint/no-explicit-any': 'warn',
       // `_` marks an intentionally unused name, and `const {a, ...rest} = x` may drop `a`.
       // Last, so the presets above don't reset the options.
       "@typescript-eslint/no-unused-vars": ["error", {
@@ -105,8 +103,16 @@ export default tseslint.config(
     },
   },
   {
+    files: ["src/**/*.ts"],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
+  {
     files: ["src/**/*.spec.ts", "test/**/*.ts"],
     rules: {
+      // Partial fixtures and mocks follow the upstream test exception.
+      '@typescript-eslint/no-explicit-any': 'off',
       // mocks stub methods with empty bodies and mirror the getters of the services they replace
       '@typescript-eslint/no-empty-function': 'off',
       '@typescript-eslint/class-literal-property-style': 'off',

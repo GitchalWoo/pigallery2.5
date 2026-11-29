@@ -164,13 +164,13 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
     return filters.every(filter => {
       // Get the value from metadata using the field path (e.g., 'rating' or 'size.width')
       const fieldParts = filter.field.split('.');
-      let fieldValue: any = metadata;
+      let fieldValue: unknown = metadata;
 
       for (const part of fieldParts) {
         if (fieldValue === undefined || fieldValue === null) {
           break;
         }
-        fieldValue = fieldValue[part];
+        fieldValue = (fieldValue as Record<string, unknown>)[part];
       }
 
       if (fieldValue === undefined || fieldValue === null) {
@@ -180,9 +180,9 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
       // Compare based on comparator
       switch (filter.comparator) {
         case '>=':
-          return fieldValue >= filter.value;
+          return (fieldValue as string | number) >= filter.value;
         case '<=':
-          return fieldValue <= filter.value;
+          return (fieldValue as string | number) <= filter.value;
         case '==':
           return fieldValue == filter.value; // Use == for loose equality
         case 'contains':

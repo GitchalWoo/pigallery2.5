@@ -76,7 +76,7 @@ import {Utils} from '../../../../../common/Utils';
     // Auto polling toggle
     if (typeof this.autoPollInterval != 'undefined') {
       u.searchParams.set(QueryParams.gallery.autoPollInterval,
-        String(parseInt(this.autoPollInterval as unknown as any, 10)));
+        String(parseInt(String(this.autoPollInterval), 10)));
     } else {
       u.searchParams.delete(QueryParams.gallery.autoPollInterval);
     }
@@ -102,7 +102,7 @@ import {Utils} from '../../../../../common/Utils';
     if (this.slideshowSpeed && this.slideshowSpeed > 0) {
       u.searchParams.set(
         QueryParams.gallery.lightbox.slideshowSpeed,
-        String(parseInt(this.slideshowSpeed as unknown as any, 10))
+        String(parseInt(String(this.slideshowSpeed), 10))
       );
     } else {
       u.searchParams.delete(QueryParams.gallery.lightbox.slideshowSpeed);

@@ -139,7 +139,7 @@ export interface IExtensionRESTRoute {
    * @param cb function callback
    * @return newly added REST api path
    */
-  jsonResponse(paths: string[], minRole: UserRoles, cb: (params?: ParamsDictionary, body?: any, user?: UserDTO) => Promise<unknown> | unknown): string;
+  jsonResponse<Body = unknown>(paths: string[], minRole: UserRoles, cb: (params?: ParamsDictionary, body?: Body, user?: UserDTO) => Promise<unknown> | unknown): string;
 
   /**
    * Exposes a standard expressjs middleware

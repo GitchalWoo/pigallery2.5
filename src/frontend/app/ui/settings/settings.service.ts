@@ -75,7 +75,7 @@ export class SettingsService {
   }
 
 
-  public updateSettings(settings: Record<string, any>, settingsPath: string): Promise<void> {
+  public updateSettings(settings: Record<string, unknown>, settingsPath: string): Promise<void> {
     return this.networkService.putJson('/settings', {settings, settingsPath});
   }
 

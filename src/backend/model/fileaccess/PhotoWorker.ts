@@ -108,8 +108,8 @@ export class VideoRendererFactory {
             .on('end', (): void => {
               resolve();
             })
-            .on('error', (e: any): void => {
-              reject('[FFmpeg] ' + e.toString() + ' executed: ' + executedCmd);
+            .on('error', (e: unknown): void => {
+              reject('[FFmpeg] ' + String(e) + ' executed: ' + executedCmd);
             })
             .outputOptions(['-qscale:v 50']);
           if (input.makeSquare === false) {
@@ -266,11 +266,11 @@ export class ImageRendererFactory {
   }
 
   public static async getRawPreview(filePath: string): Promise<RawPreviewResult | null> {
-    let parsed: any = null;
+    let parsed: {ifd0?: Record<string, unknown>; tiff?: Record<string, unknown>} | null = null;
     let containerOrientation: number | undefined = undefined;
     try {
       parsed = await exifr.parse(filePath, {tiff: true, mergeOutput: false, translateValues: false});
-      const rawOri = parsed?.ifd0?.Orientation ?? parsed?.tiff?.Orientation;
+      const rawOri = parsed?.ifd0?.['Orientation'] ?? parsed?.tiff?.['Orientation'];
       if (typeof rawOri === 'number' && Number.isInteger(rawOri) && rawOri >= 1 && rawOri <= 8) {
         containerOrientation = rawOri;
       }
@@ -279,7 +279,7 @@ export class ImageRendererFactory {
     }
 
     // Candidate 1: Strip offsets / counts
-    const stripRange = ImageRendererFactory.parseSafeRange(parsed?.ifd0?.StripOffsets, parsed?.ifd0?.StripByteCounts);
+    const stripRange = ImageRendererFactory.parseSafeRange(parsed?.ifd0?.['StripOffsets'], parsed?.ifd0?.['StripByteCounts']);
     if (stripRange) {
       try {
         const buf = await ImageRendererFactory.readByteRange(filePath, stripRange.offset, stripRange.length);
@@ -300,7 +300,7 @@ export class ImageRendererFactory {
     }
 
     // Candidate 2: Thumbnail offset / length
-    const thumbRange = ImageRendererFactory.parseSafeRange(parsed?.ifd0?.ThumbnailOffset, parsed?.ifd0?.ThumbnailLength);
+    const thumbRange = ImageRendererFactory.parseSafeRange(parsed?.ifd0?.['ThumbnailOffset'], parsed?.ifd0?.['ThumbnailLength']);
     if (thumbRange) {
       try {
         const buf = await ImageRendererFactory.readByteRange(filePath, thumbRange.offset, thumbRange.length);
@@ -354,7 +354,7 @@ export class ImageRendererFactory {
 
     let image: Sharp;
     let previewResult: RawPreviewResult | null = null;
-    let previewExtractError: Error | null = null;
+    let previewExtractError: unknown = null;
 
     if ((input as MediaRendererInput).mediaPath) {
       const mediaPath = (input as MediaRendererInput).mediaPath;
@@ -376,7 +376,7 @@ export class ImageRendererFactory {
             });
             image = ImageRendererFactory.applyOrientation(image, previewResult.orientation);
           }
-        } catch (e: any) {
+        } catch (e) {
           previewExtractError = e;
           Logger.debug('[SharpRenderer] Failed to extract raw preview: ' + e);
         }
@@ -470,7 +470,7 @@ export class ImageRendererFactory {
     }
     try {
       await processedImg.toFile(input.outPath);
-    } catch (err: any) {
+    } catch (err) {
       if (previewExtractError) {
         Logger.error('[SharpRenderer] Error rendering photo with raw preview extraction failure:', previewExtractError);
       }

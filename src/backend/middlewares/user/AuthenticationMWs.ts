@@ -141,7 +141,7 @@ export class AuthenticationMWs {
       res: Response,
       next: NextFunction
     ): void {
-      let val: any = req.params[paramName];
+      let val = req.params[paramName];
       if (Array.isArray(val)) {
         val = val.join('/');
       }

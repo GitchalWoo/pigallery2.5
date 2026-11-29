@@ -70,8 +70,8 @@ export class QueryService {
     return query;
   }
 
-  getParamsForDirs(directory: ParentDirectoryDTO | SubDirectoryDTO): Record<string, any> {
-    const params: Record<string, any> = {};
+  getParamsForDirs(directory: ParentDirectoryDTO | SubDirectoryDTO): Record<string, string | number> {
+    const params: Record<string, string | number> = {};
     if (Config.Sharing.enabled === true) {
       if (this.shareService.isSharing()) {
         params[QueryParams.gallery.sharingKey_query] =

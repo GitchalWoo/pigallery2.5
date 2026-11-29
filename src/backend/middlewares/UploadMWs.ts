@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {ObjectManagers} from '../model/ObjectManagers';
-import {ErrorCodes, ErrorDTO, errorMessage} from '../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, errorMessage, getErrorCode} from '../../common/entities/Error';
 import {Config} from '../../common/config/private/Config';
 import {UploadUtils} from '../../common/UploadUtils';
 import {UploadedFile, UploadManager} from '../model/UploadManager';
@@ -106,15 +106,16 @@ export class UploadMWs {
       activeUploads = Math.max(0, activeUploads - 1);
     };
 
-    upload(req, res, async (err: any) => {
+    upload(req, res, async (err: unknown) => {
       let error: ErrorDTO;
       let tooLarge = false;
       try {
         if (err) {
-          if (err.code?.startsWith('LIMIT_')) {
+          const code = getErrorCode(err);
+          if (typeof code === 'string' && code.startsWith('LIMIT_')) {
             tooLarge = true;
           } else {
-            error = new ErrorDTO(ErrorCodes.UPLOAD_ERROR, err.message);
+            error = new ErrorDTO(ErrorCodes.UPLOAD_ERROR, errorMessage(err));
           }
         } else {
           const files = req.files as UploadedFile[];

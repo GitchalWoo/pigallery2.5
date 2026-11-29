@@ -19,7 +19,7 @@ export class SavedSearchPopupComponent {
   constructor(private modalService: BsModalService) {
   }
 
-  public async openModal(template: TemplateRef<any>): Promise<void> {
+  public async openModal(template: TemplateRef<unknown>): Promise<void> {
     this.modalRef = this.modalService.show(template, {class: 'modal-lg'});
     document.body.style.paddingRight = '0px';
   }

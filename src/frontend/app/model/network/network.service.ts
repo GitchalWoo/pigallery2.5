@@ -124,7 +124,7 @@ export class NetworkService {
     return this.callJson('put', url, data);
   }
 
-  public getJson<T>(url: string, query?: Record<string, any>): Promise<T> {
+  public getJson<T>(url: string, query?: Record<string, unknown>): Promise<T> {
     return this.callJson('get', NetworkService.buildUrl(url, query));
   }
 
@@ -160,7 +160,7 @@ export class NetworkService {
       }
       if (msg.error) {
         if (msg.error.code) {
-          (msg.error as any).title = ErrorCodes[msg.error.code];
+          (msg.error as ErrorDTO & {title?: string}).title = ErrorCodes[msg.error.code];
         }
         throw msg.error;
       }

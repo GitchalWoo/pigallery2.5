@@ -89,13 +89,13 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
     return p;
   }
 
-  public jsonResponse(paths: string[], minRole: UserRoles, cb: (params?: ParamsDictionary, body?: any, user?: UserDTO) => Promise<unknown> | unknown): string {
+  public jsonResponse<Body = unknown>(paths: string[], minRole: UserRoles, cb: (params?: ParamsDictionary, body?: Body, user?: UserDTO) => Promise<unknown> | unknown): string {
     const fullPaths = paths.map(p => (Utils.concatUrls('/' + this.name + '/' + p)));
     this.router[this.func](fullPaths,
       ...(this.getAuthMWs(minRole).concat([
         async (req: Request, res: Response, next: NextFunction) => {
           try {
-            req.resultPipe = await cb(req.params, req.body, req.session.context.user);
+            req.resultPipe = await cb(req.params, req.body as Body, req.session.context.user);
             next();
           } catch {
             next(new Error(`[${this.name}]Error during processing:${paths}`));

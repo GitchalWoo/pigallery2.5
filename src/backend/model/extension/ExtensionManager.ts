@@ -1,4 +1,5 @@
 import {ProjectPath} from '../../ProjectPath';
+import type {ReadableStream as NodeReadableStream} from 'node:stream/web';
 import {getErrorCode, errorMessage} from '../../../common/entities/Error';
 import {Config} from '../../../common/config/private/Config';
 import * as fs from 'node:fs';
@@ -433,7 +434,7 @@ export class ExtensionManager implements IObjectManager {
       throw new Error(`Unexpected response ${response.statusText}`);
     }
 
-    const nodeReadable = Readable.fromWeb(response.body as any);
+    const nodeReadable = Readable.fromWeb(response.body as unknown as NodeReadableStream<Uint8Array>);
 
     // Pipe the response body to a file
     outputPath = await SafePath.resolveForWrite(ProjectPath.ExtensionFolder, path.relative(ProjectPath.ExtensionFolder, outputPath));

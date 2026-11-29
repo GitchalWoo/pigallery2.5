@@ -205,8 +205,8 @@
               <svg xmlns="http://www.w3.org/2000/svg"
                 width="1em"
                 fill="currentcolor"
-                [attr.viewBox]="state.value.viewBox || '0 0 512 512'"
-                [innerHtml]="state.value.items | safeHtml">
+                [attr.viewBox]="svgValue.viewBox || '0 0 512 512'"
+                [innerHtml]="svgValue.items | safeHtml">
               </svg>
             </button>
             <ng-template #iconModalTmp>
@@ -222,8 +222,8 @@
                     <svg xmlns="http://www.w3.org/2000/svg"
                       width="2em"
                       fill="currentcolor"
-                      [attr.viewBox]="state.value.viewBox || '0 0 512 512'"
-                      [innerHtml]="state.value.items | safeHtml">
+                      [attr.viewBox]="svgValue.viewBox || '0 0 512 512'"
+                      [innerHtml]="svgValue.items | safeHtml">
                     </svg>
                   </div>
                 </div>
@@ -244,13 +244,13 @@
                 </div>
                 <hr/>
                 <app-settings-entry
-                  [ngModel]="state.value.__state.viewBox"
+                  [ngModel]="svgValue.__state['viewBox']"
                   [noChangeDetection]="true"
                   [name]="'icon_w_'+idName"
                   [id]="'icon_w_'+idName"
                 (change)="onChange($event)"></app-settings-entry>
                 <app-settings-entry
-                  [ngModel]="state.value.__state.items"
+                  [ngModel]="svgValue.__state['items']"
                   [noChangeDetection]="true"
                   [name]="'icon_i_'+idName"
                   [id]="'icon_i_'+idName"
@@ -278,7 +278,7 @@
                     <th scope="col"></th>
                   </tr>
                 </thead>
-                @for (layer of state.value; track $index; let i = $index) {
+                @for (layer of mapLayers; track $index; let i = $index) {
                   <tr>
                     <td><input type="text" class="form-control" placeholder="Street"
                       [(ngModel)]="layer.name"
@@ -292,8 +292,8 @@
                         [name]="'list_ml_url_'+idName+i" [id]="'list_ml_url_'+idName+i" required>
                     </td>
                     <td>
-                      <button type="button" [disabled]="state.value.length === 1"
-                        [ngClass]="state.value.length > 1? 'btn-danger':'btn-secondary'"
+                      <button type="button" [disabled]="arrayValue.length === 1"
+                        [ngClass]="arrayValue.length > 1? 'btn-danger':'btn-secondary'"
                         (click)="removeLayer(layer)"
                         class="btn float-end">
                         <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
@@ -313,20 +313,20 @@
           }
           @case ('MapPathGroupThemeConfig-Array') {
             <div class="container">
-              @for (val of state.value; track $index; let i = $index; let isLast = $last) {
+              @for (val of mapPathThemes; track $index; let i = $index; let isLast = $last) {
                 <div class="row  mt-1 mb-1 bg-body-tertiary">
                   <div class="row  mt-1 mb-1 bg-body-tertiary">
                     <div class="col ps-0">
                       <app-settings-entry
-                        [ngModel]="val.__state.matchers"
+                        [ngModel]="val.__state['matchers']"
                         [noChangeDetection]="true"
                         [name]="'val_m_'+idName+i"
                         [id]="'val_m_'+idName+i"
                       (change)="onChange($event)"></app-settings-entry>
                     </div>
                     <div class="col-1 pe-0">
-                      <button type="button" [disabled]="state.value.length === 1" (click)="remove(i)"
-                        [ngClass]="state.value.length > 1? 'btn-danger':'btn-secondary'"
+                      <button type="button" [disabled]="arrayValue.length === 1" (click)="remove(i)"
+                        [ngClass]="arrayValue.length > 1? 'btn-danger':'btn-secondary'"
                         class="btn float-end">
                         <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
                       </button>
@@ -334,7 +334,7 @@
                   </div>
                   <div class="row  mt-1 mb-1 bg-body-tertiary">
                     <app-settings-entry
-                      [ngModel]="val.theme.__state.color"
+                      [ngModel]="val.theme.__state['color']"
                       [noChangeDetection]="true"
                       [name]="'color_m_'+idName+i"
                       [id]="'color_m_'+idName+i"
@@ -342,7 +342,7 @@
                   </div>
                   <div class="row  mt-1 mb-1 bg-body-tertiary">
                     <app-settings-entry
-                      [ngModel]="val.theme.__state.dashArray"
+                      [ngModel]="val.theme.__state['dashArray']"
                       [noChangeDetection]="true"
                       [name]="'dashArray_n_'+idName+i"
                       [id]="'dashArray_n_'+idName+i"
@@ -350,7 +350,7 @@
                   </div>
                   <div class="row  mt-1 mb-1 bg-body-tertiary">
                     <app-settings-entry
-                      [ngModel]="val.theme.__state.svgIcon"
+                      [ngModel]="val.theme.__state['svgIcon']"
                       [noChangeDetection]="true"
                       [name]="'svgIcon_'+idName+i"
                       [id]="'svgIcon_'+idName+i"
@@ -375,7 +375,7 @@
           }
           @case ('MapPathGroupConfig-Array') {
             <div class="container">
-              @for (arr of state.value; track $index; let i = $index) {
+              @for (arr of mapPathGroups; track $index; let i = $index) {
                 <div class="bg-body-tertiary row mt-1 mb-1">
                   <div class="row  mt-1 mb-1 me-0 ms-0 pe-0 ps-0">
                     <div class="col ps-0">
@@ -387,8 +387,8 @@
                         [id]="'arr_n_'+idName+i" required>
                     </div>
                     <div class="col-1 pe-0">
-                      <button type="button" [disabled]="state.value.length === 1" (click)="remove(i)"
-                        [ngClass]="state.value.length > 1? 'btn-danger':'btn-secondary'"
+                      <button type="button" [disabled]="arrayValue.length === 1" (click)="remove(i)"
+                        [ngClass]="arrayValue.length > 1? 'btn-danger':'btn-secondary'"
                         class="btn float-end">
                         <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
                       </button>
@@ -398,7 +398,7 @@
                     <div class="col">
                       <app-settings-entry
                         [noChangeDetection]="true"
-                        [ngModel]="arr.__state.matchers"
+                        [ngModel]="arr.__state['matchers']"
                         [name]="'arr_m_'+idName+i"
                         [id]="'arr_m_'+idName+i"
                         (ngModelChange)="onChange($event)">
@@ -420,7 +420,7 @@
           }
           @case ('NavigationLinkConfig-Array') {
             <div class="container">
-              @for (link of state.value; track $index; let i = $index) {
+              @for (link of navigationLinks; track $index; let i = $index) {
                 <div class="row  mt-1 mb-1 bg-body-tertiary">
                   <div class="col ps-0">
                     <select
@@ -429,7 +429,7 @@
                       (ngModelChange)="onChange($event)"
                       class="form-select"
                       [(ngModel)]="link.type">
-                      @for (opt of getOptionsView(link.__state.type); track opt.key) {
+                      @for (opt of getOptionsView(link.__state['type']); track opt.key) {
                         <option [ngValue]="opt.key">{{opt.value}}
                         </option>
                       }
@@ -471,8 +471,8 @@
                     </div>
                   }
                   <div class="col-1 pe-0">
-                    <button type="button" [disabled]="state.value.length === 1" (click)="remove(i)"
-                      [ngClass]="state.value.length > 1? 'btn-danger':'btn-secondary'"
+                    <button type="button" [disabled]="arrayValue.length === 1" (click)="remove(i)"
+                      [ngClass]="arrayValue.length > 1? 'btn-danger':'btn-secondary'"
                       class="btn float-end">
                       <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
                     </button>
@@ -492,7 +492,7 @@
           }
           @case ('UserConfig-Array') {
             <div class="container ps-0 pe-0">
-              @for (item of state.value; track $index; let i = $index) {
+              @for (item of configuredUsers; track $index; let i = $index) {
                 <div class="row ms-0 me-0 mt-1 mb-1 bg-body-tertiary">
                   <div class="col ps-0">
                     <input type="text" class="form-control"
@@ -511,7 +511,7 @@
                       (ngModelChange)="onChange($event)"
                       class="form-select"
                       [(ngModel)]="item.role">
-                      @for (opt of getOptionsView(item.__state.role); track opt.key) {
+                      @for (opt of getOptionsView(item.__state['role']); track opt.key) {
                         <option [ngValue]="opt.key">{{opt.value}}
                         </option>
                       }
@@ -540,9 +540,9 @@
                     }
                   </div>
                   <div class="col-1 pe-0">
-                    <button type="button" [disabled]="(state.value.length === 1 && !state.tags.uiOptional) || state.readonly"
+                    <button type="button" [disabled]="(arrayValue.length === 1 && !state.tags.uiOptional) || state.readonly"
                       (click)="remove(i)"
-                      [ngClass]="(state.value.length > 1  || state.tags.uiOptional)? 'btn-danger':'btn-secondary'"
+                      [ngClass]="(arrayValue.length > 1  || state.tags.uiOptional)? 'btn-danger':'btn-secondary'"
                       class="btn float-end">
                       <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
                     </button>
@@ -563,7 +563,7 @@
           }
           @case ('DirectorySearchConfig-Array') {
             <app-settings-directory-search-list class="w-100"
-              [list]="state.value"
+              [list]="directorySearches"
               [idName]="idName"
               [disabled]="state.readonly"
               [newItem]="newDirectorySearch"
@@ -571,12 +571,12 @@
             </app-settings-directory-search-list>
           }
           @case ('ClientSortingConfig-Array') {
-            @for (_ of state.value; track $index; let i = $index) {
+            @for (_ of arrayValue; track $index; let i = $index) {
               <div class="row col-12 mt-1 m-0 p-0">
                 <div class="col p-0">
                   <app-settings-entry-sorting-method
                     class="w-100"
-                    [(ngModel)]="state.value[i]"
+                    [(ngModel)]="arrayValue[i]"
                     [sortingByEnum]="SortByTypes"
                     [id]="'list_'+idName+i"
                     [name]="'list_'+idName+i"
@@ -586,8 +586,8 @@
                 <ng-container>
                   <div class="col-auto pe-0">
                     <button type="button" class="btn float-end"
-                      [disabled]="state.value.length === 1"
-                      [ngClass]="state.value.length > 1? 'btn-danger':'btn-secondary'"
+                      [disabled]="arrayValue.length === 1"
+                      [ngClass]="arrayValue.length > 1? 'btn-danger':'btn-secondary'"
                       [id]="'list_btn_'+idName+i"
                       [name]="'list_btn_'+idName+i" (click)="remove(i)">
                       <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
@@ -609,7 +609,7 @@
             </ng-container>
           }
           @case ('EnumArray') {
-            @for (_ of state.value; track $index; let i = $index) {
+            @for (_ of arrayValue; track $index; let i = $index) {
               <div class="row col-12 mt-1 m-0 p-0">
                 <div class="col p-0">
                   <select
@@ -618,7 +618,7 @@
                     [title]="title"
                     (ngModelChange)="onChange($event)"
                     [disabled]="state.readonly || Disabled"
-                    class="form-select" [(ngModel)]="state.value[i]">
+                    class="form-select" [(ngModel)]="arrayValue[i]">
                     @for (opt of getOptionsView(state); track opt.key) {
                       <option [ngValue]="opt.key">{{opt.value}}
                       </option>
@@ -628,8 +628,8 @@
                 <ng-container>
                   <div class="col-auto pe-0">
                     <button type="button" class="btn float-end"
-                      [disabled]="state.value.length === 1"
-                      [ngClass]="state.value.length > 1? 'btn-danger':'btn-secondary'"
+                      [disabled]="arrayValue.length === 1"
+                      [ngClass]="arrayValue.length > 1? 'btn-danger':'btn-secondary'"
                       [id]="'list_btn_'+idName+i"
                       [name]="'list_btn_'+idName+i" (click)="remove(i)">
                       <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>

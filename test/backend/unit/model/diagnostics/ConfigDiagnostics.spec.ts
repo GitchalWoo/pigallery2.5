@@ -237,7 +237,7 @@ describe('ConfigDiagnostics', () => {
 
     it('keeps JPEG XL exactly when the installed libvips can decode it (real probe)', async function(this: Mocha.Context) {
       this.timeout(60000);
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
+       
       const sharp = require('sharp') as {format: Record<string, {input: {file: boolean}}>};
       const canDecode = sharp.format['jxl']?.input?.file === true;
       Config.Media.Photo.supportedFormats = ['jpg', 'jxl'];

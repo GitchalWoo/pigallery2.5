@@ -49,7 +49,7 @@ export class UploaderService {
   private MAX_CONCURRENT_UPLOADS = 1;
   private readonly DEFAULT_MAX_CONCURRENT_UPLOADS = 1;
   private readonly MAX_ALLOWED_CONCURRENT_UPLOADS = 10;
-  private speedTimer: any = null;
+  private speedTimer: ReturnType<typeof setInterval> | null = null;
   // Result of the current batch: everything uploaded since the queue was last empty.
   // A retried file does not count as failed anymore.
   private batchUploaded = 0;

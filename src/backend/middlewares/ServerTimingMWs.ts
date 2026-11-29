@@ -21,17 +21,17 @@ export class ServerTimeEntry {
 }
 
 export const FunctionTime = (id: string, name: string) => {
-  return (
+  return <Args extends unknown[], Result>(
     target: unknown,
     propertyName: string,
-    descriptor: TypedPropertyDescriptor<(...args: any[]) => any>
+    descriptor: TypedPropertyDescriptor<(...args: Args) => Result>
   ): void => {
     if (Config.Server.Log.logServerTiming === false) {
       return;
     }
     const originalMethod = descriptor.value;
 
-    descriptor.value = function (this: unknown, ...args: any[]): any {
+    descriptor.value = function (this: unknown, ...args: Args): Result {
       const timer = new ServerTimeEntry(name);
       timer.start();
 
@@ -39,19 +39,19 @@ export const FunctionTime = (id: string, name: string) => {
         const result = originalMethod.apply(this, args);
 
         // Handle both sync and async functions
-        if (result && typeof result.then === 'function') {
+        if (result && typeof (result as {then?: unknown}).then === 'function') {
           // Async function - return a promise that logs timing when resolved
-          return result
-            .then((value: any) => {
+          return (result as Promise<unknown>)
+            .then(value => {
               timer.end();
               console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms`);
               return value;
             })
-            .catch((error: any) => {
+            .catch((error: unknown) => {
               timer.end();
               console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms (error)`);
               throw error;
-            });
+            }) as Result;
         } else {
           // Sync function - log timing immediately
           timer.end();
@@ -63,7 +63,7 @@ export const FunctionTime = (id: string, name: string) => {
         console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms (error)`);
         throw error;
       }
-    } as any;
+    };
   };
 };
 

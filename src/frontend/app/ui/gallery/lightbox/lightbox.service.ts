@@ -81,7 +81,7 @@ export class LightboxService implements OnDestroy {
   }
 
   set slideshowSpeed(value: number) {
-    this._slideshowSpeed = parseInt(value as unknown as any) as number;
+    this._slideshowSpeed = parseInt(String(value));
     this.updateQuery(QueryParams.gallery.lightbox.slideshowSpeed, Config.Gallery.Lightbox.slideshowSpeed, value);
   }
 

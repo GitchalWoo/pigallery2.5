@@ -99,7 +99,7 @@ export class AutoCompleteService {
 
     TextSearchQueryTypes.forEach((t) => {
       this.textSearchKeywordsMap[
-        (defaultQueryKeywords as any)[SearchQueryTypes[t]]
+        defaultQueryKeywords[SearchQueryTypes[t] as keyof typeof defaultQueryKeywords]
         ] = t;
     });
 
@@ -156,7 +156,7 @@ export class AutoCompleteService {
     const generation = this.galleryCacheService.getMediaCacheGeneration();
     try {
       if (cached == null) {
-        const acParams: any = {};
+        const acParams: Record<string, number> = {};
         if (type) {
           acParams[QueryParams.gallery.search.type] = type;
         }
@@ -228,9 +228,7 @@ export class AutoCompleteService {
       item.type !== SearchQueryTypes.any_text
     ) {
       let queryHint =
-        (defaultQueryKeywords as any)[
-          SearchQueryTypes[item.type]
-          ] +
+        defaultQueryKeywords[SearchQueryTypes[item.type] as keyof typeof defaultQueryKeywords] +
         ':"' +
         item.value +
         '"';

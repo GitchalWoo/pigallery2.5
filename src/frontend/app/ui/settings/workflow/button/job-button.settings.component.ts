@@ -18,7 +18,7 @@ import { NgIconComponent } from '@ng-icons/core';
 })
 export class JobButtonComponent {
   @Input() jobName: string;
-  @Input() config: any;
+  @Input() config: Record<string, unknown>;
   @Input() shortName = false;
   @Input() disabled = false;
   @Input() soloRun = false;

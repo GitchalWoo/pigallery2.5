@@ -3,6 +3,8 @@ import {type MediaButtonModalData, MediaButtonModalService} from './media-button
 import {Subscription} from 'rxjs';
 
 import {FormsModule} from '@angular/forms';
+import type {PhotoMetadata} from '../../../../../../../common/entities/PhotoDTO';
+import type {VideoMetadata} from '../../../../../../../common/entities/VideoDTO';
 import {type IClientMediaFields, type IMediaRequestBodyData} from '../../../../../../../common/entities/extension/IClientUIConfig';
 
 @Component({
@@ -55,13 +57,14 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
     return labels[field] || field;
   }
 
-  getFieldValue(field: IClientMediaFields): any {
+  getFieldValue<Field extends IClientMediaFields>(field: Field): NonNullable<IMediaRequestBodyData['fields']>[Field];
+  getFieldValue(field: IClientMediaFields): string | number {
     if (!this.modalData) {
       return '';
     }
 
     const media = this.modalData.media;
-    const metadata = media.media.metadata;
+    const metadata = media.media.metadata as PhotoMetadata & VideoMetadata;
 
     switch (field) {
       case 'title':
@@ -72,14 +75,14 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
       case 'duration':
       case 'fileSize':
       case 'fps':
-        return (metadata as any)[field] || '';
+        return metadata[field] || '';
       case 'cameraData':
       case 'positionData':
       case 'size':
-        return JSON.stringify((metadata as any)[field] || {});
+        return JSON.stringify(metadata[field] || {});
       case 'faces':
       case 'keywords':
-        return JSON.stringify((metadata as any)[field] || []);
+        return JSON.stringify(metadata[field] || []);
       default:
         return '';
     }
@@ -130,7 +133,7 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
         }
 
         // For string fields, required means not empty
-        if (field.type === 'string' && (!value || value.trim() === '')) {
+        if (field.type === 'string' && (typeof value !== 'string' || value.trim() === '')) {
           return false;
         }
 
@@ -148,7 +151,7 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
     this.formData = {};
     if (this.modalData?.button?.popup?.fields) {
       this.formData.fields = {};
-      this.modalData.button.popup.fields.forEach(field => {
+      this.modalData.button.popup.fields.forEach(<Field extends IClientMediaFields>(field: Field) => {
         this.formData.fields[field] = this.getFieldValue(field);
       });
     }
@@ -165,7 +168,7 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
     }
   }
 
-  private getDefaultValueForType(type: 'string' | 'number' | 'boolean'): any {
+  private getDefaultValueForType(type: 'string' | 'number' | 'boolean'): string | number | boolean {
     switch (type) {
       case 'string':
         return '';

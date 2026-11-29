@@ -177,7 +177,7 @@ export class SessionManager {
     }
     const context = new SessionContext();
     context.user = user;
-    delete (context.user as any).password;
+    delete context.user.password;
     const finalQuery = this.getQueryForUser(user);
     context.user.projectionKey = this.createProjectionKey(finalQuery);
 

@@ -179,7 +179,7 @@ export class ScheduledJobsService {
     this.loadProgress().catch(console.error);
   }
 
-  private addDummyProgress(jobName: string, config: any): void {
+  private addDummyProgress(jobName: string, config: Record<string, unknown>): void {
     const prgs = this.progress.value;
     prgs[JobDTOUtils.getHashName(jobName, config)] = {
       jobName,

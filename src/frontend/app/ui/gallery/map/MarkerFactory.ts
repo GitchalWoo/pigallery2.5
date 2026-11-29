@@ -2,11 +2,14 @@ import * as L from 'leaflet';
 import {DivIcon, Marker, setOptions, type MarkerClusterGroup, type MarkerClusterGroupOptions} from 'leaflet';
 import 'leaflet.markercluster';
 
-if (typeof window !== 'undefined') {
-  (window as any).L = (window as any).L || L;
+interface LeafletHost {L?: typeof L}
+const leafletWindow = typeof window !== 'undefined' ? window as LeafletHost : undefined;
+const leafletGlobal = typeof globalThis !== 'undefined' ? globalThis as LeafletHost : undefined;
+if (leafletWindow) {
+  leafletWindow.L ||= L;
 }
-if (typeof globalThis !== 'undefined') {
-  (globalThis as any).L = (globalThis as any).L || (typeof window !== 'undefined' ? (window as any).L : L);
+if (leafletGlobal) {
+  leafletGlobal.L ||= leafletWindow?.L || L;
 }
 
 export interface SvgIconOptions {
@@ -44,16 +47,12 @@ export class MarkerFactory {
   }
 
   static createMarkerClusterGroup(options?: MarkerClusterGroupOptions): MarkerClusterGroup {
-    const leafletAny = (typeof window !== 'undefined' && (window as any).L)
-      ? (window as any).L
-      : (typeof globalThis !== 'undefined' && (globalThis as any).L)
-        ? (globalThis as any).L
-        : (L as any);
-    if (typeof leafletAny?.markerClusterGroup === 'function') {
-      return leafletAny.markerClusterGroup(options);
+    const leaflet = leafletWindow?.L || leafletGlobal?.L || L;
+    if (typeof leaflet?.markerClusterGroup === 'function') {
+      return leaflet.markerClusterGroup(options);
     }
-    if (typeof leafletAny?.MarkerClusterGroup === 'function') {
-      return new leafletAny.MarkerClusterGroup(options);
+    if (typeof leaflet?.MarkerClusterGroup === 'function') {
+      return new leaflet.MarkerClusterGroup(options);
     }
     throw new Error('leaflet.markercluster is not available: markerClusterGroup is undefined on L');
   }

@@ -30,7 +30,7 @@ export class OIDCAuthService {
     req.session.oidc = {
       state,
       verifier
-    } as any;
+    };
     const authUrl = client.buildAuthorizationUrl(config, {
       redirect_uri: Config.Users.oidc.redirectUri,
       scope: Config.Users.oidc.scopes.join(' '),
@@ -157,8 +157,7 @@ export class OIDCAuthService {
         ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
       } else if (Config.Users.oidc.autoCreateUser) {
         const rnd = crypto.randomBytes(16).toString('hex');
-        const newUser: UserDTO = {
-          id: null as any,
+        const newUser: Omit<UserDTO, 'id'> = {
           name: matchedName,
           password: await PasswordHelper.cryptPasswordAsync(rnd),
           role: Config.Users.oidc.autoCreateUserRole ?? UserRoles.Guest,
@@ -174,7 +173,7 @@ export class OIDCAuthService {
     }
 
     // cleanup
-    delete (req.session as any).oidc;
+    delete req.session.oidc;
     return user;
   }
 

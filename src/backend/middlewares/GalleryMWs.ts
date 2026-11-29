@@ -49,7 +49,7 @@ export class GalleryMWs {
         return next();
       }
 
-      let rawQueryParam: any = req.params['searchQueryDTO'];
+      let rawQueryParam = req.params['searchQueryDTO'];
       if (Array.isArray(rawQueryParam)) {
         rawQueryParam = rawQueryParam.join('/');
       }
@@ -162,7 +162,7 @@ export class GalleryMWs {
 
     // Handle search-query-based zip
     try {
-      const query: SearchQueryDTO = req.resultPipe as any;
+      const query = req.resultPipe as SearchQueryDTO;
 
       // Get all media items from search
       const searchResult = await ObjectManagers.getInstance().SearchManager.search(
@@ -454,7 +454,7 @@ export class GalleryMWs {
         return next();
       }
 
-      const query: SearchQueryDTO = req.resultPipe as any;
+      const query = req.resultPipe as SearchQueryDTO;
       const result = await ObjectManagers.getInstance().SearchManager.search(
         req.session.context,
         query
@@ -498,7 +498,7 @@ export class GalleryMWs {
         return next();
       }
 
-      let value: any = req.params['value'];
+      let value = req.params['value'];
       if (Array.isArray(value)) {
         value = value.join('/');
       }
@@ -534,7 +534,7 @@ export class GalleryMWs {
         return next();
       }
 
-      const query: SearchQueryDTO = req.resultPipe as any;
+      const query = req.resultPipe as SearchQueryDTO;
 
       const photos =
         await ObjectManagers.getInstance().SearchManager.getNMedia(

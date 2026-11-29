@@ -51,7 +51,7 @@ export class UserManager {
     return await connection.getRepository(UserEntity).findBy(filter);
   }
 
-  public async createUser(user: UserDTO): Promise<UserEntity> {
+  public async createUser(user: Omit<UserDTO, 'id'> & {id?: number}): Promise<UserEntity> {
     const connection = await SQLConnection.getConnection();
     // Validate search queries if provided
     if (user.allowQuery) {

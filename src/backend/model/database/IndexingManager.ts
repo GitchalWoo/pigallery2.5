@@ -29,7 +29,7 @@ const LOG_TAG = '[IndexingManager]';
 export class IndexingManager {
   SavingReady: Promise<void> = null;
   private SavingReadyPR: () => void = null;
-  private savingQueue: { dir: ParentDirectoryDTO; promise: Promise<void>; resolve: () => void; reject: (e: any) => void }[] = [];
+  private savingQueue: { dir: ParentDirectoryDTO; promise: Promise<void>; resolve: () => void; reject: (e: unknown) => void }[] = [];
   private isSaving = false;
 
   get IsSavingInProgress(): boolean {
@@ -179,7 +179,7 @@ export class IndexingManager {
 
     // queue for saving
     let resolveFn: () => void;
-    let rejectFn: (e: any) => void;
+    let rejectFn: (e: unknown) => void;
     const promise = new Promise<void>((resolve, reject): void => {
       resolveFn = resolve;
       rejectFn = reject;

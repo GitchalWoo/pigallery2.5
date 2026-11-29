@@ -32,9 +32,9 @@ export class ErrorInterceptor implements HttpInterceptor {
   }
 
   intercept(
-    request: HttpRequest<any>,
+    request: HttpRequest<unknown>,
     next: HttpHandler
-  ): Observable<HttpEvent<any>> {
+  ): Observable<HttpEvent<unknown>> {
     return next.handle(request).pipe(
       catchError((err) => {
         // err.error is not an object when the response body is not JSON (e.g. a proxy error page)
