@@ -334,14 +334,6 @@
         </context-group>
         <target>Crea utenti automaticamente</target>
       </trans-unit>
-      <trans-unit id="4009567857370255770" datatype="html">
-        <source>If enabled, unknown users will be created with Guest role on first login. If disabled, only existing app users can log in.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">382</context>
-        </context-group>
-        <target>If enabled, unknown users will be created with Guest role on first login. If disabled, only existing app users can log in.</target>
-      </trans-unit>
       <trans-unit id="4719488548459812147" datatype="html">
         <source>Enforced users</source>
         <context-group purpose="location">
@@ -654,30 +646,6 @@
         </context-group>
         <target>Set the reindexing sensitivity. High value check the folders for change more often. Setting to never only indexes if never indexed or explicit running the Indexing Job.</target>
       </trans-unit>
-      <trans-unit id="3568851002082270949" datatype="html">
-        <source>Exclude Folder List</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">637</context>
-        </context-group>
-        <target state="translated">Lista di cartelle escluse</target>
-      </trans-unit>
-      <trans-unit id="3430618228546110871" datatype="html">
-        <source>Folders to exclude from indexing. If an entry starts with '/' it is treated as an absolute path. If it doesn't start with '/' but contains a '/', the path is relative to the image directory. If it doesn't contain a '/', any folder whose name matches will be excluded; this supports '*' (any characters) and '?' (single character) wildcards.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">643</context>
-        </context-group>
-        <target>Folders to exclude from indexing. If an entry starts with '/' it is treated as an absolute path. If it doesn't start with '/' but contains a '/', the path is relative to the image directory. If it doesn't contain a '/', any folder whose name matches will be excluded; this supports '*' (any characters) and '?' (single character) wildcards.</target>
-      </trans-unit>
-      <trans-unit id="1086546411028005438" datatype="html">
-        <source>Exclude File List</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">650</context>
-        </context-group>
-        <target state="translated">Lista esclusioni file</target>
-      </trans-unit>
       <trans-unit id="3805748632901985219" datatype="html">
         <source>.ignore;.pg2ignore</source>
         <context-group purpose="location">
@@ -686,22 +654,6 @@
         </context-group>
         <target>.ignore;.pg2ignore</target>
       </trans-unit>
-      <trans-unit id="5517726334666694295" datatype="html">
-        <source>Files that mark a folder to be excluded from indexing. Any folder that contains a file with this name will be excluded from indexing.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">656</context>
-        </context-group>
-        <target>Files that mark a folder to be excluded from indexing. Any folder that contains a file with this name will be excluded from indexing.</target>
-      </trans-unit>
-      <trans-unit id="2114515527461851140" datatype="html">
-        <source>Exclude Filename List</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">663</context>
-        </context-group>
-        <target>Exclude Filename List</target>
-      </trans-unit>
       <trans-unit id="9075895663698999849" datatype="html">
         <source>.*;*.rm</source>
         <context-group purpose="location">
@@ -709,14 +661,6 @@
           <context context-type="linenumber">667</context>
         </context-group>
         <target>.*;*.rm</target>
-      </trans-unit>
-      <trans-unit id="341787168099052663" datatype="html">
-        <source>Glob patterns to exclude individual media files from indexing. Supports '*' (any characters), '?' (single character) wildcards and ';' to separate multiple patterns. E.g.: '._*' excludes macOS resource fork files starting with '._'; '*.rm' excludes .rm files.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">669</context>
-        </context-group>
-        <target>Glob patterns to exclude individual media files from indexing. Supports '*' (any characters), '?' (single character) wildcards and ';' to separate multiple patterns. E.g.: '._*' excludes macOS resource fork files starting with '._'; '*.rm' excludes .rm files.</target>
       </trans-unit>
       <trans-unit id="3089345247204108252" datatype="html">
         <source>Max duplicates</source>
@@ -1105,14 +1049,6 @@
           <context context-type="linenumber">1140</context>
         </context-group>
         <target>Fidati del proxy</target>
-      </trans-unit>
-      <trans-unit id="6628643830998398978" datatype="html">
-        <source>Should the backend trust proxies to extract remote Client IP. See express docs, for valid values: https://expressjs.com/en/guide/behind-proxies.html</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1144</context>
-        </context-group>
-        <target>Should the backend trust proxies to extract remote Client IP. See express docs, for valid values: https://expressjs.com/en/guide/behind-proxies.html</target>
       </trans-unit>
       <trans-unit id="2521241309786115337" datatype="html">
         <source>Port number. Port 80 is usually what you need.</source>
@@ -1825,14 +1761,6 @@
           <context context-type="linenumber">304</context>
         </context-group>
         <target>Permesso di visualizzare gli album</target>
-      </trans-unit>
-      <trans-unit id="5476002626858994759" datatype="html">
-        <source>Required minimum right to show the albums tab.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">307</context>
-        </context-group>
-        <target>Permesso minimo richiesto per mostrare la scheda degli album.</target>
       </trans-unit>
       <trans-unit id="6475889191924902342" datatype="html">
         <source>Enables sharing.</source>
@@ -3266,14 +3194,6 @@
         </context-group>
         <target state="translated">Protezione con password</target>
       </trans-unit>
-      <trans-unit id="1001285041433444124" datatype="html">
-        <source>Enables user management with login to password protect the gallery.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1671</context>
-        </context-group>
-        <target>Attiva la gestione degli utenti con accesso per proteggere la galleria con una password.</target>
-      </trans-unit>
       <trans-unit id="6609079253925902817" datatype="html">
         <source>Default user right</source>
         <context-group purpose="location">
@@ -3281,14 +3201,6 @@
           <context context-type="linenumber">1677</context>
         </context-group>
         <target>Permesso utente predefinito</target>
-      </trans-unit>
-      <trans-unit id="8265334008597043132" datatype="html">
-        <source>Default user right when password protection is disabled.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1682</context>
-        </context-group>
-        <target>Permesso utente predefinito quando la protezione con password è disattivata.</target>
       </trans-unit>
       <trans-unit id="54624420923048382" datatype="html">
         <source>Minimum user role</source>
@@ -3773,26 +3685,6 @@
           <context context-type="linenumber">113</context>
         </context-group>
         <target>Prende le foto migliori delle query di ricerca selezionate e le invia via email. Per inviare email devi configurare la connessione al server SMTP.</target>
-      </trans-unit>
-      <trans-unit id="1677142486230902467" datatype="html">
-        <source>Server error</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/model/notification.service.ts</context>
-          <context context-type="linenumber">81</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/model/notification.service.ts</context>
-          <context context-type="linenumber">84</context>
-        </context-group>
-        <target state="translated">Errore server</target>
-      </trans-unit>
-      <trans-unit id="2642163697922706049" datatype="html">
-        <source>Server info</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/model/notification.service.ts</context>
-          <context context-type="linenumber">87</context>
-        </context-group>
-        <target state="translated">Informazioni server</target>
       </trans-unit>
       <trans-unit id="8398233202919865612" datatype="html">
         <source>h</source>
@@ -5692,14 +5584,6 @@
         </context-group>
         <target>Caricamento della cronologia…</target>
       </trans-unit>
-      <trans-unit id="2809410413694811150" datatype="html">
-        <source>Loading more media failed. Retry</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/lightbox.gallery.component.html</context>
-          <context context-type="linenumber">68,69</context>
-        </context-group>
-        <target>Loading more media failed. Retry</target>
-      </trans-unit>
       <trans-unit id="5358156663374754143" datatype="html">
         <source> Higher-resolution image could not be loaded. </source>
         <context-group purpose="location">
@@ -6436,14 +6320,6 @@
         </context-group>
         <target>Per sempre</target>
       </trans-unit>
-      <trans-unit id="6336910053127073373" datatype="html">
-        <source>active share(s) for this folder. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
-          <context context-type="linenumber">136,137</context>
-        </context-group>
-        <target>active share(s) for this folder.</target>
-      </trans-unit>
       <trans-unit id="1043390381565182083" datatype="html">
         <source>Creator</source>
         <context-group purpose="location">
@@ -6603,14 +6479,6 @@
           <context context-type="linenumber">73</context>
         </context-group>
         <target>Il caricamento non è supportato per questa cartella.</target>
-      </trans-unit>
-      <trans-unit id="8724593970404476070" datatype="html">
-        <source>Some files were skipped due to unsupported format.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
-          <context context-type="linenumber">90</context>
-        </context-group>
-        <target>Some files were skipped due to unsupported format.</target>
       </trans-unit>
       <trans-unit id="4131206343952964255" datatype="html">
         <source>files already exist</source>
@@ -7861,14 +7729,6 @@
         </context-group>
         <target state="translated">giorno</target>
       </trans-unit>
-      <trans-unit id="528147028328608000" datatype="html">
-        <source>Unknown sharing key. </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/sharelogin/share-login.component.html</context>
-          <context context-type="linenumber">12,13</context>
-        </context-group>
-        <target>Unknown sharing key.</target>
-      </trans-unit>
       <trans-unit id="6314278975578272694" datatype="html">
         <source>Wrong password</source>
         <context-group purpose="location">
@@ -7884,56 +7744,6 @@
           <context context-type="linenumber">39</context>
         </context-group>
         <target state="translated">Enter</target>
-      </trans-unit>
-      <trans-unit id="5575984833578192546" datatype="html">
-        <source>
-          Showing from 
-          <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong>"/>
-          <x id="INTERPOLATION" equiv-text="{{ atMonthName }}"/>
-          <x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong>"/>
-        </source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
-          <context context-type="linenumber">7,9</context>
-        </context-group>
-        <target>
-          Showing from
-          <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong>"/>
-          <x id="INTERPOLATION" equiv-text="&lt;/st"/>
-          <x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/span>"/>
-        </target>
-      </trans-unit>
-      <trans-unit id="4644234420580744324" datatype="html">
-        <source>Back to newest</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
-          <context context-type="linenumber">14,15</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
-          <context context-type="linenumber">38,39</context>
-        </context-group>
-        <target>Back to newest</target>
-      </trans-unit>
-      <trans-unit id="8166035097097841262" datatype="html">
-        <source>Jump to month</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
-          <context context-type="linenumber">19</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
-          <context context-type="linenumber">20,21</context>
-        </context-group>
-        <target>Jump to month</target>
-      </trans-unit>
-      <trans-unit id="310475845229863816" datatype="html">
-        <source>New photos are available.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
-          <context context-type="linenumber">37,38</context>
-        </context-group>
-        <target>New photos are available.</target>
       </trans-unit>
       <trans-unit id="1980579053509598245" datatype="html">
         <source>Could not load the timeline.</source>
@@ -7951,14 +7761,6 @@
         </context-group>
         <target>No media to show.</target>
       </trans-unit>
-      <trans-unit id="1198016582197234216" datatype="html">
-        <source>Years and months</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
-          <context context-type="linenumber">77</context>
-        </context-group>
-        <target>Years and months</target>
-      </trans-unit>
       <trans-unit id="7619560701830330401" datatype="html">
         <source>Loading</source>
         <context-group purpose="location">
@@ -7974,6 +7776,886 @@
           <context context-type="linenumber">91</context>
         </context-group>
         <target>Menu</target>
+      </trans-unit>
+      <trans-unit id="8781310418016159337" datatype="html">
+        <source>Accent-insensitive search</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">170</context>
+        </context-group>
+        <target>Ricerca senza distinzione di accenti</target>
+      </trans-unit>
+      <trans-unit id="6105061748772488313" datatype="html">
+        <source>Slows down the database significantly: every text search and autocomplete becomes several times slower, which is noticeable on a large gallery or a Raspberry Pi.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">174</context>
+        </context-group>
+        <target>Rallenta molto il database: ogni ricerca testuale e ogni completamento automatico diventa più volte più lento, cosa evidente su una galleria grande o su un Raspberry Pi.</target>
+      </trans-unit>
+      <trans-unit id="8734030467791833531" datatype="html">
+        <source>Search and autocomplete ignore the accents and the case of every letter (e.g. &quot;padme&quot; finds &quot;Padmé&quot;), like on MySQL. Without it SQLite ignores only the case of the English letters. Warning: it slows down the database significantly, text searches become several times slower.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">177</context>
+        </context-group>
+        <target>Search and autocomplete ignore the accents and the case of every letter (e.g. &quot;padme&quot; finds &quot;Padmé&quot;), like on MySQL. Without it SQLite ignores only the case of the English letters. Warning: it slows down the database significantly, text searches become several times slower.</target>
+      </trans-unit>
+      <trans-unit id="720244802769381895" datatype="html">
+        <source>An HTTP issuer sends login traffic without encryption. Use it only for local testing.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">309</context>
+        </context-group>
+        <target>An HTTP issuer sends login traffic without encryption. Use it only for local testing.</target>
+      </trans-unit>
+      <trans-unit id="4426465691156250470" datatype="html">
+        <source>If enabled, unknown users will be created on first login. If disabled, only existing app users can log in.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">399</context>
+        </context-group>
+        <target>Se attivo, gli utenti sconosciuti vengono creati al primo accesso. Se disattivo, possono accedere solo gli utenti già esistenti nell'app.</target>
+      </trans-unit>
+      <trans-unit id="2708908062160090133" datatype="html">
+        <source>Auto-created user role</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">406</context>
+        </context-group>
+        <target>Ruolo degli utenti creati automaticamente</target>
+      </trans-unit>
+      <trans-unit id="7556416109206024714" datatype="html">
+        <source>Role of the users that are created on their first OIDC login.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">419</context>
+        </context-group>
+        <target>Ruolo degli utenti creati al primo accesso tramite OIDC.</target>
+      </trans-unit>
+      <trans-unit id="1381114785805221776" datatype="html">
+        <source>Strict security</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">425</context>
+        </context-group>
+        <target>Sicurezza rigorosa</target>
+      </trans-unit>
+      <trans-unit id="7275842368979541307" datatype="html">
+        <source>Require a verified full email for the email fallback and limit initial user linking by role.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">429</context>
+        </context-group>
+        <target>Require a verified full email for the email fallback and limit initial user linking by role.</target>
+      </trans-unit>
+      <trans-unit id="50948139513109243" datatype="html">
+        <source>Max role for linking</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">436</context>
+        </context-group>
+        <target>Ruolo massimo per il collegamento</target>
+      </trans-unit>
+      <trans-unit id="4769947624692994005" datatype="html">
+        <source>Highest role an existing account can have to be linked automatically in strict mode.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">446</context>
+        </context-group>
+        <target>Highest role an existing account can have to be linked automatically in strict mode.</target>
+      </trans-unit>
+      <trans-unit id="194568006851447615" datatype="html">
+        <source>Directory path relative to the images folder. E.g.: /photos/private. With glob match, * and ? wildcards can be used: /photos/private/* matches the directory and everything below it, /photos/private/?* matches only below it.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">471</context>
+        </context-group>
+        <target>Percorso della cartella relativo alla cartella delle immagini. Ad es.: /photos/private. Con la corrispondenza glob si possono usare i caratteri jolly * e ?: /photos/private/* corrisponde alla cartella e a tutto il suo contenuto, /photos/private/?* solo al contenuto.</target>
+      </trans-unit>
+      <trans-unit id="5501193014831795283" datatype="html">
+        <source>Match type</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">478</context>
+        </context-group>
+        <target>Tipo di corrispondenza</target>
+      </trans-unit>
+      <trans-unit id="4927624354879263771" datatype="html">
+        <source>exact_match: only the given directory. like: any directory whose path contains the text. globMatch: the whole path matches the pattern, * matches anything (including /), ? matches one character.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">481</context>
+        </context-group>
+        <target>exact_match: solo la cartella indicata. like: qualsiasi cartella il cui percorso contiene il testo. globMatch: l'intero percorso corrisponde al modello, * corrisponde a qualsiasi cosa (anche /), ? a un carattere.</target>
+      </trans-unit>
+      <trans-unit id="7051066787135970070" datatype="html">
+        <source>Negate</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">487</context>
+        </context-group>
+        <target>Nega</target>
+      </trans-unit>
+      <trans-unit id="145309251594547519" datatype="html">
+        <source>Matches directories that do NOT match the search.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">490</context>
+        </context-group>
+        <target>Corrisponde alle cartelle che NON corrispondono alla ricerca.</target>
+      </trans-unit>
+      <trans-unit id="2723081188903230183" datatype="html">
+        <source>Directory allow list</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">551</context>
+        </context-group>
+        <target>Elenco delle cartelle consentite</target>
+      </trans-unit>
+      <trans-unit id="4696620408102538617" datatype="html">
+        <source>If not empty, the app only SHOWS directories (and the photos and videos in them) that match any of these directory searches. Parent directories of an allowed directory are still navigable, but their content is hidden. You can override this at every user separately.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">555</context>
+        </context-group>
+        <target>Se non è vuoto, l'app MOSTRA solo le cartelle (e le foto e i video al loro interno) che corrispondono a una di queste ricerche di cartelle. Le cartelle superiori di una cartella consentita restano navigabili, ma il loro contenuto è nascosto. Puoi sovrascriverlo per ogni utente separatamente.</target>
+      </trans-unit>
+      <trans-unit id="2571972441877359365" datatype="html">
+        <source>Directory block list</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">562</context>
+        </context-group>
+        <target>Elenco delle cartelle bloccate</target>
+      </trans-unit>
+      <trans-unit id="7339862981685591866" datatype="html">
+        <source>The app HIDES directories (and the photos and videos in them) that match any of these directory searches. Use a glob match (e.g.: /photos/private/*) to block a directory with all of its subdirectories. You can override this at every user separately.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">566</context>
+        </context-group>
+        <target>L'app NASCONDE le cartelle (e le foto e i video al loro interno) che corrispondono a una di queste ricerche di cartelle. Usa una corrispondenza glob (ad es.: /photos/private/*) per bloccare una cartella con tutte le sue sottocartelle. Puoi sovrascriverlo per ogni utente separatamente.</target>
+      </trans-unit>
+      <trans-unit id="5204437687803747538" datatype="html">
+        <source>Exclude folders</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">772</context>
+        </context-group>
+        <target>Escludi cartelle</target>
+      </trans-unit>
+      <trans-unit id="1616844043637073374" datatype="html">
+        <source>Skip folders by name or path. Names match anywhere, ignore case, and support &apos;*&apos; and &apos;?&apos;. Paths are case-sensitive: &apos;a/b&apos; is relative to the gallery root and &apos;/a/b&apos; is absolute.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">778</context>
+        </context-group>
+        <target>Skip folders by name or path. Names match anywhere, ignore case, and support &apos;*&apos; and &apos;?&apos;. Paths are case-sensitive: &apos;a/b&apos; is relative to the gallery root and &apos;/a/b&apos; is absolute.</target>
+      </trans-unit>
+      <trans-unit id="1814265820766536268" datatype="html">
+        <source>Exclude folders containing</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">785</context>
+        </context-group>
+        <target>Escludi le cartelle che contengono</target>
+      </trans-unit>
+      <trans-unit id="2639265422241737226" datatype="html">
+        <source>Skip folders containing a marker file with any of these names.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">791</context>
+        </context-group>
+        <target>Skip folders containing a marker file with any of these names.</target>
+      </trans-unit>
+      <trans-unit id="881625234780844913" datatype="html">
+        <source>Exclude files</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">798</context>
+        </context-group>
+        <target>Escludi file</target>
+      </trans-unit>
+      <trans-unit id="4761817144728636387" datatype="html">
+        <source>Skip files by name. Patterns ignore case and support &apos;*&apos; and &apos;?&apos;. Separate patterns with &apos;;&apos;, for example &apos;._*;*.rm&apos;.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">804</context>
+        </context-group>
+        <target>Skip files by name. Patterns ignore case and support &apos;*&apos; and &apos;?&apos;. Separate patterns with &apos;;&apos;, for example &apos;._*;*.rm&apos;.</target>
+      </trans-unit>
+      <trans-unit id="6296258419365617212" datatype="html">
+        <source>Log file</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">846</context>
+        </context-group>
+        <target>Log file</target>
+      </trans-unit>
+      <trans-unit id="1557617640875718146" datatype="html">
+        <source>If set, the app also writes its log to this file inside the configured DB/data folder (e.g. &quot;logs/pigallery2.log&quot;), e.g. for Fail2Ban. Paths outside the data folder are rejected. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">851</context>
+        </context-group>
+        <target>If set, the app also writes its log to this file inside the configured DB/data folder (e.g. &quot;logs/pigallery2.log&quot;), e.g. for Fail2Ban. Paths outside the data folder are rejected. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.</target>
+      </trans-unit>
+      <trans-unit id="7232119499118370675" datatype="html">
+        <source>Required minimum right to list albums.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">316</context>
+        </context-group>
+        <target>Required minimum right to list albums.</target>
+      </trans-unit>
+      <trans-unit id="6434590240456517276" datatype="html">
+        <source>Show scroll label</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">971</context>
+        </context-group>
+        <target>Mostra l'etichetta di scorrimento</target>
+      </trans-unit>
+      <trans-unit id="5430416755075409709" datatype="html">
+        <source>Set when the label (e.g.: month and year) of the first visible photo should be shown next to the scrollbar while scrolling. Date: only if the photos are ordered by date. Always: for every order except random.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">975</context>
+        </context-group>
+        <target>Imposta quando, durante lo scorrimento, accanto alla barra di scorrimento compare l'etichetta (ad es.: mese e anno) della prima foto visibile. Data: solo se le foto sono ordinate per data. Sempre: per ogni ordinamento tranne quello casuale.</target>
+      </trans-unit>
+      <trans-unit id="5396298933001145586" datatype="html">
+        <source>Requires visitors to log in. When disabled, visitors can browse with the default user right and still log in.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">1767</context>
+        </context-group>
+        <target>Requires visitors to log in. When disabled, visitors can browse with the default user right and still log in.</target>
+      </trans-unit>
+      <trans-unit id="7899649162058132889" datatype="html">
+        <source>Applies to visitors who browse without logging in.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">1778</context>
+        </context-group>
+        <target>Applies to visitors who browse without logging in.</target>
+      </trans-unit>
+      <trans-unit id="8818632916733036686" datatype="html">
+        <source>Maximum file size</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">1838</context>
+        </context-group>
+        <target>Dimensione massima del file</target>
+      </trans-unit>
+      <trans-unit id="2572644472095797693" datatype="html">
+        <source>Larger files are not uploaded. A reverse proxy in front of the gallery has its own limit (e.g. client_max_body_size of nginx): set it at least this high.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">1843</context>
+        </context-group>
+        <target>I file più grandi non vengono caricati. Un reverse proxy davanti alla galleria ha un proprio limite (ad es. client_max_body_size di nginx): impostalo almeno a questo valore.</target>
+      </trans-unit>
+      <trans-unit id="4782452434519048757" datatype="html">
+        <source>Blocked extensions</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">1850</context>
+        </context-group>
+        <target>Estensioni bloccate</target>
+      </trans-unit>
+      <trans-unit id="8241791515603653668" datatype="html">
+        <source>Files with these extensions cannot be uploaded, even if they are supported. *.pg2conf files control sorting, saved searches and upload permission of a folder, *.svg files can contain scripts.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">1853</context>
+        </context-group>
+        <target>I file con queste estensioni non possono essere caricati, anche se supportati. I file *.pg2conf controllano l'ordinamento, le ricerche salvate e il permesso di caricamento di una cartella, i file *.svg possono contenere script.</target>
+      </trans-unit>
+      <trans-unit id="5567329162136900412" datatype="html">
+        <source>Your session has ended. Please log in again.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/app.component.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/model/network/helper/error.interceptor.ts</context>
+          <context context-type="linenumber">75</context>
+        </context-group>
+        <target>La sessione è terminata. Accedi di nuovo.</target>
+      </trans-unit>
+      <trans-unit id="1699091659826934416" datatype="html">
+        <source>Only admins can open the admin page.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/model/network/helper/auth.guard.ts</context>
+          <context context-type="linenumber">53</context>
+        </context-group>
+        <target>Solo gli amministratori possono aprire la pagina di amministrazione.</target>
+      </trans-unit>
+      <trans-unit id="7817854089434938830" datatype="html">
+        <source> The server refused the login. If it keeps happening, tell the administrator. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/themes/prism/login/prism-login.component.html</context>
+          <context context-type="linenumber">22,23</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
+          <context context-type="linenumber">18,19</context>
+        </context-group>
+        <target> The server refused the login. If it keeps happening, tell the administrator. </target>
+      </trans-unit>
+      <trans-unit id="4304798776592412583" datatype="html">
+        <source>Access denied. Ask the administrator to give you access.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/themes/prism/login/prism-login.component.html</context>
+          <context context-type="linenumber">25,26</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
+          <context context-type="linenumber">21,22</context>
+        </context-group>
+        <target>Access denied. Ask the administrator to give you access.</target>
+      </trans-unit>
+      <trans-unit id="2902626910172810468" datatype="html">
+        <source>Login with the provider failed. Please try again later.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/themes/prism/login/prism-login.component.html</context>
+          <context context-type="linenumber">27,28</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
+          <context context-type="linenumber">23,24</context>
+        </context-group>
+        <target>Login with the provider failed. Please try again later.</target>
+      </trans-unit>
+      <trans-unit id="8278436913223332263" datatype="html">
+        <source>Only by date</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
+          <context context-type="linenumber">41</context>
+        </context-group>
+        <target>Solo per data</target>
+      </trans-unit>
+      <trans-unit id="1179156232993544339" datatype="html">
+        <source>Delete album</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/albums/album/album.component.html</context>
+          <context context-type="linenumber">44,45</context>
+        </context-group>
+        <target>Elimina album</target>
+      </trans-unit>
+      <trans-unit id="2591043294757166420" datatype="html">
+        <source>Delete the album &quot;<x id="INTERPOLATION" equiv-text="{{album.name}}"/>&quot;? Only the album is deleted, its photos stay.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/albums/album/album.component.html</context>
+          <context context-type="linenumber">47,48</context>
+        </context-group>
+        <target>Delete the album &quot;<x id="INTERPOLATION" equiv-text="{{album.name}}"/>&quot;? Only the album is deleted, its photos stay.</target>
+      </trans-unit>
+      <trans-unit id="8586553167769297779" datatype="html">
+        <source>Could not load albums.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/albums/albums.component.html</context>
+          <context context-type="linenumber">19,20</context>
+        </context-group>
+        <target>Could not load albums.</target>
+      </trans-unit>
+      <trans-unit id="4971302379830764211" datatype="html">
+        <source>Save a search as an album to find it here.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/albums/albums.component.html</context>
+          <context context-type="linenumber">46,47</context>
+        </context-group>
+        <target>Save a search as an album to find it here.</target>
+      </trans-unit>
+      <trans-unit id="1920762271172789563" datatype="html">
+        <source>Could not load duplicates.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/duplicates/duplicates.component.html</context>
+          <context context-type="linenumber">7,8</context>
+        </context-group>
+        <target>Could not load duplicates.</target>
+      </trans-unit>
+      <trans-unit id="7135048584148206067" datatype="html">
+        <source>Could not load faces.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/faces/faces.component.html</context>
+          <context context-type="linenumber">9,10</context>
+        </context-group>
+        <target>Could not load faces.</target>
+      </trans-unit>
+      <trans-unit id="4828506134619122160" datatype="html">
+        <source>Tag faces in your photo manager, then index the photos again.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/faces/faces.component.html</context>
+          <context context-type="linenumber">31,32</context>
+        </context-group>
+        <target>Tag faces in your photo manager, then index the photos again.</target>
+      </trans-unit>
+      <trans-unit id="2336550011721758066" datatype="html">
+        <source>Log in</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
+          <context context-type="linenumber">289</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
+          <context context-type="linenumber">58,59</context>
+        </context-group>
+        <target>Log in</target>
+      </trans-unit>
+      <trans-unit id="8011875427159295688" datatype="html">
+        <source>Could not load this folder.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">142</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">159</context>
+        </context-group>
+        <target>Could not load this folder.</target>
+      </trans-unit>
+      <trans-unit id="3004456792947521425" datatype="html">
+        <source>Folder not found.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">203</context>
+        </context-group>
+        <target>Folder not found.</target>
+      </trans-unit>
+      <trans-unit id="1459984371118890781" datatype="html">
+        <source>Directory not found</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">213</context>
+        </context-group>
+        <target>Cartella non trovata</target>
+      </trans-unit>
+      <trans-unit id="6273173724387359563" datatype="html">
+        <source>This search is too large for the database. Use fewer items or a lower minimum in its &quot;some of&quot; parts.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">243</context>
+        </context-group>
+        <target>This search is too large for the database. Use fewer items or a lower minimum in its &quot;some of&quot; parts.</target>
+      </trans-unit>
+      <trans-unit id="1770214933974779017" datatype="html">
+        <source>Could not load search results.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">245</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">261</context>
+        </context-group>
+        <target>Could not load search results.</target>
+      </trans-unit>
+      <trans-unit id="1618952393368759339" datatype="html">
+        <source>This search link is broken.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">269</context>
+        </context-group>
+        <target>This search link is broken.</target>
+      </trans-unit>
+      <trans-unit id="5548426212082853170" datatype="html">
+        <source>No photos match this frame.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <target>Nessuna foto corrisponde a questa cornice.</target>
+      </trans-unit>
+      <trans-unit id="4433224658278363054" datatype="html">
+        <source>Search for &quot;<x id="QUERY" equiv-text="query"/>&quot; matched nothing.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
+          <context context-type="linenumber">149</context>
+        </context-group>
+        <target>Search for &quot;<x id="QUERY" equiv-text="query"/>&quot; matched nothing.</target>
+      </trans-unit>
+      <trans-unit id="9165478907268380596" datatype="html">
+        <source>No search results.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
+          <context context-type="linenumber">149</context>
+        </context-group>
+        <target>No search results.</target>
+      </trans-unit>
+      <trans-unit id="8623148541402074221" datatype="html">
+        <source>Check the spelling or try a different search.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
+          <context context-type="linenumber">150</context>
+        </context-group>
+        <target>Check the spelling or try a different search.</target>
+      </trans-unit>
+      <trans-unit id="6641316732085362970" datatype="html">
+        <source>This folder is empty.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
+          <context context-type="linenumber">159</context>
+        </context-group>
+        <target>Questa cartella è vuota.</target>
+      </trans-unit>
+      <trans-unit id="7938492115150130161" datatype="html">
+        <source>Drop photos or videos here, or choose files to upload.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
+          <context context-type="linenumber">160</context>
+        </context-group>
+        <target>Drop photos or videos here, or choose files to upload.</target>
+      </trans-unit>
+      <trans-unit id="5090367590295472790" datatype="html">
+        <source>Play or pause video</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">303</context>
+        </context-group>
+        <target>Play or pause video</target>
+      </trans-unit>
+      <trans-unit id="7682175747115908945" datatype="html">
+        <source>Video progress</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">307</context>
+        </context-group>
+        <target>Video progress</target>
+      </trans-unit>
+      <trans-unit id="8457700210657889896" datatype="html">
+        <source>Mute video</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">309</context>
+        </context-group>
+        <target>Mute video</target>
+      </trans-unit>
+      <trans-unit id="434404492084234684" datatype="html">
+        <source>Volume</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">314</context>
+        </context-group>
+        <target>Volume</target>
+      </trans-unit>
+      <trans-unit id="740732965879422811" datatype="html">
+        <source>Start over from the first photo (key: right arrow)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
+          <context context-type="linenumber">58</context>
+        </context-group>
+        <target>Ricomincia dalla prima foto (tasto: freccia destra)</target>
+      </trans-unit>
+      <trans-unit id="3125445909703599473" datatype="html">
+        <source>This file is not available anymore.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
+          <context context-type="linenumber">333</context>
+        </context-group>
+        <target>Questo file non è più disponibile.</target>
+      </trans-unit>
+      <trans-unit id="716759610567956776" datatype="html">
+        <source>Could not load more media.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/lightbox.gallery.component.html</context>
+          <context context-type="linenumber">57,58</context>
+        </context-group>
+        <target>Could not load more media.</target>
+      </trans-unit>
+      <trans-unit id="4845204768169982250" datatype="html">
+        <source>The photo is not available anymore. Showing the first one.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/lightbox.gallery.component.ts</context>
+          <context context-type="linenumber">416</context>
+        </context-group>
+        <target>La foto non è più disponibile. Viene mostrata la prima.</target>
+      </trans-unit>
+      <trans-unit id="5655563590612634199" datatype="html">
+        <source>Open the map</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/map/map.gallery.component.html</context>
+          <context context-type="linenumber">13</context>
+        </context-group>
+        <target>Apri la mappa</target>
+      </trans-unit>
+      <trans-unit id="1434794623170476429" datatype="html">
+        <source>Include subfolders</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
+          <context context-type="linenumber">91,92</context>
+        </context-group>
+        <target>Includi le sottocartelle</target>
+      </trans-unit>
+      <trans-unit id="4962250205417179648" datatype="html">
+        <source>Subfolders can only be included when the folder path contains no * or ? characters.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
+          <context context-type="linenumber">93,94</context>
+        </context-group>
+        <target>Subfolders can only be included when the folder path contains no * or ? characters.</target>
+      </trans-unit>
+      <trans-unit id="5606674604448378979" datatype="html">
+        <source>Prevent downloading</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
+          <context context-type="linenumber">102,103</context>
+        </context-group>
+        <target>Impedisci il download</target>
+      </trans-unit>
+      <trans-unit id="5326014139690890284" datatype="html">
+        <source>Blocks ZIP and original-file downloads. Guests can still save previews they can see.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
+          <context context-type="linenumber">103,104</context>
+        </context-group>
+        <target>Blocks ZIP and original-file downloads. Guests can still save previews they can see.</target>
+      </trans-unit>
+      <trans-unit id="4350083046412519962" datatype="html">
+        <source>active share(s)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
+          <context context-type="linenumber">162</context>
+        </context-group>
+        <target>active share(s)</target>
+      </trans-unit>
+      <trans-unit id="569314905428622717" datatype="html">
+        <source>Includes subfolders</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
+          <context context-type="linenumber">172,173</context>
+        </context-group>
+        <target>Includes subfolders</target>
+      </trans-unit>
+      <trans-unit id="2618101617221155143" datatype="html">
+        <source>Copy link</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
+          <context context-type="linenumber">194</context>
+        </context-group>
+        <target>Copia link</target>
+      </trans-unit>
+      <trans-unit id="6770061048832854987" datatype="html">
+        <source>Unsupported file format</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
+          <context context-type="linenumber">107</context>
+        </context-group>
+        <target>Formato di file non supportato</target>
+      </trans-unit>
+      <trans-unit id="1425437940123900524" datatype="html">
+        <source>The file is larger than the upload limit of <x id="limit" equiv-text="Config.Upload.maxFileSizeMB"/> MB</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
+          <context context-type="linenumber">112</context>
+        </context-group>
+        <target>Il file supera il limite di caricamento di <x id="limit" equiv-text="Config.Upload.maxFileSizeMB"/> MB</target>
+      </trans-unit>
+      <trans-unit id="983128193375990518" datatype="html">
+        <source>Can&apos;t save to this folder</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
+          <context context-type="linenumber">293</context>
+        </context-group>
+        <target>Can&apos;t save to this folder</target>
+      </trans-unit>
+      <trans-unit id="31528861717579803" datatype="html">
+        <source>Upload completed with errors</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
+          <context context-type="linenumber">352</context>
+        </context-group>
+        <target>Caricamento completato con errori</target>
+      </trans-unit>
+      <trans-unit id="3724211599895776809" datatype="html">
+        <source>Could not check this sharing link.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/invalid-sharing/invalid-sharing.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <target>Could not check this sharing link.</target>
+      </trans-unit>
+      <trans-unit id="6009155907060376263" datatype="html">
+        <source>This link is invalid or has expired.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/invalid-sharing/invalid-sharing.component.html</context>
+          <context context-type="linenumber">7,8</context>
+        </context-group>
+        <target>Questo link non è valido o è scaduto.</target>
+      </trans-unit>
+      <trans-unit id="6441339821362062110" datatype="html">
+        <source>Ask the person who shared it for a new link.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/invalid-sharing/invalid-sharing.component.html</context>
+          <context context-type="linenumber">8,10</context>
+        </context-group>
+        <target>Chiedi un nuovo link alla persona che l'ha condiviso.</target>
+      </trans-unit>
+      <trans-unit id="8381456313279476438" datatype="html">
+        <source>Go to your gallery</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/invalid-sharing/invalid-sharing.component.html</context>
+          <context context-type="linenumber">11,12</context>
+        </context-group>
+        <target>Vai alla tua galleria</target>
+      </trans-unit>
+      <trans-unit id="2275328567992347600" datatype="html">
+        <source>Page not found</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/not-found/not-found.component.ts</context>
+          <context context-type="linenumber">11,12</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/not-found/not-found.component.ts</context>
+          <context context-type="linenumber">28</context>
+        </context-group>
+        <target>Pagina non trovata</target>
+      </trans-unit>
+      <trans-unit id="7611348443138038382" datatype="html">
+        <source>Open gallery</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/not-found/not-found.component.ts</context>
+          <context context-type="linenumber">12,13</context>
+        </context-group>
+        <target>Open gallery</target>
+      </trans-unit>
+      <trans-unit id="7113893187711811522" datatype="html">
+        <source>Directory match type</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
+          <context context-type="linenumber">4</context>
+        </context-group>
+        <target>Directory match type</target>
+      </trans-unit>
+      <trans-unit id="6103953703875983276" datatype="html">
+        <source>Directory path</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
+          <context context-type="linenumber">12</context>
+        </context-group>
+        <target>Directory path</target>
+      </trans-unit>
+      <trans-unit id="1318147477647280157" datatype="html">
+        <source>Remove directory rule</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
+          <context context-type="linenumber">16</context>
+        </context-group>
+        <target>Remove directory rule</target>
+      </trans-unit>
+      <trans-unit id="6442333066465237596" datatype="html">
+        <source>Add directory</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
+          <context context-type="linenumber">23,24</context>
+        </context-group>
+        <target>Add directory</target>
+      </trans-unit>
+      <trans-unit id="7865305787427589030" datatype="html">
+        <source>The value must be between <x id="MIN" equiv-text="min"/> and <x id="MAX" equiv-text="max"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
+          <context context-type="linenumber">396</context>
+        </context-group>
+        <target>Il valore deve essere tra <x id="MIN" equiv-text="min"/> e <x id="MAX" equiv-text="max"/>.</target>
+      </trans-unit>
+      <trans-unit id="2970990413632613258" datatype="html">
+        <source>The value must be at least <x id="MIN" equiv-text="min"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
+          <context context-type="linenumber">398</context>
+        </context-group>
+        <target>Il valore deve essere almeno <x id="MIN" equiv-text="min"/>.</target>
+      </trans-unit>
+      <trans-unit id="7041548856832831326" datatype="html">
+        <source>The value must be at most <x id="MAX" equiv-text="max"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
+          <context context-type="linenumber">400</context>
+        </context-group>
+        <target>Il valore deve essere al massimo <x id="MAX" equiv-text="max"/>.</target>
+      </trans-unit>
+      <trans-unit id="6315532752386139976" datatype="html">
+        <source>Unlink OIDC</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
+          <context context-type="linenumber">29,30</context>
+        </context-group>
+        <target>Unlink OIDC</target>
+      </trans-unit>
+      <trans-unit id="2379901428422955627" datatype="html">
+        <source>Sign in as an administrator to manage users.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
+          <context context-type="linenumber">55,56</context>
+        </context-group>
+        <target>Sign in as an administrator to manage users.</target>
+      </trans-unit>
+      <trans-unit id="3375928127080691464" datatype="html">
+        <source>Allowed directories</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
+          <context context-type="linenumber">172,173</context>
+        </context-group>
+        <target>Cartelle consentite</target>
+      </trans-unit>
+      <trans-unit id="4638144540315364593" datatype="html">
+        <source>When rules are set, only matching folders and their contents are visible. You can open their parent folders to reach them.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
+          <context context-type="linenumber">175,176</context>
+        </context-group>
+        <target>When rules are set, only matching folders and their contents are visible. You can open their parent folders to reach them.</target>
+      </trans-unit>
+      <trans-unit id="1074999904348142618" datatype="html">
+        <source>Blocked directories</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
+          <context context-type="linenumber">178,179</context>
+        </context-group>
+        <target>Cartelle bloccate</target>
+      </trans-unit>
+      <trans-unit id="3672906471669812858" datatype="html">
+        <source>Matching folders and their contents are hidden.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
+          <context context-type="linenumber">181,182</context>
+        </context-group>
+        <target>Matching folders and their contents are hidden.</target>
+      </trans-unit>
+      <trans-unit id="267033741603162697" datatype="html">
+        <source>Could not unlink OIDC identity</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.ts</context>
+          <context context-type="linenumber">119</context>
+        </context-group>
+        <target>Could not unlink OIDC identity</target>
+      </trans-unit>
+      <trans-unit id="500693050423593871" datatype="html">
+        <source>The server refused the login. If it keeps happening, tell the administrator.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/sharelogin/share-login.component.html</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+        <target>The server refused the login. If it keeps happening, tell the administrator.</target>
+      </trans-unit>
+      <trans-unit id="3030206415307343259" datatype="html">
+        <source>Timeline scrubber</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/timeline/scrubber/timeline-scrubber.component.html</context>
+          <context context-type="linenumber">8</context>
+        </context-group>
+        <target>Timeline scrubber</target>
+      </trans-unit>
+      <trans-unit id="2369742814572661392" datatype="html">
+        <source>Loading…</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/utils/spinner/spinner.component.ts</context>
+          <context context-type="linenumber">7,8</context>
+        </context-group>
+        <target>Loading…</target>
       </trans-unit>
     </body>
   </file>

@@ -14,8 +14,21 @@ describe('Translations', () => {
     ...[...text.matchAll(/\{(VAR_[A-Z_]+)\s*,/g)].map((m) => 'icu:' + m[1]),
   ].sort();
 
+  const ids = (locale: string): string[] =>
+    [...fs.readFileSync(path.join(dir, locale), 'utf8').matchAll(/<trans-unit\b[^>]*\bid="([^"]+)"/g)]
+      .map((m) => m[1]).sort();
+
   it('finds the translation files', () => {
     expect(locales.length).to.be.greaterThan(10);
+  });
+
+  // A message missing from one file shows in English in that language only; add it to every
+  // file with scripts/import-upstream-translations.mjs --sync (Fork-Packs U2).
+  it('has the messages of messages.en.xlf in every file', () => {
+    const en = ids('messages.en.xlf');
+    for (const locale of locales) {
+      expect(ids(locale), locale).to.deep.equal(en);
+    }
   });
 
   for (const locale of locales) {

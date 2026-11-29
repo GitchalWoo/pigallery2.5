@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {importTranslations, placeholders, sameSource} from '../import-upstream-translations.mjs';
+import {importTranslations, placeholders, sameSource, syncUnits} from '../import-upstream-translations.mjs';
 
 const unit = (id, source, target, targetTag = '<target>') =>
   `      <trans-unit id="${id}" datatype="html">\n        <source>${source}</source>\n` +
@@ -62,4 +62,17 @@ test('lists x placeholders and ICU variables', () => {
   assert.deepEqual(placeholders(`{VAR_PLURAL, plural, =1 {one} other {${X('INTERPOLATION')}}}`),
     ['icu:VAR_PLURAL', 'x:INTERPOLATION']);
   assert.deepEqual(placeholders('plain'), []);
+});
+
+test('syncs a file with the extracted messages of the code', () => {
+  const ctx = '        <context-group purpose="location"/>\n';
+  const extractedUnit = (id, source) =>
+    `      <trans-unit id="${id}" datatype="html">\n        <source>${source}</source>\n${ctx}      </trans-unit>\n`;
+  const extracted = file(extractedUnit('1', 'Host'), extractedUnit('3', 'New'), extractedUnit('4', 'Also new'));
+  const fork = file(unit('1', 'Host', 'Serwer'), unit('2', 'Gone', 'Zniknął'));
+  const upstream = file(unit('3', 'New', 'Nowy'), unit('4', 'Also new upstream', 'Inny'));
+  const {text, counts} = syncUnits(fork, extracted, upstream);
+  assert.deepEqual(counts, {added: 2, translated: 1, removed: 1});
+  assert.equal(text, file(unit('1', 'Host', 'Serwer'), unit('3', 'New', 'Nowy'), unit('4', 'Also new', 'Also new')));
+  assert.deepEqual(syncUnits(text, extracted, upstream).counts, {added: 0, translated: 0, removed: 0});
 });
