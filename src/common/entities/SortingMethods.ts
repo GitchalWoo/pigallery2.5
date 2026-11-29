@@ -66,7 +66,7 @@ export const GroupSortByTypes = {
 
 export interface SortingMethod {
   method: SortByDirectionalTypes | SortByBasicTypes;
-  ascending: boolean;
+  ascending: boolean | null; // Random sorting has no direction.
 }
 
 export interface GroupingMethod {

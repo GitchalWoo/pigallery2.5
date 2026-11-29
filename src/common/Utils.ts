@@ -357,7 +357,7 @@ export class Utils {
     return curr;
   }
 
-  public static findClosestinSorted(num: number, arr: number[]): number {
+  public static findClosestinSorted(num: number, arr: number[]): number | undefined {
     if (!arr || arr.length === 0) {
       return undefined;
     }
@@ -381,7 +381,7 @@ export class Utils {
    * This is the "ceiling" behavior, useful for selecting thumbnail/preview sizes
    * where you want the next available size up (e.g., for lightbox full-screen display).
    */
-  public static findCeilinginSorted(num: number, arr: number[]): number {
+  public static findCeilinginSorted(num: number, arr: number[]): number | undefined {
     if (!arr || arr.length === 0) {
       return undefined;
     }
@@ -393,7 +393,7 @@ export class Utils {
     return arr[arr.length - 1];
   }
 
-  public static asciiToUTF8(text: string): string {
+  public static asciiToUTF8(text: string): string | undefined {
     if (text) {
       // Check for corrupted IPTC data - very long strings with binary content indicate corruption
       // The specific corruption we observed: 25k+ chars with mix of high-ASCII and control chars
@@ -530,7 +530,7 @@ export class Utils {
       }
       const trimmed = raw.trim();
       // try by name (case-insensitive)
-      const key: string = Object.keys(enumType).find(k => isNaN(Number(k)) && k.toLowerCase() === trimmed.toLowerCase());
+      const key = Object.keys(enumType).find(k => isNaN(Number(k)) && k.toLowerCase() === trimmed.toLowerCase());
       if (key) {
         const val: number = enumType[key];
         if (typeof val === 'number') {
@@ -601,10 +601,7 @@ export class LRU<V> {
     }
   }
 
-  get(key: string): V {
-    if (!this.data[key]) {
-      return undefined;
-    }
-    return this.data[key].value;
+  get(key: string): V | undefined {
+    return this.data[key]?.value;
   }
 }

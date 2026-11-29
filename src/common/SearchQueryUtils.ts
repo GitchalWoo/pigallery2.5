@@ -109,7 +109,7 @@ export const SearchQueryUtils = {
   stringifyForComparison(queryIN: SearchQueryDTO): string {
     return JSON.stringify(SearchQueryUtils.sortQuery(queryIN));
   },
-  isQueryEmpty(query: SearchQueryDTO): boolean {
+  isQueryEmpty(query: SearchQueryDTO | null | undefined): boolean {
     return !query ||
       query.type === undefined ||
       (query.type === SearchQueryTypes.any_text && !(query as TextSearch).value);
@@ -159,7 +159,7 @@ export const SearchQueryUtils = {
       return null;
     }
   },
-  isKnownQuery: (query: SearchQueryDTO): boolean => {
+  isKnownQuery: (query: SearchQueryDTO | null | undefined): query is SearchQueryDTO => {
     if (!query || typeof query.type !== 'number' || query.type === SearchQueryTypes.UNKNOWN_RELATION ||
         !Object.hasOwn(SearchQueryTypes, query.type)) {
       return false;
@@ -214,7 +214,7 @@ export const SearchQueryUtils = {
    * Validates a directory allow / block list.
    * Every entry has to be a directory TextSearch (type: SearchQueryTypes.directory).
    */
-  validateDirectoryList: (list: DirectorySearch[], what = 'Directory list'): void => {
+  validateDirectoryList: (list: DirectorySearch[] | null | undefined, what = 'Directory list'): void => {
     if (list === null || typeof list === 'undefined') {
       return;
     }
@@ -374,7 +374,7 @@ export const SearchQueryUtils = {
    * A directory matches the list if it matches any of its entries.
    * Returns null for an empty list.
    */
-  directoryListToQuery: (list: DirectorySearch[]): SearchQueryDTO => {
+  directoryListToQuery: (list: DirectorySearch[] | null | undefined): SearchQueryDTO | null => {
     SearchQueryUtils.validateDirectoryList(list);
     if (!list || list.length === 0) {
       return null;
@@ -447,7 +447,7 @@ export const SearchQueryUtils = {
    * Pareses the shortened urls and returns with the original SearchQueryDTO
    * @param urlQuery
    */
-  parseURLifiedQuery: (urlQuery: string): SearchQueryDTO => {
+  parseURLifiedQuery: (urlQuery: string | null | undefined): SearchQueryDTO | null => {
     if (!urlQuery || urlQuery === '') {
       return null;
     }
