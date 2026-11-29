@@ -5,8 +5,9 @@ Plan of 2026-11-28 for the work after the upstream port queue (P01–P17) was em
 - **FI packs**: the [Fork-Inclusions](Fork-Inclusions.md) candidates that still need work.
 - **S packs**: the parts of the upstream stack PRs (#1220–#1303) that the fork skipped but can still use. S0 (strict TypeScript) was added later the same day with first priority.
 - **U packs**: upstream fixes the fork missed because they sat in skipped commits, found by an audit on 2026-11-28 (below). The ledger had marked them **Obsolete / Skipped**; the commits listed here are now **Planned** there.
+- **G packs**: guardrails for AI agents and CI, from an assessment on 2026-11-29 of current agent-engineering advice (tooling, lint, agent permissions) against this repository. Only the items that fit a single-package fork that ports from upstream were kept; the rest are recorded as decisions below.
 
-The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branch per pack (`fork/<pack>-<topic>` for FI packs, `port/upstream-<pack>-<topic>` for S packs), an impact report and user approval before code changes, Mocha on SQLite and MariaDB for backend changes, Vitest for frontend changes, Cypress where the UI changes, `ng lint` with 0 errors, and container verification for runtime or Docker changes. Packs done one after another may go into **one PR to `master`** (CI only runs on PRs to `master`). Upstream commits used in an S pack get `cherry-pick -x` or an `adapted from` trailer, and the ledger row moves to **Ported**.
+The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branch per pack (`fork/<pack>-<topic>` for FI, G, UX and T packs, `port/upstream-<pack>-<topic>` for S packs), an impact report and user approval before code changes, Mocha on SQLite and MariaDB for backend changes, Vitest for frontend changes, Cypress where the UI changes, `ng lint` with 0 errors, and container verification for runtime or Docker changes. Packs done one after another may go into **one PR to `master`** (CI only runs on PRs to `master`). Upstream commits used in an S pack get `cherry-pick -x` or an `adapted from` trailer, and the ledger row moves to **Ported**.
 
 ---
 
@@ -27,6 +28,17 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
 | Same-path thumbnail refresh (upstream issue #1178) | **Not planned.** | User decision: not this deployment's case. The [Derivative Cache Freshness plan](Derivative-Cache-Freshness-and-Regeneration-Plan.md) stays a proposal. |
 | `fluent-ffmpeg` replacement (`f9476a3c`) | **Obsolete.** | The fork already runs ffmpeg through its own `spawn` wrapper (`FFmpegFactory`). |
+| Agent and CI guardrails | **Do G1 right after S0, before UX1; G2 and G3 after UX1; G4 any time.** | User decision (2026-11-29). G1 is extra-small and makes UX1's new code meet the new lint and spec checks; G2 changes the workflow, not code rules, so UX1 does not wait for it. |
+| Monorepo tooling (pnpm workspaces, Nx, Turborepo), a `packages/contracts` package | **Skip.** | Single-package application. Backend and frontend already share DTOs through `src/common/entities/`. |
+| Zod / OpenAPI contracts, `Result` objects, `pino` | **Skip.** | `typeconfig` validates and types the config; `ErrorDTO` / `ErrorCodes` are the failure contract (with `httpStatus` since P06); the zero-dependency `Logger` fits low-memory installs. A second style for each would split the code base and diverge from upstream. Request correlation IDs, PII redaction and idempotency keys do not fit a single-process gallery; the in-memory upload semaphore stays. |
+| File and function length limits (400 / 75 lines) | **Skip as a lint gate.** | More than 30 files are over 400 lines (`ClientConfig.ts` 1,947, `SearchManager.ts` 1,509), most of them from upstream. Splitting them conflicts with every later port. |
+| Removing dead code found by `knip` | **Audit only** (G4), no CI gate. | Deleting code in files that came from upstream conflicts with later ports, like the length limits. Angular DI, decorators, `loadComponent`, `typeconfig` and the extension interface also give `knip` false positives. |
+| `dependency-cruiser` | **Skip; `no-restricted-imports` instead** (G1). | The boundary that matters (frontend code must not import `src/backend` or `src/common/config/private`) needs no new tool. A cycle check would start with a large baseline: TypeORM entities refer to each other by design. |
+| `CODEOWNERS` | **Skip.** | With one maintainer it does nothing: the owner cannot approve their own PR. Edits to guardrail files are handled by the agent permissions of G2. |
+| Gitleaks / TruffleHog, `lefthook` | **Skip.** | GitHub secret scanning and push protection are already enabled on the repository (checked 2026-11-29); push protection blocks a secret before it is public, which a CI job cannot. A pre-commit hook stays optional for local use. |
+| `.dockerignore` hardening | **Skip.** | Both `Dockerfile.build` copy only `pigallery2-release` and `docker/build-libvips.sh`; nothing else in the build context reaches the image. G1 adds `.env*` to `.gitignore`, which is where a leak would happen. |
+| Supertest, Vitest for the backend | **Skip.** | Mocha with `chai-http` (740+ tests on SQLite and MariaDB) stays. |
+| `@defer` for heavy sub-views | **Not planned yet.** | There are none today (checked 2026-11-29). The map, the lightbox info panel and the settings sections are candidates for a later performance pack; it is not a guardrail. |
 
 ---
 
@@ -34,8 +46,12 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 
 | Pack | Topic | Size | Depends on | Security review |
 | --- | --- | --- | --- | --- |
-| S0 | Strict TypeScript and type-aware lint, as upstream | L | — | — |
-| UX1 | Grid size menu on the Timeline | S–M | S0 | — |
+| S0 | Strict TypeScript and type-aware lint, as upstream (done, #81) | L | — | — |
+| G1 | Lint and CI guardrails | XS | S0 | — |
+| UX1 | Grid size menu on the Timeline | S–M | S0, G1 | — |
+| G2 | Agent permissions, verify scripts, shorter AGENTS.md | S | G1 | Agent permissions |
+| G3 | Timeouts on outbound requests | XS | — | Resource limits |
+| G4 | `knip` audit of dependencies and fork-owned code | S | — | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
@@ -47,11 +63,17 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S1b | Test and lint tooling catch-up | M | S1a | — |
 | S2 | Node 26 everywhere | S–M | S1a, S1b | Docker images |
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` | M | — | Cookie handling |
-| S4a | Signals for shared state (zoneless plan phases 0–5) | L | S3 | — |
-| S4b | Zoneless cutover (phase 6) | M | S4a | — |
+| S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors | L | S3 | — |
+| S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-Suggested order after the S0 branch merges: **UX1** → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S, U and T tracks do not depend on each other; T9 can go any time (its interim fix is already on master). S0 comes first so every later pack compiles under strict TypeScript. U1 and U2 are small, user-visible fixes; each gets its own PR. UX1 follows S0 by user decision (2026-11-29), so its new code is written under strict.
+S0 is done (#81). Suggested order: **G1** → UX1 → G2 → G3 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. G4 and T9 can go any time (T9's interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+
+- S0 came first so every later pack compiles under strict TypeScript.
+- G1 is extra-small and right behind S0, so UX1 and every later pack are written under its lint and spec checks (user decision, 2026-11-29). UX1 still comes before any other feature work, as decided on 2026-11-29.
+- G2 and G3 follow UX1: G2 changes how agents work, not what the code must pass, and G3 is a small, separate backend fix.
+- U1 and U2 are small, user-visible fixes; each gets its own PR.
+- S1b's ESLint 10 upgrade must keep the plugin that G1 adds; check that it supports ESLint 10 before G1 picks a version.
 
 ---
 
@@ -112,7 +134,7 @@ Branch `fork/fi5-optional-login`. Candidate to offer upstream.
 
 ## 4. S packs (from the upstream stack PRs)
 
-### S0 — Strict TypeScript and type-aware lint (L, implemented locally)
+### S0 — Strict TypeScript and type-aware lint (L, done, #81)
 
 Branch `port/upstream-s0-strict` (one PR; split per phase if the review gets too large). Upstream did this for the frontend in F1/F4 (#1249, #1266, merged with #1275) and for the backend, common code and tests in its quality phases Q1–Q4 (#1287, #1292, #1293, #1294, merged with #1301). Upstream's per-area commits are the reference; the fork fixes its own code, it does not copy upstream files.
 
@@ -187,6 +209,8 @@ Branch `port/upstream-s4a-signals` (may be split per phase). Follows [ZONELESS_M
 
 - Adapt to the fork's code (continuous Timeline, `GridLayout`/`GridScroller` from PR #45, Prism, the fork's lightbox and gestures); do not copy upstream components.
 - `ChangeDetectionStrategy.Eager` stays unless the impact report shows a reason; upstream's OnPush commits (E6) are optional and decided per area.
+- Components move to signal APIs as well, so agents stop copying two styles: on master after S0 (2026-11-29) there are 73 `@Input()`, 24 `@Output()`, 30 `@ViewChild()` and 3 `@ViewChildren()` next to about 20 `input()`/`output()`/`viewChild()`. Use `input()`, `output()`, `model()` and `viewChild()`; keep the inputs `readonly`.
+- `AccountInterceptor` and `ErrorInterceptor` become functional interceptors in `provideHttpClient(withXhr(), withInterceptors([...]))`, replacing `HTTP_INTERCEPTORS` and `withInterceptorsFromDi()`. Keep their order (account header, then error handling), the 401/403 logout guard and their Vitest specs.
 - Each phase must pass its exit requirement from the zoneless plan while Zone.js is still on.
 
 ### S4b — Zoneless cutover (M)
@@ -196,6 +220,7 @@ Branch `port/upstream-s4b-zoneless`. Adapted from `d2a4b3b8` (#1248).
 - `provideZonelessChangeDetection()`, remove `zone.js` from the polyfills and dependencies.
 - `provideBrowserGlobalErrorListeners()` (adapted from `0724813b`, #1266 via #1275): without Zone.js, Angular no longer sees errors thrown outside its own callbacks unless these listeners are provided.
 - Gates: full Vitest suite, `npm run build-en`, full Cypress suite (including `bootstrap.cy.ts` for the date and time pickers), and browser checks of thumbnail loading, Timeline scrolling and Back restore, lightbox navigation and slideshow, uploads, map and settings.
+- Lint: turn on angular-eslint's `prefer-signals`, `prefer-output-emitter-ref`, `prefer-signal-model` and `prefer-output-readonly` as errors, so new code cannot bring the decorators back. The OnPush rule follows only for the areas where S4a chose OnPush (see the decisions above); it stays off otherwise.
 - Update AGENTS.md (Angular 22 notes), [Upstream-Porting.md](Upstream-Porting.md) (frontend component row), [Techdebt.md](Techdebt.md) F7 and the zoneless plan's status.
 
 ---
@@ -272,7 +297,55 @@ Branch `fork/t9-locale-chunk-names`. From [Techdebt T9](Techdebt.md). Each langu
 
 Tests: a build check that no two languages share a chunk name with different contents; `PublicRouter.spec.ts` for the cache headers of hashed and unhashed files; Cypress switching Polish → English → Polish on `/admin` and in a folder with a warm cache (an optional-login server, as `optional-login.cy.ts`). Check upstream's build: if its chunks also share names across languages, offer the fix upstream.
 
-## 8. Done when
+## 8. G packs (guardrails for agents and CI)
+
+From the assessment of 2026-11-29 (decisions in section 1). The aim is that an agent finds its mistakes locally, before a PR, and cannot make a check pass by weakening it without saying so.
+
+### G1 — Lint and CI guardrails (XS)
+
+Branch `fork/g1-lint-guardrails`, right after S0.
+
+| Item | Change | Why |
+| --- | --- | --- |
+| Spec type check in CI | Add `npx tsc -p src/frontend/tsconfig.spec.json --noEmit` to the `test` job in `build.yml` | Vitest compiles with esbuild and does not type-check. Today a spec with type errors passes CI. |
+| Disable comments need a reason | `@eslint-community/eslint-plugin-eslint-comments`: `require-description` and `no-unlimited-disable` as errors; `linterOptions.reportUnusedDisableDirectives: "error"` (ESLint 9 only warns) | `ban-ts-comment` is already on through `tseslint.configs.recommended`, but any rule can still be switched off by a one-line comment without a reason. After S0, 80 suppression lines remain in `src/` and `test/`; give each a description in this pack (or remove it). |
+| Template rules | `@angular-eslint/template/prefer-control-flow` and `@angular-eslint/template/prefer-class-binding` as errors | No `*ngIf`/`*ngFor` are left, and `ngClass`/`ngStyle` are in a few templates only: convert those, then the rules keep it so. |
+| Frontend boundary | `no-restricted-imports` in the `src/frontend/**/*.ts` block: no imports from `src/backend/**` or `src/common/config/private/**` | Today only the `fileReplacements` in `angular.json` stop backend config loading from being bundled. |
+| `.gitignore` | Add `.env`, `.env.*` (keep a `!.env.example` exception if one is added) | Nothing ignores them today; push protection only catches known secret formats. |
+
+Gates: `ng lint` with 0 errors, `npm run build-en`, the spec `tsc`, Vitest, and a CI run on the PR. Update the ESLint note in AGENTS.md.
+
+### G2 — Agent permissions, verify scripts, shorter AGENTS.md (S)
+
+Branch `fork/g2-agent-setup`, after UX1.
+
+| Item | Change | Why |
+| --- | --- | --- |
+| Agent permissions | A committed `.claude/settings.json`: **ask** before editing `eslint.config.mjs`, `tsconfig*.json`, `.github/workflows/**`, `package.json` and `angular.json`; **deny** reading `.env*` and `test/dex.yaml`, `git push --force` and `rm -rf` outside the scratchpad. Personal settings go in `.claude/settings.local.json`; add it to `.gitignore` (it is not ignored today). | Agents must not loosen their own checks without asking. Ask, not deny: packs like S0 and G1 have to change these files. |
+| One verify command | `npm run verify`: `ng lint`, the spec `tsc`, `npm run test-tooling`, Vitest and the SQLite Mocha suite, stopping at the first failure | One command an agent runs before every push, instead of the commands spread over AGENTS.md. |
+| Test setup in scripts | `pretest-backend` also deletes `test/tmp/config.json` and fails with a clear message when `dist/en/index.html` is missing or Node is not the `.nvmrc` major version | These are gotchas in AGENTS.md today that every agent has to remember; a script checks them every time. |
+| Shorter AGENTS.md | Keep the rules and current gotchas; move the history of the framework upgrades to [UPGRADE_PLAN.md](UPGRADE_PLAN.md) or [Techdebt.md](Techdebt.md); drop instructions that are not in the repo's tool set (`exec_command` / `sandbox_permissions`) or say which agent they are for. Add: do not change an existing test assertion without saying so in the PR. | AGENTS.md is about 4,200 words and is read in every session. |
+
+Gates: `npm run verify` passes on a clean checkout; the scripts are covered by `scripts/test/` where they contain logic.
+
+### G3 — Timeouts on outbound requests (XS, resource limits)
+
+Branch `fork/g3-outbound-timeouts`, after G2.
+
+- `ExtensionManager` (extension download) and `ExtensionRepository` (repository list) call `fetch()` without a timeout: add `signal: AbortSignal.timeout(...)` and answer a clear error when it fires.
+- `EmailMessenger`: set the nodemailer `connectionTimeout`, `greetingTimeout` and `socketTimeout`.
+- Check the OIDC discovery and token requests (`openid-client` 6) and the map/geocoding requests, if any; set a timeout where none applies.
+- Tests: Mocha with a local server that never answers (the request fails after the timeout, the server keeps working).
+
+### G4 — `knip` audit (S, any time)
+
+Branch `fork/g4-knip-audit`. A one-off audit, not a CI gate (decision in section 1).
+
+- Run `knip` with the real entry points (`src/backend/index.ts`, `src/frontend/main.ts`, `scripts/**`, `extension/**`, `test/**`, the lazy `loadComponent` routes).
+- Remove unused `package.json` dependencies and unused fork-owned files and exports. Files that came from upstream keep their dead code unless upstream removes it too; list it in the PR instead.
+- Do not commit a `knip` config unless the result is clean enough to run in CI without exceptions.
+
+## 9. Done when
 
 - Every FI row in [Fork-Inclusions.md](Fork-Inclusions.md) is closed or has a recorded decision.
 - Every S and U commit in the ledger's **Planned** section is **Ported** or moved back to **Obsolete / Skipped** with a reason.
