@@ -18,6 +18,7 @@ import * as chai from "chai";
 import {default as chaiHttp, request} from "chai-http";
 import {DBTestHelper} from '../../DBTestHelper';
 import {ErrorCodes} from '../../../../src/common/entities/Error';
+import {TestHelper} from '../../../TestHelper';
 
 process.env['NODE_ENV'] = 'test';
 chai.should();
@@ -461,6 +462,56 @@ describe('PublicRouter', () => {
     });
   });
 
+
+  describe('index.html rendering', () => {
+    const i18n = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../angular.json'), 'utf8')).projects.pigallery2.i18n;
+    const locales: string[] = [i18n.sourceLocale.code, ...Object.keys(i18n.locales)];
+    let frontendFolder: string;
+    let languages: string[] | undefined;
+    let customHTMLHead: string;
+    beforeEach(async () => {
+      await setUp();
+      languages = Config.Server.languages;
+      customHTMLHead = Config.Server.customHTMLHead;
+      Config.Server.languages = locales;
+      frontendFolder = ProjectPath.FrontendFolder;
+      ProjectPath.FrontendFolder = path.join(TestHelper.TMP_DIR, 'frontend');
+      // the real template, marked with its locale
+      const template = fs.readFileSync(path.join(__dirname, '../../../../src/frontend/index.html'), 'utf8');
+      for (const l of locales) {
+        fs.mkdirSync(path.join(ProjectPath.FrontendFolder, l), {recursive: true});
+        fs.writeFileSync(path.join(ProjectPath.FrontendFolder, l, 'index.html'), '<!-- locale:' + l + ' -->\n' + template);
+      }
+    });
+    afterEach(async () => {
+      fs.rmSync(ProjectPath.FrontendFolder, {recursive: true, force: true});
+      ProjectPath.FrontendFolder = frontendFolder;
+      Config.Server.languages = languages;
+      Config.Server.customHTMLHead = customHTMLHead;
+      await tearDown();
+    });
+
+    it('should render the template of every locale', async () => {
+      Config.Server.customHTMLHead = '<meta name="custom-head" content="árvíztűrő">';
+      for (const l of locales) {
+        const res = await (request.execute(server.Server) as SuperAgentStatic)
+          .get('/').set('Cookie', 'pigallery2-lang=' + l);
+        res.should.have.status(200);
+        expect(res.text, l).to.contain('<!-- locale:' + l + ' -->');
+        expect(res.text, l).to.not.contain('<%');
+        expect(res.text, l).to.contain('<base href="' + Config.Server.getAppUrl() + '"/>');
+        expect(res.text, l).to.contain('<meta name="custom-head" content="árvíztűrő">');
+        shouldHaveInjectedUser(res, null);
+        const config = res.text.substring(res.text.indexOf('ConfigInject: ') + 'ConfigInject: '.length, res.text.indexOf(', UIExtensionConfigs'));
+        expect(JSON.parse(config).Server.applicationTitle, l).to.equal(Config.Server.applicationTitle);
+        // fork (FI1): the nonce of the page is the one the CSP allows
+        const nonce = /'nonce-([^']+)'/.exec(res.headers['content-security-policy'])?.[1];
+        expect(nonce, l).to.be.a('string');
+        expect(res.text, l).to.not.contain('__PIGALLERY_CSP_NONCE__');
+        expect(res.text, l).to.contain('ngCspNonce="' + nonce + '"');
+      }
+    });
+  });
 
   describe('Language links', () => {
     let languages: string[];
