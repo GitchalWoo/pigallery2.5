@@ -291,7 +291,7 @@ export class SharingMWs {
       // Check if user has the right to delete sharing.
       if (RequestSession.getContext(req).user.role < UserRoles.Admin) {
         const s = await ObjectManagers.getInstance().SharingManager.findOne(sharingKey);
-        if (s!.creator.id !== req.session.context?.user.id) {
+        if (!s || s.creator.id !== req.session.context?.user.id) {
           return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED, 'Can\'t delete sharing.'));
         }
       }
