@@ -244,7 +244,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">295</context>
         </context-group>
-        <target>OIDC provider Issuer URL</target>
+        <target>OIDC 提供方的 Issuer URL</target>
       </trans-unit>
       <trans-unit id="5273501066845923426" datatype="html">
         <source>Client ID</source>
@@ -252,7 +252,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">301</context>
         </context-group>
-        <target>Client ID</target>
+        <target>客户端 ID</target>
       </trans-unit>
       <trans-unit id="6535310354973070697" datatype="html">
         <source>Client secret</source>
@@ -260,7 +260,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">313</context>
         </context-group>
-        <target>Client secret</target>
+        <target>客户端密钥</target>
       </trans-unit>
       <trans-unit id="4143780631358607416" datatype="html">
         <source>Redirect URI</source>
@@ -268,7 +268,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">324</context>
         </context-group>
-        <target>Redirect URI</target>
+        <target>重定向 URI</target>
       </trans-unit>
       <trans-unit id="4525703077826489014" datatype="html">
         <source>Full callback URL registered at the provider (e.g.: https://example.com/pgapi/auth/oidc/callback)</source>
@@ -276,7 +276,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">331</context>
         </context-group>
-        <target>Full callback URL registered at the provider (e.g.: https://example.com/pgapi/auth/oidc/callback)</target>
+        <target>在提供方注册的完整回调 URL（例如：https://example.com/pgapi/auth/oidc/callback）</target>
       </trans-unit>
       <trans-unit id="4762525426208239051" datatype="html">
         <source>Scopes</source>
@@ -292,7 +292,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">347</context>
         </context-group>
-        <target>Username claim</target>
+        <target>用户名 claim</target>
       </trans-unit>
       <trans-unit id="6088551510074444592" datatype="html">
         <source>JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty.</source>
@@ -300,7 +300,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">351</context>
         </context-group>
-        <target>JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty.</target>
+        <target>用于匹配用户名的 JWT claim。默认为 preferred_username；为空时回退到 email。.</target>
       </trans-unit>
       <trans-unit id="1700089619768939005" datatype="html">
         <source>Email claim</source>
@@ -308,7 +308,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">357</context>
         </context-group>
-        <target>Email claim</target>
+        <target>邮箱 claim</target>
       </trans-unit>
       <trans-unit id="1618137294648073529" datatype="html">
         <source>Allowed email domains</source>
@@ -316,7 +316,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">367</context>
         </context-group>
-        <target>Allowed email domains</target>
+        <target>允许的邮箱域名</target>
       </trans-unit>
       <trans-unit id="7183109614647759292" datatype="html">
         <source>If set, only identities with emails in these domains will be accepted.</source>
@@ -324,7 +324,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">372</context>
         </context-group>
-        <target>If set, only identities with emails in these domains will be accepted.</target>
+        <target>设置后，只接受邮箱属于这些域名的身份。.</target>
       </trans-unit>
       <trans-unit id="8214900430518116840" datatype="html">
         <source>Auto-create users</source>
@@ -332,7 +332,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">378</context>
         </context-group>
-        <target>Auto-create users</target>
+        <target>自动创建用户</target>
       </trans-unit>
       <trans-unit id="4009567857370255770" datatype="html">
         <source>If enabled, unknown users will be created with Guest role on first login. If disabled, only existing app users can log in.</source>
@@ -364,7 +364,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">408</context>
         </context-group>
-        <target>Media allow list</target>
+        <target>媒体允许列表</target>
       </trans-unit>
       <trans-unit id="2297303209691401090" datatype="html">
         <source>Setting a non empty search query here will make the app to only SHOW photos and videos that match the query. You can override this at every user separately.</source>
@@ -372,7 +372,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">413</context>
         </context-group>
-        <target>Setting a non empty search query here will make the app to only SHOW photos and videos that match the query. You can override this at every user separately.</target>
+        <target>在此设置非空的搜索条件后，应用只会显示符合条件的照片和视频。你可以为每个用户单独覆盖此设置。.</target>
       </trans-unit>
       <trans-unit id="6440879911587092235" datatype="html">
         <source>Media block list</source>
@@ -380,7 +380,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">423</context>
         </context-group>
-        <target>Media block list</target>
+        <target>媒体屏蔽列表</target>
       </trans-unit>
       <trans-unit id="7274827546487319402" datatype="html">
         <source>Setting a non empty search query here will make the app to HIDE photos and videos that match the query. You can override this at every user separately.</source>
@@ -388,7 +388,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">428</context>
         </context-group>
-        <target>Setting a non empty search query here will make the app to HIDE photos and videos that match the query. You can override this at every user separately.</target>
+        <target>在此设置非空的搜索条件后，应用会隐藏符合条件的照片和视频。你可以为每个用户单独覆盖此设置。.</target>
       </trans-unit>
       <trans-unit id="211401599061871086" datatype="html">
         <source>Suppress default user warning</source>
@@ -396,7 +396,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">438</context>
         </context-group>
-        <target>Suppress default user warning</target>
+        <target>不显示默认用户警告</target>
       </trans-unit>
       <trans-unit id="1613293985413823611" datatype="html">
         <source>if true, the app won't show a warning for using the default user.</source>
@@ -404,7 +404,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">441</context>
         </context-group>
-        <target>if true, the app won't show a warning for using the default user.</target>
+        <target>启用后，应用不会再因使用默认用户而显示警告。.</target>
       </trans-unit>
       <trans-unit id="1933149130011573488" datatype="html">
         <source>OpenID Connect</source>
@@ -428,7 +428,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1694</context>
         </context-group>
-        <target>Setup SSO with external authentication apps like Authentik or Authelia</target>
+        <target>与 Authentik 或 Authelia 等外部认证应用配置单点登录（SSO）</target>
       </trans-unit>
       <trans-unit id="5469820923661123729" datatype="html">
         <source>High quality resampling</source>
@@ -484,7 +484,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">495</context>
         </context-group>
-        <target>Sharp options</target>
+        <target>Sharp 选项</target>
       </trans-unit>
       <trans-unit id="7599421344814816245" datatype="html">
         <source>Add any sharp options here. They will be added to sharp constructor as raw params. See: https://sharp.pixelplumbing.com/api-constructor/.</source>
@@ -492,7 +492,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">499</context>
         </context-group>
-        <target>Add any sharp options here. They will be added to sharp constructor as raw params. See: https://sharp.pixelplumbing.com/api-constructor/.</target>
+        <target>在此添加任意 sharp 选项，它们会作为原始参数传给 sharp 构造函数。参见：https://sharp.pixelplumbing.com/api-constructor/。.</target>
       </trans-unit>
       <trans-unit id="5353755005542296188" datatype="html">
         <source>Person face margin</source>
@@ -516,7 +516,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">517</context>
         </context-group>
-        <target>Keep Gif animation</target>
+        <target>保留 GIF 动画</target>
       </trans-unit>
       <trans-unit id="247227166316013669" datatype="html">
         <source>Converts Gif to animated webp.</source>
@@ -524,7 +524,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">520</context>
         </context-group>
-        <target>Converts Gif to animated webp.</target>
+        <target>将 GIF 转换为动态 webp。.</target>
       </trans-unit>
       <trans-unit id="2608032520920350167" datatype="html">
         <source>OnTheFly *.gpx compression</source>
@@ -780,7 +780,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">713</context>
         </context-group>
-        <target>If enabled, the app adds "Server-Timing" http header to the response.</target>
+        <target>启用后，应用会在响应中添加 "Server-Timing" HTTP 头。.</target>
       </trans-unit>
       <trans-unit id="6011589038643567137" datatype="html">
         <source>Max saved progress</source>
@@ -812,7 +812,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">848</context>
         </context-group>
-        <target>Jobs load this many photos or videos from the DB for processing at once.</target>
+        <target>任务每次从数据库加载这么多张照片或视频进行处理。.</target>
       </trans-unit>
       <trans-unit id="547146152434765833" datatype="html">
         <source>Scheduled jobs</source>
@@ -836,7 +836,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">908</context>
         </context-group>
-        <target>Target bit rate of the output video will be scaled down to this. This should be less than the upload rate of your home server.</target>
+        <target>输出视频的目标码率会降到此值。它应低于你家用服务器的上传带宽。.</target>
       </trans-unit>
       <trans-unit id="1963136290621768454" datatype="html">
         <source>Resolution</source>
@@ -880,7 +880,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">931</context>
         </context-group>
-        <target>Target frame per second (fps) of the output video will be scaled down to this.</target>
+        <target>输出视频的目标帧率（fps）会降到此值。.</target>
       </trans-unit>
       <trans-unit id="7513076467032912668" datatype="html">
         <source>Format</source>
@@ -1016,7 +1016,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">1057</context>
         </context-group>
-        <target>If multiple cover is available sorts them by these methods and selects the first one. Using random sorting does not allow to use any other sorting method.</target>
+        <target>如果有多张可用封面，会按这些方式排序并选择第一张。使用随机排序时不能再使用其他排序方式。.</target>
       </trans-unit>
       <trans-unit id="4487775872787805732" datatype="html">
         <source>Images folder</source>
@@ -1104,7 +1104,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">1140</context>
         </context-group>
-        <target>Trust Proxy</target>
+        <target>信任代理</target>
       </trans-unit>
       <trans-unit id="6628643830998398978" datatype="html">
         <source>Should the backend trust proxies to extract remote Client IP. See express docs, for valid values: https://expressjs.com/en/guide/behind-proxies.html</source>
@@ -1268,7 +1268,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1816</context>
         </context-group>
-        <target>Extensions</target>
+        <target>扩展</target>
       </trans-unit>
       <trans-unit id="6932865105766151309" datatype="html">
         <source>Upload</source>
@@ -1284,7 +1284,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
           <context context-type="linenumber">260</context>
         </context-group>
-        <target>Upload</target>
+        <target>上传</target>
       </trans-unit>
       <trans-unit id="3229595422546554334" datatype="html">
         <source>Jobs</source>
@@ -1448,7 +1448,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">63</context>
         </context-group>
-        <target>Extension folder</target>
+        <target>扩展文件夹</target>
       </trans-unit>
       <trans-unit id="8415958952182211543" datatype="html">
         <source>Sub-folder of the given extension.</source>
@@ -1456,7 +1456,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">35</context>
         </context-group>
-        <target>Sub-folder of the given extension.</target>
+        <target>该扩展的子文件夹。.</target>
       </trans-unit>
       <trans-unit id="2892412979837680989" datatype="html">
         <source>Config</source>
@@ -1464,7 +1464,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">42</context>
         </context-group>
-        <target>Config</target>
+        <target>配置</target>
       </trans-unit>
       <trans-unit id="1149527040796748252" datatype="html">
         <source>Repository url</source>
@@ -1472,7 +1472,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">54</context>
         </context-group>
-        <target>Repository url</target>
+        <target>仓库地址</target>
       </trans-unit>
       <trans-unit id="5472970103675574005" datatype="html">
         <source>Repository url that points to a list of extensions in .md format.</source>
@@ -1480,7 +1480,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">57</context>
         </context-group>
-        <target>Repository url that points to a list of extensions in .md format.</target>
+        <target>指向 .md 格式扩展列表的仓库地址。.</target>
       </trans-unit>
       <trans-unit id="2924988255719666772" datatype="html">
         <source>Folder where the app stores all extensions. Individual extensions live in their own sub-folders.</source>
@@ -1488,7 +1488,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">68</context>
         </context-group>
-        <target>Folder where the app stores all extensions. Individual extensions live in their own sub-folders.</target>
+        <target>应用存放所有扩展的文件夹。每个扩展位于各自的子文件夹中。.</target>
       </trans-unit>
       <trans-unit id="4224237992290449495" datatype="html">
         <source>Installed extensions</source>
@@ -1496,7 +1496,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">75</context>
         </context-group>
-        <target>Installed extensions</target>
+        <target>已安装的扩展</target>
       </trans-unit>
       <trans-unit id="5208383456628250463" datatype="html">
         <source>Clean up unused tables</source>
@@ -1504,7 +1504,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">85</context>
         </context-group>
-        <target>Clean up unused tables</target>
+        <target>清理未使用的表</target>
       </trans-unit>
       <trans-unit id="3108766488810802595" datatype="html">
         <source>Automatically removes all tables from the DB that are not used anymore.</source>
@@ -1512,7 +1512,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">88</context>
         </context-group>
-        <target>Automatically removes all tables from the DB that are not used anymore.</target>
+        <target>自动删除数据库中所有不再使用的表。.</target>
       </trans-unit>
       <trans-unit id="839377997815860434" datatype="html">
         <source>Maximum items</source>
@@ -1528,7 +1528,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">104</context>
         </context-group>
-        <target>Maximum number autocomplete items shown at once. If there is not enough items to reach this value, it takes up to double of the individual items.</target>
+        <target>一次最多显示的自动补全条目数。如果条目不足，单个类别最多可显示到该值的两倍。.</target>
       </trans-unit>
       <trans-unit id="1975560396569090938" datatype="html">
         <source>Max photo items</source>
@@ -1824,7 +1824,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">304</context>
         </context-group>
-        <target>Albums listing right</target>
+        <target>查看相册的权限</target>
       </trans-unit>
       <trans-unit id="5476002626858994759" datatype="html">
         <source>Required minimum right to show the albums tab.</source>
@@ -1832,7 +1832,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">307</context>
         </context-group>
-        <target>Required minimum right to show the albums tab.</target>
+        <target>显示相册标签页所需的最低权限。.</target>
       </trans-unit>
       <trans-unit id="6475889191924902342" datatype="html">
         <source>Enables sharing.</source>
@@ -1848,7 +1848,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">326</context>
         </context-group>
-        <target>Require password</target>
+        <target>需要密码</target>
       </trans-unit>
       <trans-unit id="3273207891065512378" datatype="html">
         <source>Requires password protected sharing links.</source>
@@ -1856,7 +1856,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">329</context>
         </context-group>
-        <target>Requires password protected sharing links.</target>
+        <target>要求分享链接必须设置密码。.</target>
       </trans-unit>
       <trans-unit id="5994606965270624303" datatype="html">
         <source>Sharing key length</source>
@@ -1864,7 +1864,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">337</context>
         </context-group>
-        <target>Sharing key length</target>
+        <target>分享密钥长度</target>
       </trans-unit>
       <trans-unit id="8352833623629464431" datatype="html">
         <source>The longer the keys are, the harder they are to guess. Changing this number won't invalidate existing sharing.</source>
@@ -1872,7 +1872,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">340</context>
         </context-group>
-        <target>The longer the keys are, the harder they are to guess. Changing this number won't invalidate existing sharing.</target>
+        <target>密钥越长越难被猜到。修改此值不会使现有分享失效。.</target>
       </trans-unit>
       <trans-unit id="700572637665748593" datatype="html">
         <source>Enables random link generation.</source>
@@ -2148,7 +2148,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">647</context>
         </context-group>
-        <target>Map will bend the path if two points are this far apart on latitude axes. This intended to bend flight if only the end and the start points are given.</target>
+        <target>如果两个点在纬度方向上相距这么远，地图会将路径画成弧线。用于只给出起点和终点时把航线画弯。.</target>
       </trans-unit>
       <trans-unit id="7466923289878135364" datatype="html">
         <source>SearchQuery</source>
@@ -2284,7 +2284,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">830</context>
         </context-group>
-        <target>Enable zipped download of the listed directory or search results.</target>
+        <target>允许将当前目录或搜索结果打包为 zip 下载。.</target>
       </trans-unit>
       <trans-unit id="6121078413919868273" datatype="html">
         <source>Directory flattening</source>
@@ -2300,7 +2300,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">841</context>
         </context-group>
-        <target>Adds a button to flatten the file structure, by listing the content of all subdirectories. (Won't work if the gallery has multiple folders with the same path.)</target>
+        <target>添加一个按钮，通过列出所有子目录的内容来展平文件结构。（如果图库中有多个路径相同的文件夹则无效。）</target>
       </trans-unit>
       <trans-unit id="2057017984457052518" datatype="html">
         <source>Default grid size</source>
@@ -2412,7 +2412,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">928</context>
         </context-group>
-        <target>Top left titles</target>
+        <target>左上角标题</target>
       </trans-unit>
       <trans-unit id="2203110196418114339" datatype="html">
         <source>Top left subtitles</source>
@@ -2420,7 +2420,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">937</context>
         </context-group>
-        <target>Top left subtitles</target>
+        <target>左上角副标题</target>
       </trans-unit>
       <trans-unit id="1044595752773863958" datatype="html">
         <source>Bottom left titles</source>
@@ -2428,7 +2428,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">946</context>
         </context-group>
-        <target>Bottom left titles</target>
+        <target>左下角标题</target>
       </trans-unit>
       <trans-unit id="898604340042884955" datatype="html">
         <source>Bottom left subtitles</source>
@@ -2436,7 +2436,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">955</context>
         </context-group>
-        <target>Bottom left subtitles</target>
+        <target>左下角副标题</target>
       </trans-unit>
       <trans-unit id="7027211040487903083" datatype="html">
         <source>Enable auto update</source>
@@ -2444,7 +2444,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">966</context>
         </context-group>
-        <target>Enable auto update</target>
+        <target>启用自动更新</target>
       </trans-unit>
       <trans-unit id="5425674856031619872" datatype="html">
         <source>Enable auto polling for new photos and videos in the gallery.</source>
@@ -2452,7 +2452,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">970</context>
         </context-group>
-        <target>Enable auto polling for new photos and videos in the gallery.</target>
+        <target>启用自动轮询图库中的新照片和视频。.</target>
       </trans-unit>
       <trans-unit id="3350676806684249188" datatype="html">
         <source>Interval</source>
@@ -2460,7 +2460,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">976</context>
         </context-group>
-        <target>Interval</target>
+        <target>间隔</target>
       </trans-unit>
       <trans-unit id="3259695878259428010" datatype="html">
         <source>Frequency of the auto polling in seconds.</source>
@@ -2468,7 +2468,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">981</context>
         </context-group>
-        <target>Frequency of the auto polling in seconds.</target>
+        <target>自动轮询的频率（秒）。.</target>
       </trans-unit>
       <trans-unit id="8685965882892653885" datatype="html">
         <source>Default slideshow speed</source>
@@ -2552,7 +2552,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
           <context context-type="linenumber">112,113</context>
         </context-group>
-        <target>Loop Slideshow</target>
+        <target>循环幻灯片</target>
       </trans-unit>
       <trans-unit id="4721975384140236719" datatype="html">
         <source>If enabled, lightbox will start from the first photo when it reached the last one.</source>
@@ -2576,7 +2576,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1039</context>
         </context-group>
-        <target>Enables loading the full resolution image on zoom in the lightbox (preview).</target>
+        <target>在灯箱中放大时加载原始分辨率图片（预览）。.</target>
       </trans-unit>
       <trans-unit id="5264842305416924636" datatype="html">
         <source>Load full image if previews are too small</source>
@@ -2584,7 +2584,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1045</context>
         </context-group>
-        <target>Load full image if previews are too small</target>
+        <target>预览图太小时加载原图</target>
       </trans-unit>
       <trans-unit id="1064792107979708394" datatype="html">
         <source>When enabled, the lightbox will load the full resolution image if all available preview thumbnails are too small for the current view.</source>
@@ -2592,7 +2592,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1048</context>
         </context-group>
-        <target>When enabled, the lightbox will load the full resolution image if all available preview thumbnails are too small for the current view.</target>
+        <target>启用后，如果所有可用的预览缩略图对当前视图来说都太小，灯箱会加载原始分辨率图片。.</target>
       </trans-unit>
       <trans-unit id="1946105722838813236" datatype="html">
         <source>Titles</source>
@@ -2600,7 +2600,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1054</context>
         </context-group>
-        <target>Titles</target>
+        <target>标题</target>
       </trans-unit>
       <trans-unit id="8077487110063548929" datatype="html">
         <source>Set these to customize the text (caption, location, etc.) in the lightbox that are always visible over the photo (not in the info panel).</source>
@@ -2608,7 +2608,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1058</context>
         </context-group>
-        <target>Set these to customize the text (caption, location, etc.) in the lightbox that are always visible over the photo (not in the info panel).</target>
+        <target>设置灯箱中始终显示在照片上方的文字（说明、位置等），而不是在信息面板中。.</target>
       </trans-unit>
       <trans-unit id="3660810634447085698" datatype="html">
         <source>Name of the theme</source>
@@ -2680,7 +2680,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1123</context>
         </context-group>
-        <target>Selected theme CSS</target>
+        <target>所选主题的 CSS</target>
       </trans-unit>
       <trans-unit id="6498040093931519818" datatype="html">
         <source>Adds these CSS settings as it is to the end of the body tag of the page.</source>
@@ -2688,7 +2688,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1127</context>
         </context-group>
-        <target>Adds these CSS settings as it is to the end of the body tag of the page.</target>
+        <target>将这些 CSS 设置原样添加到页面 body 标签的末尾。.</target>
       </trans-unit>
       <trans-unit id="6385104003676355545" datatype="html">
         <source>Cache</source>
@@ -2744,7 +2744,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1176</context>
         </context-group>
-        <target>Ignore timestamp offsets (use local time)</target>
+        <target>忽略时区偏移（使用本地时间）</target>
       </trans-unit>
       <trans-unit id="3716472412960653122" datatype="html">
         <source>If enabled, timestamp offsets are ignored, meaning that the local times of pictures are used for searching, sorting and grouping. If disabled, global time is used and pictures with no timestamp are assumed to be in UTC (offset +00:00).</source>
@@ -2752,7 +2752,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1179</context>
         </context-group>
-        <target>If enabled, timestamp offsets are ignored, meaning that the local times of pictures are used for searching, sorting and grouping. If disabled, global time is used and pictures with no timestamp are assumed to be in UTC (offset +00:00).</target>
+        <target>启用后会忽略时区偏移，即使用照片的本地时间进行搜索、排序和分组。禁用时使用全局时间，没有时区信息的照片按 UTC（偏移 +00:00）处理。.</target>
       </trans-unit>
       <trans-unit id="7060776697703711531" datatype="html">
         <source>On scroll thumbnail prioritising</source>
@@ -2808,7 +2808,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1218</context>
         </context-group>
-        <target>Photo and video preview window.</target>
+        <target>照片和视频预览窗口。.</target>
       </trans-unit>
       <trans-unit id="2798270190074840767" datatype="html">
         <source>Themes</source>
@@ -2840,7 +2840,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1237</context>
         </context-group>
-        <target>Makes inline blog (*.md files content) auto-open.</target>
+        <target>自动展开内嵌博客（*.md 文件内容）。.</target>
       </trans-unit>
       <trans-unit id="8496975322830640739" datatype="html">
         <source>Top blog starts open</source>
@@ -2856,7 +2856,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1247</context>
         </context-group>
-        <target>Makes top blog (*.md files content) auto-open.</target>
+        <target>自动展开顶部博客（*.md 文件内容）。.</target>
       </trans-unit>
       <trans-unit id="33736683524635029" datatype="html">
         <source>Auto update</source>
@@ -2864,7 +2864,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1253</context>
         </context-group>
-        <target>Auto update</target>
+        <target>自动更新</target>
       </trans-unit>
       <trans-unit id="3890284669394451538" datatype="html">
         <source>makes the gallery poll the backend for new photos in the given directory or search</source>
@@ -2872,7 +2872,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1256</context>
         </context-group>
-        <target>makes the gallery poll the backend for new photos in the given directory or search</target>
+        <target>让图库向后端轮询指定目录或搜索中的新照片</target>
       </trans-unit>
       <trans-unit id="9185454837312696816" datatype="html">
         <source>Supported formats with transcoding</source>
@@ -2888,7 +2888,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1279</context>
         </context-group>
-        <target>Video formats that are supported after transcoding (with the built-in ffmpeg support).</target>
+        <target>转码后支持的视频格式（使用内置的 ffmpeg）。.</target>
       </trans-unit>
       <trans-unit id="2099861843042326383" datatype="html">
         <source>Supported formats without transcoding</source>
@@ -2944,7 +2944,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1325</context>
         </context-group>
-        <target>Thumbnail and photo preview sizes</target>
+        <target>缩略图和照片预览尺寸</target>
       </trans-unit>
       <trans-unit id="3704348113521249276" datatype="html">
         <source>Size of the thumbnails and photo previews. The best matching size will be used (smaller for photo and video thumbnail, bigger for photo preview). More sizes give better quality, but use more storage and CPU to render. If size is 240, that shorter side of the thumbnail will be 240 pixels.</source>
@@ -2952,7 +2952,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1329</context>
         </context-group>
-        <target>Size of the thumbnails and photo previews. The best matching size will be used (smaller for photo and video thumbnail, bigger for photo preview). More sizes give better quality, but use more storage and CPU to render. If size is 240, that shorter side of the thumbnail will be 240 pixels.</target>
+        <target>缩略图和照片预览的尺寸。会使用最匹配的尺寸（照片和视频缩略图用较小的，照片预览用较大的）。尺寸越多质量越好，但会占用更多存储空间和 CPU。如果尺寸为 240，缩略图的短边将为 240 像素。.</target>
       </trans-unit>
       <trans-unit id="5933955420526664656" datatype="html">
         <source>Concurrent photo generation limit</source>
@@ -2960,7 +2960,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1343</context>
         </context-group>
-        <target>Concurrent photo generation limit</target>
+        <target>同时生成照片的数量上限</target>
       </trans-unit>
       <trans-unit id="1269143586062804510" datatype="html">
         <source>Supported photo formats</source>
@@ -3000,7 +3000,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1403</context>
         </context-group>
-        <target>Pairs Apple Live Photo still images with their companion video clips using Content Identifier metadata.</target>
+        <target>使用 Content Identifier 元数据将 Apple 实况照片的静态图片与对应的视频配对。.</target>
       </trans-unit>
       <trans-unit id="6272674420055060535" datatype="html">
         <source>Enable Timeline</source>
@@ -3032,7 +3032,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1441</context>
         </context-group>
-        <target>Live Photo</target>
+        <target>实况照片</target>
       </trans-unit>
       <trans-unit id="1159790075331375705" datatype="html">
         <source>*.gpx files</source>
@@ -3104,7 +3104,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1518</context>
         </context-group>
-        <target>Default sorting on the faces page</target>
+        <target>人脸页面的默认排序</target>
       </trans-unit>
       <trans-unit id="6946816815826261880" datatype="html">
         <source>Override keywords</source>
@@ -3168,7 +3168,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1560</context>
         </context-group>
-        <target>If you access the page from local network it's good to know the public url for creating sharing link.</target>
+        <target>如果你从局域网访问页面，需要知道公网地址才能创建分享链接。.</target>
       </trans-unit>
       <trans-unit id="5093650417970469070" datatype="html">
         <source>Page public url</source>
@@ -3184,7 +3184,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1570</context>
         </context-group>
-        <target>If you access the gallery under a sub url (like: https://mydomain.com/myGallery), set it here. If it is not working you might miss the '/' from the beginning of the url.</target>
+        <target>如果你通过子路径访问图库（例如：https://mydomain.com/myGallery），请在此设置。如果不起作用，可能是缺少开头的 '/'。.</target>
       </trans-unit>
       <trans-unit id="4312373114061005708" datatype="html">
         <source>Url Base</source>
@@ -3208,7 +3208,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1596</context>
         </context-group>
-        <target>Injects the content of this between the &lt;head&gt;&lt;/head&gt; HTML tags of the app. (You can use it to add analytics or custom code to the app).</target>
+        <target>将这里的内容插入应用 &lt;head&gt;&lt;/head&gt; HTML 标签之间。（可用于添加统计代码或自定义代码。）.</target>
       </trans-unit>
       <trans-unit id="6764366823411649793" datatype="html">
         <source>Custom HTML Head</source>
@@ -3224,7 +3224,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1616</context>
         </context-group>
-        <target>Sets the icon of the app. Rendered icons are cached in the tmp folder.</target>
+        <target>设置应用图标。渲染后的图标缓存在 tmp 文件夹中。.</target>
       </trans-unit>
       <trans-unit id="6617781683991195570" datatype="html">
         <source>Reload client on server update</source>
@@ -3232,7 +3232,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1624</context>
         </context-group>
-        <target>Reload client on server update</target>
+        <target>服务器更新后重新加载客户端</target>
       </trans-unit>
       <trans-unit id="9156520540572156299" datatype="html">
         <source>If set the UI will auto reload when client related config changed or the app was restarted (except when the UI shows the settings page).</source>
@@ -3240,7 +3240,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1628</context>
         </context-group>
-        <target>If set the UI will auto reload when client related config changed or the app was restarted (except when the UI shows the settings page).</target>
+        <target>启用后，当客户端相关配置更改或应用重启时，界面会自动重新加载（显示设置页面时除外）。.</target>
       </trans-unit>
       <trans-unit id="2409672154570643758" datatype="html">
         <source>Display name</source>
@@ -3248,7 +3248,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1647</context>
         </context-group>
-        <target>Display name</target>
+        <target>显示名称</target>
       </trans-unit>
       <trans-unit id="3388803959674943447" datatype="html">
         <source>Shown on the login button (client-visible).</source>
@@ -3256,7 +3256,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1653</context>
         </context-group>
-        <target>Shown on the login button (client-visible).</target>
+        <target>显示在登录按钮上（客户端可见）。.</target>
       </trans-unit>
       <trans-unit id="7321299026311900359" datatype="html">
         <source>Password protection</source>
@@ -3296,7 +3296,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1723</context>
         </context-group>
-        <target>Minimum user role</target>
+        <target>最低用户角色</target>
       </trans-unit>
       <trans-unit id="6880722216701381598" datatype="html">
         <source>Minimum user role to enable file upload.</source>
@@ -3304,7 +3304,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1725</context>
         </context-group>
-        <target>Minimum user role to enable file upload.</target>
+        <target>允许上传文件的最低用户角色。.</target>
       </trans-unit>
       <trans-unit id="5181767623758776555" datatype="html">
         <source>Require uploader.pg2conf</source>
@@ -3312,7 +3312,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1731</context>
         </context-group>
-        <target>Require uploader.pg2conf</target>
+        <target>需要 uploader.pg2conf</target>
       </trans-unit>
       <trans-unit id="1674841704956331939" datatype="html">
         <source>Only enable upload in folder where an ".uploader.pg2conf" is present in the folder.</source>
@@ -3320,7 +3320,7 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1733</context>
         </context-group>
-        <target>Only enable upload in folder where an ".uploader.pg2conf" is present in the folder.</target>
+        <target>只在包含 ".uploader.pg2conf" 文件的文件夹中允许上传。.</target>
       </trans-unit>
       <trans-unit id="2181154762165715522" datatype="html">
         <source>Gallery</source>
@@ -3484,7 +3484,7 @@
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
           <context context-type="linenumber">18</context>
         </context-group>
-        <target>Max video size</target>
+        <target>最大视频尺寸</target>
       </trans-unit>
       <trans-unit id="6218342726930405349" datatype="html">
         <source>Sizes bigger than this value won't be generated for videos. Videos does not use photo based previews, so it is not needed to generate big previews for them.</source>
@@ -3492,7 +3492,7 @@
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
           <context context-type="linenumber">20</context>
         </context-group>
-        <target>Sizes bigger than this value won't be generated for videos. Videos does not use photo based previews, so it is not needed to generate big previews for them.</target>
+        <target>不会为视频生成大于此值的尺寸。视频不使用基于照片的预览，因此无需为其生成大尺寸预览。.</target>
       </trans-unit>
       <trans-unit id="3188623303493603851" datatype="html">
         <source>Indexed only</source>
@@ -3596,7 +3596,7 @@
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
           <context context-type="linenumber">46</context>
         </context-group>
-        <target>Messenger</target>
+        <target>消息通道</target>
       </trans-unit>
       <trans-unit id="3241098657716082433" datatype="html">
         <source>Messenger to send this message with.</source>
@@ -3604,7 +3604,7 @@
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
           <context context-type="linenumber">48</context>
         </context-group>
-        <target>Messenger to send this message with.</target>
+        <target>用于发送此消息的消息通道。.</target>
       </trans-unit>
       <trans-unit id="9153059468211122141" datatype="html">
         <source>Gallery reset</source>
@@ -3684,7 +3684,7 @@
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
           <context context-type="linenumber">90</context>
         </context-group>
-        <target>It is not necessary to run this job explicitly as the app can do this on-the-file while navigation the gallery. This only speeds up the navigation speed in the app.</target>
+        <target>不必单独运行此任务，因为应用在浏览图库时会实时完成这些工作。它只是让应用中的浏览更快。.</target>
       </trans-unit>
       <trans-unit id="4793522720209559817" datatype="html">
         <source>Scans the whole gallery from disk and indexes it to the DB.</source>
@@ -3716,7 +3716,7 @@
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
           <context context-type="linenumber">99</context>
         </context-group>
-        <target>Generates thumbnails and high-res photos from all media files and stores them in the tmp folder. Smaller sizes will be used for thumbnail (in the grid view), bigger sizes for previews (in the lightbox). Videos does not use photo previews (the app loads the video file instead).</target>
+        <target>为所有媒体文件生成缩略图和高分辨率照片，并保存在 tmp 文件夹中。较小的尺寸用于缩略图（网格视图），较大的用于预览（灯箱）。视频不使用照片预览（应用会直接加载视频文件）。.</target>
       </trans-unit>
       <trans-unit id="681839472013852986" datatype="html">
         <source>Transcodes all videos and stores them in the tmp folder.</source>
@@ -4115,7 +4115,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">80</context>
         </context-group>
-        <target>None</target>
+        <target>无</target>
       </trans-unit>
       <trans-unit id="8455204924704616723" datatype="html">
         <source>File</source>
@@ -4123,7 +4123,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">81</context>
         </context-group>
-        <target>File</target>
+        <target>文件</target>
       </trans-unit>
       <trans-unit id="45739481977493163" datatype="html">
         <source>Size</source>
@@ -4175,7 +4175,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
           <context context-type="linenumber">41</context>
         </context-group>
-        <target>Title</target>
+        <target>标题</target>
       </trans-unit>
       <trans-unit id="1604795977599078115" datatype="html">
         <source>Keywords</source>
@@ -4211,7 +4211,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">88</context>
         </context-group>
-        <target>Location</target>
+        <target>位置</target>
       </trans-unit>
       <trans-unit id="3973931101896534797" datatype="html">
         <source>Date</source>
@@ -4223,7 +4223,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">105</context>
         </context-group>
-        <target>Date</target>
+        <target>日期</target>
       </trans-unit>
       <trans-unit id="5087678602655068553" datatype="html">
         <source>Camera</source>
@@ -4255,7 +4255,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">92</context>
         </context-group>
-        <target>Iso</target>
+        <target>ISO</target>
       </trans-unit>
       <trans-unit id="1704968122791871295" datatype="html">
         <source>f-stop</source>
@@ -4263,7 +4263,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">93</context>
         </context-group>
-        <target>f-stop</target>
+        <target>光圈值</target>
       </trans-unit>
       <trans-unit id="6542951666153347128" datatype="html">
         <source>Focal length</source>
@@ -4275,7 +4275,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
           <context context-type="linenumber">120</context>
         </context-group>
-        <target>Focal length</target>
+        <target>焦距</target>
       </trans-unit>
       <trans-unit id="5256256049865563765" datatype="html">
         <source>Directory</source>
@@ -4295,7 +4295,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">96</context>
         </context-group>
-        <target>Title or Caption</target>
+        <target>标题或说明</target>
       </trans-unit>
       <trans-unit id="4805419876790547892" datatype="html">
         <source>Title or Directory</source>
@@ -4303,7 +4303,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">97</context>
         </context-group>
-        <target>Title or Directory</target>
+        <target>标题或目录</target>
       </trans-unit>
       <trans-unit id="7167605811323407067" datatype="html">
         <source>Title or Caption or Directory</source>
@@ -4311,7 +4311,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">98</context>
         </context-group>
-        <target>Title or Caption or Directory</target>
+        <target>标题、说明或目录</target>
       </trans-unit>
       <trans-unit id="188313477943387511" datatype="html">
         <source>And</source>
@@ -4371,7 +4371,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">108</context>
         </context-group>
-        <target>Person count</target>
+        <target>人数</target>
       </trans-unit>
       <trans-unit id="2300247576851644080" datatype="html">
         <source>File name</source>
@@ -4664,7 +4664,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">13,14</context>
         </context-group>
-        <target>Something went spectacularly wrong. We've sent our best squirrels to look into it.</target>
+        <target>出了点大问题。我们已经派出最得力的松鼠去调查了。.</target>
       </trans-unit>
       <trans-unit id="6495872455508248337" datatype="html">
         <source> Take me back to safety </source>
@@ -4680,7 +4680,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">22</context>
         </context-group>
-        <target>help me fix this</target>
+        <target>帮我解决这个问题</target>
       </trans-unit>
       <trans-unit id="7518561630481101389" datatype="html">
         <source>How to debug this?</source>
@@ -4688,7 +4688,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">27,28</context>
         </context-group>
-        <target>How to debug this?</target>
+        <target>如何调试？</target>
       </trans-unit>
       <trans-unit id="5917461858931004049" datatype="html">
         <source>
@@ -4702,13 +4702,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">28,29</context>
         </context-group>
-        <target>
-          To enable full debug logging, set the NODE_ENV environment variable to debug.
-          <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code>"/>
-          <x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code>"/>
-          <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code>"/>
-          <x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code>"/>
-        </target>
+        <target>要启用完整的调试日志，请将环境变量 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code&gt;"/>NODE_ENV<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 设为 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code&gt;"/>debug<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>。.</target>
       </trans-unit>
       <trans-unit id="456108619869570861" datatype="html">
         <source>How to look at the server logs?</source>
@@ -4716,7 +4710,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">29,30</context>
         </context-group>
-        <target>How to look at the server logs?</target>
+        <target>如何查看服务器日志？</target>
       </trans-unit>
       <trans-unit id="58975010189247311" datatype="html">
         <source>If you're using Docker, you can follow these steps:</source>
@@ -4724,7 +4718,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">30,31</context>
         </context-group>
-        <target>If you're using Docker, you can follow these steps:</target>
+        <target>如果你使用 Docker，可以按以下步骤操作：</target>
       </trans-unit>
       <trans-unit id="803668820873468657" datatype="html">
         <source>
@@ -4736,11 +4730,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">32,33</context>
         </context-group>
-        <target>
-          List all containers with docker ps -a to get pigallery2's container.
-          <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code>"/>
-          <x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code>"/>
-        </target>
+        <target>用 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code&gt;"/>docker ps -a<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 列出所有容器，找到 pigallery2 的容器。.</target>
       </trans-unit>
       <trans-unit id="3158902713337245438" datatype="html">
         <source>
@@ -4752,11 +4742,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">33,34</context>
         </context-group>
-        <target>
-          Get logs for the pigallery2 container: docker logs -f pigallery2
-          <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code>"/>
-          <x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code>"/>
-        </target>
+        <target>查看 pigallery2 容器的日志：<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code&gt;"/>docker logs -f pigallery2<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></target>
       </trans-unit>
       <trans-unit id="4337191822861341684" datatype="html">
         <source>For non-Docker setups, check the standard output of the Node.js process.</source>
@@ -4764,7 +4750,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">35,36</context>
         </context-group>
-        <target>For non-Docker setups, check the standard output of the Node.js process.</target>
+        <target>未使用 Docker 时，请查看 Node.js 进程的标准输出。.</target>
       </trans-unit>
       <trans-unit id="5401849320730344211" datatype="html">
         <source>How to look at the client logs?</source>
@@ -4772,7 +4758,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">36,37</context>
         </context-group>
-        <target>How to look at the client logs?</target>
+        <target>如何查看客户端日志？</target>
       </trans-unit>
       <trans-unit id="3676366460437959825" datatype="html">
         <source>In most browser</source>
@@ -4780,7 +4766,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">37</context>
         </context-group>
-        <target>In most browser</target>
+        <target>在大多数浏览器中，</target>
       </trans-unit>
       <trans-unit id="5450957722149396181" datatype="html">
         <source>right-&gt;click inspect</source>
@@ -4788,7 +4774,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">37</context>
         </context-group>
-        <target>right-&gt;click inspect</target>
+        <target>右键点击“检查”</target>
       </trans-unit>
       <trans-unit id="5717996689880003909" datatype="html">
         <source>should bring up the developer console.</source>
@@ -4796,7 +4782,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/error/error.component.html</context>
           <context context-type="linenumber">37</context>
         </context-group>
-        <target>should bring up the developer console.</target>
+        <target>即可打开开发者控制台。.</target>
       </trans-unit>
       <trans-unit id="596018110493075337" datatype="html">
         <source>
@@ -4828,7 +4814,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/faces/navigator/navigator.faces.component.html</context>
           <context context-type="linenumber">13</context>
         </context-group>
-        <target>Sort</target>
+        <target>排序</target>
       </trans-unit>
       <trans-unit id="2774613742044941352" datatype="html">
         <source>Sorting</source>
@@ -4940,7 +4926,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
           <context context-type="linenumber">232</context>
         </context-group>
-        <target>Automatically shows new photos and videos</target>
+        <target>自动显示新的照片和视频</target>
       </trans-unit>
       <trans-unit id="8212072664576357764" datatype="html">
         <source>Auto update gallery</source>
@@ -4952,7 +4938,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">50,51</context>
         </context-group>
-        <target>Auto update gallery</target>
+        <target>自动更新图库</target>
       </trans-unit>
       <trans-unit id="4930506384627295710" datatype="html">
         <source>Settings</source>
@@ -5076,7 +5062,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
           <context context-type="linenumber">101</context>
         </context-group>
-        <target>Aperture</target>
+        <target>光圈</target>
       </trans-unit>
       <trans-unit id="2897568737433404674" datatype="html">
         <source>Shutter speed</source>
@@ -5084,7 +5070,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
           <context context-type="linenumber">106</context>
         </context-group>
-        <target>Shutter speed</target>
+        <target>快门速度</target>
       </trans-unit>
       <trans-unit id="2817799343282769458" datatype="html">
         <source>Link availability</source>
@@ -5120,7 +5106,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
           <context context-type="linenumber">43</context>
         </context-group>
-        <target>Camera Data</target>
+        <target>相机数据</target>
       </trans-unit>
       <trans-unit id="3159246240145181884" datatype="html">
         <source>Position Data</source>
@@ -5128,7 +5114,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
           <context context-type="linenumber">44</context>
         </context-group>
-        <target>Position Data</target>
+        <target>位置数据</target>
       </trans-unit>
       <trans-unit id="6004681856910260407" datatype="html">
         <source>Creation Date</source>
@@ -5136,7 +5122,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
           <context context-type="linenumber">47</context>
         </context-group>
-        <target>Creation Date</target>
+        <target>创建日期</target>
       </trans-unit>
       <trans-unit id="3942479424208948984" datatype="html">
         <source>Creation Date Offset</source>
@@ -5144,7 +5130,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
           <context context-type="linenumber">48</context>
         </context-group>
-        <target>Creation Date Offset</target>
+        <target>创建日期时区偏移</target>
       </trans-unit>
       <trans-unit id="1757533608372394778" datatype="html">
         <source>Bit Rate</source>
@@ -5152,7 +5138,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
           <context context-type="linenumber">49</context>
         </context-group>
-        <target>Bit Rate</target>
+        <target>码率</target>
       </trans-unit>
       <trans-unit id="7410432243549869948" datatype="html">
         <source>Duration</source>
@@ -5160,7 +5146,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
           <context context-type="linenumber">50</context>
         </context-group>
-        <target>Duration</target>
+        <target>时长</target>
       </trans-unit>
       <trans-unit id="2492098975665776610" datatype="html">
         <source>File Size</source>
@@ -5168,7 +5154,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
           <context context-type="linenumber">51</context>
         </context-group>
-        <target>File Size</target>
+        <target>文件大小</target>
       </trans-unit>
       <trans-unit id="2069125519776358850" datatype="html">
         <source>Action completed successfully</source>
@@ -5176,7 +5162,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.service.ts</context>
           <context context-type="linenumber">67</context>
         </context-group>
-        <target>Action completed successfully</target>
+        <target>操作成功完成</target>
       </trans-unit>
       <trans-unit id="2199729617043400249" datatype="html">
         <source>Action failed:</source>
@@ -5184,7 +5170,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.service.ts</context>
           <context context-type="linenumber">71</context>
         </context-group>
-        <target>Action failed:</target>
+        <target>操作失败：</target>
       </trans-unit>
       <trans-unit id="5920553521143471222" datatype="html">
         <source>info key: i</source>
@@ -5368,7 +5354,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">9,10</context>
         </context-group>
-        <target>Title and description of the media</target>
+        <target>媒体的标题和描述</target>
       </trans-unit>
       <trans-unit id="3640011644300041248" datatype="html">
         <source>Title and caption</source>
@@ -5376,7 +5362,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">12</context>
         </context-group>
-        <target>Title and caption</target>
+        <target>标题和说明</target>
       </trans-unit>
       <trans-unit id="2016079677918283121" datatype="html">
         <source>File information and properties</source>
@@ -5384,7 +5370,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">44</context>
         </context-group>
-        <target>File information and properties</target>
+        <target>文件信息和属性</target>
       </trans-unit>
       <trans-unit id="4773531632587937560" datatype="html">
         <source>File information</source>
@@ -5392,7 +5378,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">46</context>
         </context-group>
-        <target>File information</target>
+        <target>文件信息</target>
       </trans-unit>
       <trans-unit id="7003790776240394114" datatype="html">
         <source>Filename</source>
@@ -5400,7 +5386,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">49</context>
         </context-group>
-        <target>Filename</target>
+        <target>文件名</target>
       </trans-unit>
       <trans-unit id="1155281725253456037" datatype="html">
         <source>Image dimensions in pixels</source>
@@ -5408,7 +5394,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">53</context>
         </context-group>
-        <target>Image dimensions in pixels</target>
+        <target>图片尺寸（像素）</target>
       </trans-unit>
       <trans-unit id="8286353735372978645" datatype="html">
         <source>Megapixels</source>
@@ -5416,7 +5402,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">57</context>
         </context-group>
-        <target>Megapixels</target>
+        <target>百万像素</target>
       </trans-unit>
       <trans-unit id="3046229164148573722" datatype="html">
         <source>File size on disk</source>
@@ -5424,7 +5410,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">60,61</context>
         </context-group>
-        <target>File size on disk</target>
+        <target>磁盘上的文件大小</target>
       </trans-unit>
       <trans-unit id="1141044007914309895" datatype="html">
         <source>Companion video</source>
@@ -5432,7 +5418,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">68</context>
         </context-group>
-        <target>Companion video</target>
+        <target>配套视频</target>
       </trans-unit>
       <trans-unit id="8999620139352664250" datatype="html">
         <source>Live Photo video</source>
@@ -5440,7 +5426,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">70</context>
         </context-group>
-        <target>Live Photo video</target>
+        <target>实况照片视频</target>
       </trans-unit>
       <trans-unit id="1346245992787687995" datatype="html">
         <source>Video filename</source>
@@ -5448,7 +5434,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">73</context>
         </context-group>
-        <target>Video filename</target>
+        <target>视频文件名</target>
       </trans-unit>
       <trans-unit id="3848221153424122981" datatype="html">
         <source>Video dimensions in pixels</source>
@@ -5456,7 +5442,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">78,79</context>
         </context-group>
-        <target>Video dimensions in pixels</target>
+        <target>视频尺寸（像素）</target>
       </trans-unit>
       <trans-unit id="63105154917174934" datatype="html">
         <source>Video file size on disk</source>
@@ -5464,7 +5450,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">83,84</context>
         </context-group>
-        <target>Video file size on disk</target>
+        <target>磁盘上的视频文件大小</target>
       </trans-unit>
       <trans-unit id="9135163487225329583" datatype="html">
         <source>Video duration</source>
@@ -5472,7 +5458,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">88,89</context>
         </context-group>
-        <target>Video duration</target>
+        <target>视频时长</target>
       </trans-unit>
       <trans-unit id="6951325160266155400" datatype="html">
         <source>When this photo or video was taken</source>
@@ -5480,7 +5466,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">98</context>
         </context-group>
-        <target>When this photo or video was taken</target>
+        <target>这张照片或视频的拍摄时间</target>
       </trans-unit>
       <trans-unit id="1905960341659988030" datatype="html">
         <source>Creation date and time</source>
@@ -5488,7 +5474,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">100</context>
         </context-group>
-        <target>Creation date and time</target>
+        <target>创建日期和时间</target>
       </trans-unit>
       <trans-unit id="7529285370807790311" datatype="html">
         <source>Click to search for media from the same date</source>
@@ -5496,7 +5482,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">103</context>
         </context-group>
-        <target>Click to search for media from the same date</target>
+        <target>点击搜索同一天的媒体</target>
       </trans-unit>
       <trans-unit id="5671737581644785349" datatype="html">
         <source>Detailed time information</source>
@@ -5504,7 +5490,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">116,117</context>
         </context-group>
-        <target>Detailed time information</target>
+        <target>详细时间信息</target>
       </trans-unit>
       <trans-unit id="655705146872372927" datatype="html">
         <source>Video technical information</source>
@@ -5512,7 +5498,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">126,127</context>
         </context-group>
-        <target>Video technical information</target>
+        <target>视频技术信息</target>
       </trans-unit>
       <trans-unit id="9030236302996110008" datatype="html">
         <source>Video properties</source>
@@ -5520,7 +5506,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">129</context>
         </context-group>
-        <target>Video properties</target>
+        <target>视频属性</target>
       </trans-unit>
       <trans-unit id="4656742369752525718" datatype="html">
         <source>How long the video is</source>
@@ -5528,7 +5514,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">137</context>
         </context-group>
-        <target>How long the video is</target>
+        <target>视频的长度</target>
       </trans-unit>
       <trans-unit id="5602245631444655788" datatype="html">
         <source>duration</source>
@@ -5548,7 +5534,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">143</context>
         </context-group>
-        <target>Frames per second - video smoothness</target>
+        <target>每秒帧数——视频的流畅度</target>
       </trans-unit>
       <trans-unit id="7186132833378378379" datatype="html">
         <source>Data rate - video quality indicator</source>
@@ -5556,7 +5542,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">148</context>
         </context-group>
-        <target>Data rate - video quality indicator</target>
+        <target>数据速率——视频质量指标</target>
       </trans-unit>
       <trans-unit id="593870536587305607" datatype="html">
         <source>bit rate</source>
@@ -5572,7 +5558,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">160</context>
         </context-group>
-        <target>Camera and lens information used to take this photo</target>
+        <target>拍摄此照片所用的相机和镜头信息</target>
       </trans-unit>
       <trans-unit id="6162126656841206230" datatype="html">
         <source>Camera information</source>
@@ -5580,7 +5566,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">162</context>
         </context-group>
-        <target>Camera information</target>
+        <target>相机信息</target>
       </trans-unit>
       <trans-unit id="5658155907785769571" datatype="html">
         <source>ISO sensitivity - higher values for darker conditions</source>
@@ -5588,7 +5574,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">170,171</context>
         </context-group>
-        <target>ISO sensitivity - higher values for darker conditions</target>
+        <target>ISO 感光度——光线越暗数值越高</target>
       </trans-unit>
       <trans-unit id="2245970337741475942" datatype="html">
         <source>Aperture - lower numbers mean more background blur</source>
@@ -5596,7 +5582,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">175,176</context>
         </context-group>
-        <target>Aperture - lower numbers mean more background blur</target>
+        <target>光圈——数值越小背景越虚化</target>
       </trans-unit>
       <trans-unit id="8821940706324167024" datatype="html">
         <source>Shutter speed - how long the sensor was exposed to light</source>
@@ -5604,7 +5590,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">180,181</context>
         </context-group>
-        <target>Shutter speed - how long the sensor was exposed to light</target>
+        <target>快门速度——传感器曝光的时间</target>
       </trans-unit>
       <trans-unit id="7702947123339506801" datatype="html">
         <source>Focal length - zoom level of the lens</source>
@@ -5612,7 +5598,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">186</context>
         </context-group>
-        <target>Focal length - zoom level of the lens</target>
+        <target>焦距——镜头的变焦程度</target>
       </trans-unit>
       <trans-unit id="9032833148061793372" datatype="html">
         <source>Specific lens model used</source>
@@ -5620,7 +5606,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">191</context>
         </context-group>
-        <target>Specific lens model used</target>
+        <target>所用的镜头型号</target>
       </trans-unit>
       <trans-unit id="1210791539986223611" datatype="html">
         <source>Keywords and people tags associated with this media</source>
@@ -5628,7 +5614,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">219</context>
         </context-group>
-        <target>Keywords and people tags associated with this media</target>
+        <target>与此媒体相关的关键词和人物标签</target>
       </trans-unit>
       <trans-unit id="4610729320125397936" datatype="html">
         <source>Keywords and people</source>
@@ -5636,7 +5622,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">221</context>
         </context-group>
-        <target>Keywords and people</target>
+        <target>关键词和人物</target>
       </trans-unit>
       <trans-unit id="7195371920105502592" datatype="html">
         <source>Location information where this media was captured</source>
@@ -5644,7 +5630,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">260,261</context>
         </context-group>
-        <target>Location information where this media was captured</target>
+        <target>拍摄此媒体的位置信息</target>
       </trans-unit>
       <trans-unit id="6645821668279955876" datatype="html">
         <source>Location information</source>
@@ -5652,7 +5638,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">263</context>
         </context-group>
-        <target>Location information</target>
+        <target>位置信息</target>
       </trans-unit>
       <trans-unit id="7823382006949517425" datatype="html">
         <source>Click location parts to search for media from the same area</source>
@@ -5660,7 +5646,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">266,267</context>
         </context-group>
-        <target>Click location parts to search for media from the same area</target>
+        <target>点击位置的各部分以搜索同一地区的媒体</target>
       </trans-unit>
       <trans-unit id="1209108263738040397" datatype="html">
         <source>Click GPS coordinates to search for nearby media</source>
@@ -5668,7 +5654,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
           <context context-type="linenumber">285</context>
         </context-group>
-        <target>Click GPS coordinates to search for nearby media</target>
+        <target>点击 GPS 坐标以搜索附近的媒体</target>
       </trans-unit>
       <trans-unit id="5294987439623514854" datatype="html">
         <source>Error during loading the video.</source>
@@ -5892,7 +5878,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">3</context>
         </context-group>
-        <target>Photo frame link</target>
+        <target>电子相框链接</target>
       </trans-unit>
       <trans-unit id="6425197837199542842" datatype="html">
         <source>Photo frame link creator</source>
@@ -5900,7 +5886,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">10,11</context>
         </context-group>
-        <target>Photo frame link creator</target>
+        <target>电子相框链接生成器</target>
       </trans-unit>
       <trans-unit id="5351591262168826856" datatype="html">
         <source>Copy </source>
@@ -5920,7 +5906,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">72,73</context>
         </context-group>
-        <target>Loop slideshow</target>
+        <target>循环幻灯片</target>
       </trans-unit>
       <trans-unit id="8629810467170644077" datatype="html">
         <source>Show captions always</source>
@@ -5928,7 +5914,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">84,85</context>
         </context-group>
-        <target>Show captions always</target>
+        <target>始终显示说明</target>
       </trans-unit>
       <trans-unit id="3066912563319984708" datatype="html">
         <source>Hide controls</source>
@@ -5936,7 +5922,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">96,97</context>
         </context-group>
-        <target>Hide controls</target>
+        <target>隐藏控件</target>
       </trans-unit>
       <trans-unit id="6067456988448555675" datatype="html">
         <source>Slideshow speed</source>
@@ -5944,7 +5930,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">108,109</context>
         </context-group>
-        <target>Slideshow speed</target>
+        <target>幻灯片速度</target>
       </trans-unit>
       <trans-unit id="6008963299286018508" datatype="html">
         <source>Top-left title(s)</source>
@@ -5952,7 +5938,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">129,130</context>
         </context-group>
-        <target>Top-left title(s)</target>
+        <target>左上角标题</target>
       </trans-unit>
       <trans-unit id="1297862450688118254" datatype="html">
         <source>Top-left subtitle(s)</source>
@@ -5960,7 +5946,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">149,150</context>
         </context-group>
-        <target>Top-left subtitle(s)</target>
+        <target>左上角副标题</target>
       </trans-unit>
       <trans-unit id="1452842969715820442" datatype="html">
         <source>Bottom-left title(s)</source>
@@ -5968,7 +5954,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">169,170</context>
         </context-group>
-        <target>Bottom-left title(s)</target>
+        <target>左下角标题</target>
       </trans-unit>
       <trans-unit id="3017416222164079621" datatype="html">
         <source>Bottom-left subtitle(s)</source>
@@ -5976,7 +5962,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">189,190</context>
         </context-group>
-        <target>Bottom-left subtitle(s)</target>
+        <target>左下角副标题</target>
       </trans-unit>
       <trans-unit id="3676436557981898473" datatype="html">
         <source>Autoplay is always enabled for photo frames.</source>
@@ -5984,7 +5970,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
           <context context-type="linenumber">207,208</context>
         </context-group>
-        <target>Autoplay is always enabled for photo frames.</target>
+        <target>电子相框总是自动播放。.</target>
       </trans-unit>
       <trans-unit id="8681331350836567926" datatype="html">
         <source>Url has been copied to clipboard</source>
@@ -6064,7 +6050,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
           <context context-type="linenumber">80,81</context>
         </context-group>
-        <target>Matching type</target>
+        <target>匹配类型</target>
       </trans-unit>
       <trans-unit id="3548274206254483489" datatype="html">
         <source>Search text</source>
@@ -6088,7 +6074,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
           <context context-type="linenumber">127,128</context>
         </context-group>
-        <target>Location or coordinates (lat, lng)</target>
+        <target>位置或坐标（纬度, 经度）</target>
       </trans-unit>
       <trans-unit id="7382546590159708114" datatype="html">
         <source>start date</source>
@@ -6096,7 +6082,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
           <context context-type="linenumber">144,145</context>
         </context-group>
-        <target>start date</target>
+        <target>开始日期</target>
       </trans-unit>
       <trans-unit id="8615958092383580706" datatype="html">
         <source>end date</source>
@@ -6104,7 +6090,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
           <context context-type="linenumber">154,155</context>
         </context-group>
-        <target>end date</target>
+        <target>结束日期</target>
       </trans-unit>
       <trans-unit id="7832159846251736760" datatype="html">
         <source>Minimum Rating</source>
@@ -6256,7 +6242,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.ts</context>
           <context context-type="linenumber">177</context>
         </context-group>
-        <target>Exact match (e.g.: bb matches for ' bb ')</target>
+        <target>完全匹配（例如：bb 匹配 ' bb '）</target>
       </trans-unit>
       <trans-unit id="9180173992399180575" datatype="html">
         <source>Exact match</source>
@@ -6264,7 +6250,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.ts</context>
           <context context-type="linenumber">179</context>
         </context-group>
-        <target>Exact match</target>
+        <target>完全匹配</target>
       </trans-unit>
       <trans-unit id="3725725084690908534" datatype="html">
         <source>Exact negative match</source>
@@ -6272,7 +6258,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.ts</context>
           <context context-type="linenumber">181</context>
         </context-group>
-        <target>Exact negative match</target>
+        <target>完全排除</target>
       </trans-unit>
       <trans-unit id="4025339860805823722" datatype="html">
         <source>Open and start match (e.g.: bb matches for 'abba' and ' bb ')</source>
@@ -6280,7 +6266,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.ts</context>
           <context context-type="linenumber">184</context>
         </context-group>
-        <target>Open and start match (e.g.: bb matches for 'abba' and ' bb ')</target>
+        <target>部分匹配（例如：bb 匹配 'abba' 和 ' bb '）</target>
       </trans-unit>
       <trans-unit id="5083056847784623118" datatype="html">
         <source>Negative open and start  match</source>
@@ -6296,7 +6282,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.ts</context>
           <context context-type="linenumber">188</context>
         </context-group>
-        <target>glob match (supports wildcards: * and ?)</target>
+        <target>glob 匹配（支持通配符：* 和 ?）</target>
       </trans-unit>
       <trans-unit id="5492171040756727724" datatype="html">
         <source>Negative glob match</source>
@@ -6304,7 +6290,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.ts</context>
           <context context-type="linenumber">190</context>
         </context-group>
-        <target>Negative glob match</target>
+        <target>glob 排除</target>
       </trans-unit>
       <trans-unit id="3200342440195656274" datatype="html">
         <source>Insert</source>
@@ -6384,7 +6370,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
           <context context-type="linenumber">75</context>
         </context-group>
-        <target>at least</target>
+        <target>至少</target>
       </trans-unit>
       <trans-unit id="3719149245527424371" datatype="html">
         <source>photos and videos.</source>
@@ -6392,7 +6378,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
           <context context-type="linenumber">77</context>
         </context-group>
-        <target>photos and videos.</target>
+        <target>张照片和视频。.</target>
       </trans-unit>
       <trans-unit id="1306454075192568602" datatype="html">
         <source>Folders are not shared.</source>
@@ -6516,7 +6502,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.ts</context>
           <context context-type="linenumber">96</context>
         </context-group>
-        <target>Search query</target>
+        <target>搜索条件</target>
       </trans-unit>
       <trans-unit id="765974048716015903" datatype="html">
         <source>loading..</source>
@@ -6536,7 +6522,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.ts</context>
           <context context-type="linenumber">183</context>
         </context-group>
-        <target>Set password.</target>
+        <target>设置密码。.</target>
       </trans-unit>
       <trans-unit id="4229383470843970064" datatype="html">
         <source>Click share to get a link.</source>
@@ -6560,7 +6546,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.gallery.component.html</context>
           <context context-type="linenumber">7,8</context>
         </context-group>
-        <target>Drop files to upload</target>
+        <target>拖放文件以上传</target>
       </trans-unit>
       <trans-unit id="4685315655719230241" datatype="html">
         <source>Uploading files</source>
@@ -6576,7 +6562,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.gallery.component.html</context>
           <context context-type="linenumber">34</context>
         </context-group>
-        <target>Hide details</target>
+        <target>隐藏详情</target>
       </trans-unit>
       <trans-unit id="6889473896134264260" datatype="html">
         <source>files</source>
@@ -6592,7 +6578,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.gallery.component.html</context>
           <context context-type="linenumber">53,54</context>
         </context-group>
-        <target>Queued</target>
+        <target>排队中</target>
       </trans-unit>
       <trans-unit id="428521732900944476" datatype="html">
         <source>Already exists</source>
@@ -6616,7 +6602,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
           <context context-type="linenumber">73</context>
         </context-group>
-        <target>Upload is not supported for this directory.</target>
+        <target>此目录不支持上传。.</target>
       </trans-unit>
       <trans-unit id="8724593970404476070" datatype="html">
         <source>Some files were skipped due to unsupported format.</source>
@@ -6640,7 +6626,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
           <context context-type="linenumber">136</context>
         </context-group>
-        <target>File already exists</target>
+        <target>文件已存在</target>
       </trans-unit>
       <trans-unit id="6551511810334633089" datatype="html">
         <source>Upload completed.</source>
@@ -6648,7 +6634,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
           <context context-type="linenumber">234</context>
         </context-group>
-        <target>Upload completed.</target>
+        <target>上传完成。.</target>
       </trans-unit>
       <trans-unit id="205445381296663832" datatype="html">
         <source>Upload failed.</source>
@@ -6656,7 +6642,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/uploader/uploader.service.ts</context>
           <context context-type="linenumber">252</context>
         </context-group>
-        <target>Upload failed.</target>
+        <target>上传失败。.</target>
       </trans-unit>
       <trans-unit id="1692815930495952260" datatype="html">
         <source>Please log in</source>
@@ -6680,7 +6666,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
           <context context-type="linenumber">23</context>
         </context-group>
-        <target>Login with</target>
+        <target>登录方式</target>
       </trans-unit>
       <trans-unit id="6627551976444260400" datatype="html">
         <source>or</source>
@@ -6688,7 +6674,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
           <context context-type="linenumber">26</context>
         </context-group>
-        <target>or</target>
+        <target>或</target>
       </trans-unit>
       <trans-unit id="931252989873527145" datatype="html">
         <source>Remember me</source>
@@ -6716,7 +6702,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.html</context>
           <context context-type="linenumber">12,13</context>
         </context-group>
-        <target>Install extensions</target>
+        <target>安装扩展</target>
       </trans-unit>
       <trans-unit id="3894950702316166331" datatype="html">
         <source>Loading...</source>
@@ -6724,7 +6710,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.html</context>
           <context context-type="linenumber">20,21</context>
         </context-group>
-        <target>Loading...</target>
+        <target>加载中...</target>
       </trans-unit>
       <trans-unit id="7934833136974560675" datatype="html">
         <source>Retry</source>
@@ -6736,7 +6722,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/timeline/timeline.component.html</context>
           <context context-type="linenumber">65,66</context>
         </context-group>
-        <target>Retry</target>
+        <target>重试</target>
       </trans-unit>
       <trans-unit id="1451533126518313032" datatype="html">
         <source> No extensions available. </source>
@@ -6752,7 +6738,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.html</context>
           <context context-type="linenumber">44,45</context>
         </context-group>
-        <target>Description</target>
+        <target>描述</target>
       </trans-unit>
       <trans-unit id="3193976279273491157" datatype="html">
         <source>Actions</source>
@@ -6760,7 +6746,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.html</context>
           <context context-type="linenumber">45,46</context>
         </context-group>
-        <target>Actions</target>
+        <target>操作</target>
       </trans-unit>
       <trans-unit id="6993437395710220266" datatype="html">
         <source> Install </source>
@@ -6784,7 +6770,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.html</context>
           <context context-type="linenumber">81,82</context>
         </context-group>
-        <target>Installed</target>
+        <target>已安装</target>
       </trans-unit>
       <trans-unit id="7819314041543176992" datatype="html">
         <source>Close</source>
@@ -6812,7 +6798,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.html</context>
           <context context-type="linenumber">96</context>
         </context-group>
-        <target>Refresh</target>
+        <target>刷新</target>
       </trans-unit>
       <trans-unit id="3466167636009088678" datatype="html">
         <source> Statistic: </source>
@@ -7093,7 +7079,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
           <context context-type="linenumber">159</context>
         </context-group>
-        <target>Restart</target>
+        <target>重启</target>
       </trans-unit>
       <trans-unit id="530701245868286843" datatype="html">
         <source>Can't save: invalid form.</source>
@@ -7101,7 +7087,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
           <context context-type="linenumber">111</context>
         </context-group>
-        <target>Can't save: invalid form.</target>
+        <target>无法保存：表单无效。.</target>
       </trans-unit>
       <trans-unit id="6899262680299804128" datatype="html">
         <source>Can't save: not changed.</source>
@@ -7109,7 +7095,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
           <context context-type="linenumber">114</context>
         </context-group>
-        <target>Can't save: not changed.</target>
+        <target>无法保存：没有更改。.</target>
       </trans-unit>
       <trans-unit id="1539522345914464374" datatype="html">
         <source>Can't save: saving in progress.</source>
@@ -7117,7 +7103,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
           <context context-type="linenumber">117</context>
         </context-group>
-        <target>Can't save: saving in progress.</target>
+        <target>无法保存：正在保存中。.</target>
       </trans-unit>
       <trans-unit id="5238544251762521836" datatype="html">
         <source>Click to save.</source>
@@ -7125,7 +7111,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
           <context context-type="linenumber">119</context>
         </context-group>
-        <target>Click to save.</target>
+        <target>点击保存。.</target>
       </trans-unit>
       <trans-unit id="1353646366342026793" datatype="html">
         <source>settings saved</source>
@@ -7157,7 +7143,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
           <context context-type="linenumber">377</context>
         </context-group>
-        <target>Extension deleted successfully</target>
+        <target>扩展删除成功</target>
       </trans-unit>
       <trans-unit id="3279142274755197532" datatype="html">
         <source>Failed to delete extension</source>
@@ -7165,7 +7151,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
           <context context-type="linenumber">382</context>
         </context-group>
-        <target>Failed to delete extension</target>
+        <target>删除扩展失败</target>
       </trans-unit>
       <trans-unit id="6772528423869242668" datatype="html">
         <source>Extension reloaded successfully</source>
@@ -7173,7 +7159,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
           <context context-type="linenumber">396</context>
         </context-group>
-        <target>Extension reloaded successfully</target>
+        <target>扩展重新加载成功</target>
       </trans-unit>
       <trans-unit id="2581872154471695773" datatype="html">
         <source>Failed to reload extension</source>
@@ -7181,7 +7167,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
           <context context-type="linenumber">401</context>
         </context-group>
-        <target>Failed to reload extension</target>
+        <target>重新加载扩展失败</target>
       </trans-unit>
       <trans-unit id="199756697926372667" datatype="html">
         <source>User list</source>
@@ -7197,7 +7183,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">35</context>
         </context-group>
-        <target>Edit</target>
+        <target>编辑</target>
       </trans-unit>
       <trans-unit id="5918723526444903137" datatype="html">
         <source>Add user</source>
@@ -7221,7 +7207,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">65,66</context>
         </context-group>
-        <target>Confirm Password</target>
+        <target>确认密码</target>
       </trans-unit>
       <trans-unit id="1543538730036692975" datatype="html">
         <source>Passwords do not match.</source>
@@ -7233,7 +7219,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">124,125</context>
         </context-group>
-        <target>Passwords do not match.</target>
+        <target>两次输入的密码不一致.</target>
       </trans-unit>
       <trans-unit id="4032325907350308427" datatype="html">
         <source>Add User </source>
@@ -7249,7 +7235,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">96</context>
         </context-group>
-        <target>Edit user</target>
+        <target>编辑用户</target>
       </trans-unit>
       <trans-unit id="7980738033733285256" datatype="html">
         <source>Controls the permissions of the user.</source>
@@ -7257,7 +7243,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">113,114</context>
         </context-group>
-        <target>Controls the permissions of the user.</target>
+        <target>控制该用户的权限。.</target>
       </trans-unit>
       <trans-unit id="3588415639242079458" datatype="html">
         <source>New password</source>
@@ -7265,7 +7251,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">116,117</context>
         </context-group>
-        <target>New password</target>
+        <target>新密码</target>
       </trans-unit>
       <trans-unit id="3012300493580437387" datatype="html">
         <source>Leave blank to keep password</source>
@@ -7273,7 +7259,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">118,119</context>
         </context-group>
-        <target>Leave blank to keep password</target>
+        <target>留空则保留原密码</target>
       </trans-unit>
       <trans-unit id="8656126574213649581" datatype="html">
         <source>Confirm new password</source>
@@ -7281,7 +7267,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">121,122</context>
         </context-group>
-        <target>Confirm new password</target>
+        <target>确认新密码</target>
       </trans-unit>
       <trans-unit id="8961337827227034430" datatype="html">
         <source>Leave empty to keep the current password.</source>
@@ -7289,7 +7275,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">126,127</context>
         </context-group>
-        <target>Leave empty to keep the current password.</target>
+        <target>留空则保留当前密码。.</target>
       </trans-unit>
       <trans-unit id="749379966622739019" datatype="html">
         <source>Override allow/block list</source>
@@ -7297,7 +7283,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">131,132</context>
         </context-group>
-        <target>Override allow/block list</target>
+        <target>覆盖允许/屏蔽列表</target>
       </trans-unit>
       <trans-unit id="1133608990360480669" datatype="html">
         <source>Enable to apply the queries below to limit what this user can see.</source>
@@ -7305,7 +7291,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">132,133</context>
         </context-group>
-        <target>Enable to apply the queries below to limit what this user can see.</target>
+        <target>启用后，下面的条件将用于限制此用户能看到的内容。.</target>
       </trans-unit>
       <trans-unit id="7501196614063104981" datatype="html">
         <source>Allowed query</source>
@@ -7317,7 +7303,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">143,144</context>
         </context-group>
-        <target>Allowed query</target>
+        <target>允许条件</target>
       </trans-unit>
       <trans-unit id="4472281759584443519" datatype="html">
         <source>Only items matching this query will be visible.</source>
@@ -7325,7 +7311,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">145,146</context>
         </context-group>
-        <target>Only items matching this query will be visible.</target>
+        <target>只有符合此条件的项目可见。.</target>
       </trans-unit>
       <trans-unit id="1181053164213404881" datatype="html">
         <source>Blocked query</source>
@@ -7337,7 +7323,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">152,153</context>
         </context-group>
-        <target>Blocked query</target>
+        <target>屏蔽条件</target>
       </trans-unit>
       <trans-unit id="7103175231914556252" datatype="html">
         <source>Items matching this query will be hidden.</source>
@@ -7345,7 +7331,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">155,156</context>
         </context-group>
-        <target>Items matching this query will be hidden.</target>
+        <target>符合此条件的项目会被隐藏。.</target>
       </trans-unit>
       <trans-unit id="7000649363168371045" datatype="html">
         <source>Save changes</source>
@@ -7353,7 +7339,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.html</context>
           <context context-type="linenumber">165</context>
         </context-group>
-        <target>Save changes</target>
+        <target>保存更改</target>
       </trans-unit>
       <trans-unit id="6451269955734195952" datatype="html">
         <source>Passwords do not match</source>
@@ -7365,7 +7351,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.ts</context>
           <context context-type="linenumber">182</context>
         </context-group>
-        <target>Passwords do not match</target>
+        <target>两次输入的密码不一致</target>
       </trans-unit>
       <trans-unit id="1821735653273245237" datatype="html">
         <source>User creation error!</source>
@@ -7385,7 +7371,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.ts</context>
           <context context-type="linenumber">174</context>
         </context-group>
-        <target>Can't modify user role</target>
+        <target>无法修改用户角色</target>
       </trans-unit>
       <trans-unit id="8157249496279037173" datatype="html">
         <source>Could not save user settings</source>
@@ -7397,7 +7383,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.ts</context>
           <context context-type="linenumber">202</context>
         </context-group>
-        <target>Could not save user settings</target>
+        <target>无法保存用户设置</target>
       </trans-unit>
       <trans-unit id="8617892905633961461" datatype="html">
         <source>User settings saved successfully</source>
@@ -7405,7 +7391,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/users/users.component.ts</context>
           <context context-type="linenumber">195</context>
         </context-group>
-        <target>User settings saved successfully</target>
+        <target>用户设置保存成功</target>
       </trans-unit>
       <trans-unit id="9128681615749206002" datatype="html">
         <source>Trigger job run manually</source>
@@ -7445,7 +7431,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/button/job-button.settings.component.html</context>
           <context context-type="linenumber">31</context>
         </context-group>
-        <target>Do you want to run</target>
+        <target>是否运行</target>
       </trans-unit>
       <trans-unit id="8767702319647682943" datatype="html">
         <source>Are you sure you want to run this job? This will have the following effect:</source>
@@ -7453,7 +7439,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/button/job-button.settings.component.html</context>
           <context context-type="linenumber">36,37</context>
         </context-group>
-        <target>Are you sure you want to run this job? This will have the following effect:</target>
+        <target>确定要运行此任务吗？它会产生以下影响：</target>
       </trans-unit>
       <trans-unit id="3030272344799552884" datatype="html">
         <source>Job started</source>
@@ -7979,7 +7965,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/top-loading-bar/top-loading-bar.component.html</context>
           <context context-type="linenumber">5</context>
         </context-group>
-        <target>Loading</target>
+        <target>加载中</target>
       </trans-unit>
       <trans-unit id="2102825898069375693" datatype="html">
         <source>Menu</source>
