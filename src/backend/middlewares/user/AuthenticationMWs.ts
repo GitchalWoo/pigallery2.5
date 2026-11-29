@@ -54,6 +54,8 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
+    // A rendered page starts from the current identity: it needs no notice of an ended account session.
+    delete req.session.accountSessionEnded;
     try {
       if (await AuthenticationMWs.restoreSession(req) || await AuthenticationMWs.establishContext(req)) {
         res.locals.pageUser = req.session.context.user;
@@ -75,11 +77,18 @@ export class AuthenticationMWs {
       if (await AuthenticationMWs.restoreSession(req)) {
         return next();
       }
-      // An account session that ended (timeout, password change, deleted user) answers one 401, so the
-      // client notices it. The session is already cleared, so the next request gets the visitor role.
-      if (hadAccount && !Config.Users.authenticationRequired) {
-        res.status(401);
-        return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Session ended'));
+      if (!Config.Users.authenticationRequired) {
+        // An account session that ended (timeout, password change, deleted user) answers one 401 to the app,
+        // so it notices. Media (<img>, <video>, downloads) never reach the app's error handling: they get the
+        // visitor role and leave the marker for the next app request. That request answers the 401.
+        if (hadAccount) {
+          req.session.accountSessionEnded = true;
+        }
+        if (req.session.accountSessionEnded && AuthenticationMWs.isAppRequest(req)) {
+          delete req.session.accountSessionEnded;
+          res.status(401);
+          return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Session ended'));
+        }
       }
       if (await AuthenticationMWs.establishContext(req)) {
         // The global CSRF middleware ran before the new context was available.
@@ -113,6 +122,15 @@ export class AuthenticationMWs {
     // enumerable properties, so a visitor does not acquire a persistent identity.
     Object.defineProperty(req.session, 'context', {value: context, configurable: true, writable: true, enumerable: false});
     return true;
+  }
+
+  /**
+   * A request of the app's HttpClient, which always asks for JSON. Browsers ask for images, video
+   * (any type) or HTML when they load media or download a file.
+   */
+  private static isAppRequest(req: Request): boolean {
+    const accept = req.headers.accept;
+    return typeof accept === 'string' && accept.toLowerCase().includes('application/json');
   }
 
   private static isSharingRequest(req: Request): boolean {
@@ -416,6 +434,7 @@ export class AuthenticationMWs {
   }
 
   private static clearSession(req: Request): void {
+    delete req.session.accountSessionEnded;
     delete req.session.context;
     delete req.session.stamp;
     delete req.session.rememberMe;
@@ -436,6 +455,7 @@ export class AuthenticationMWs {
       throw new Error('Sharing changed during authentication');
     }
     // Replace any request-only visitor context with a serializable session.
+    delete req.session.accountSessionEnded;
     delete req.session.context;
     req.session.context = context;
     req.session.stamp = stamp;

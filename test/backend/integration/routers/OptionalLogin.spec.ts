@@ -33,10 +33,18 @@ DBTestHelper.describe()('Optional login', (db) => {
   });
 
   // the client has to notice the end of an account session (frontend: ErrorInterceptor), not silently become the visitor
+  // the Accept header of Angular's HttpClient; <img> asks for images
+  const APP_ACCEPT = 'application/json, text/plain, */*';
+  const IMAGE_ACCEPT = 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8';
+  const appGet = (agent: ReturnType<typeof request.agent>, path: string) => agent.get(api(path)).set('Accept', APP_ACCEPT);
   const expectSessionEnded = async (agent: ReturnType<typeof request.agent>) => {
-    const ended = await agent.get(api('/gallery/content/'));
+    const ended = await appGet(agent, '/gallery/content/');
     expect(ended.status).to.equal(401);
     expect(ended.body.error.code).to.equal(ErrorCodes.NOT_AUTHENTICATED);
+  };
+  const revokeSession = async (agent: ReturnType<typeof request.agent>, accountId: number) => {
+    expect((await agent.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
+    await ObjectManagers.getInstance().UserManager.updateSettings(accountId, {newPassword: credentials.password}, UserRoles.Admin);
   };
 
   for (const role of [UserRoles.Guest, UserRoles.Admin]) {
@@ -132,6 +140,48 @@ DBTestHelper.describe()('Optional login', (db) => {
       Config.Server.sessionTimeout = timeout;
       await expires.close();
       await revoked.close();
+    }
+  });
+
+  it('keeps the ended-session 401 for the app when media requests come first', async () => {
+    const account = await createAccount(UserRoles.Admin);
+    const agent = request.agent(server.Server);
+    try {
+      await revokeSession(agent, account.id);
+      // a thumbnail (<img>) cannot show the 401 to the app: it is served as the visitor and keeps the marker
+      const thumbnail = await agent.get(api('/gallery/content/missing.jpg/240')).set('Accept', IMAGE_ACCEPT);
+      expect(thumbnail.status).not.to.equal(401);
+      expect((await agent.get(api('/gallery/content/')).set('Accept', IMAGE_ACCEPT)).status).not.to.equal(401);
+      await expectSessionEnded(agent);
+      // told once: the visitor from now on
+      const visitor = await appGet(agent, '/user/me');
+      expect(visitor.status).to.equal(200);
+      expect(visitor.body.result.role).to.equal(UserRoles.Guest);
+    } finally {
+      await agent.close();
+    }
+  });
+
+  it('drops the ended-session marker when a page is rendered or the user signs in again', async () => {
+    const account = await createAccount(UserRoles.Admin);
+    const rendered = request.agent(server.Server);
+    const signedIn = request.agent(server.Server);
+    try {
+      await revokeSession(rendered, account.id);
+      await rendered.get(api('/gallery/content/')).set('Accept', IMAGE_ACCEPT);
+      // a reloaded page starts as the visitor (server-rendered user), so the app needs no 401 afterwards
+      expect((await rendered.get('/')).status).to.equal(200);
+      expect((await appGet(rendered, '/user/me')).body.result.role).to.equal(UserRoles.Guest);
+
+      await revokeSession(signedIn, account.id);
+      await signedIn.get(api('/gallery/content/')).set('Accept', IMAGE_ACCEPT);
+      expect((await signedIn.post(api('/user/login')).send({loginCredential: credentials})).status).to.equal(200);
+      const me = await appGet(signedIn, '/user/me');
+      expect(me.status).to.equal(200);
+      expect(me.body.result.role).to.equal(UserRoles.Admin);
+    } finally {
+      await rendered.close();
+      await signedIn.close();
     }
   });
 

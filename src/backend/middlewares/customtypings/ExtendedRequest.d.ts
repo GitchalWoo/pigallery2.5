@@ -22,6 +22,8 @@ declare global {
         csrfSecret?: string;
         // see SessionManager.getSessionStamp
         stamp?: string;
+        // optional login: an account session ended and the app has not been told yet (AuthenticationMWs.authenticate)
+        accountSessionEnded?: boolean;
         oidc?: {
           state: string;
           verifier: string;
