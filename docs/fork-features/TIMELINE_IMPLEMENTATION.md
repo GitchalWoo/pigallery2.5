@@ -50,7 +50,10 @@ photo app:
   `GalleryNavigatorService.showTimeline()` / `showContent()` switch between it
   and the size of the loaded folder or search, so the Timeline never saves to
   the last folder's key. A size change keeps the first photo on the screen
-  (`keepFirstVisibleMedia()`).
+  (`keepFirstVisibleMedia()`); over grey tiles (e.g. right after a scrubber
+  jump) it keeps the same part of the same day (`GalleryGridComponent.groupPartAt()`),
+  since the page height changes with the size. Grey tiles, jump targets and
+  measured heights all follow the chosen size (`GRID_PARAMS`).
 
 ## Goal
 
