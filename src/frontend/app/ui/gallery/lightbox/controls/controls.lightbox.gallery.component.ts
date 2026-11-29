@@ -40,8 +40,8 @@ import {NotificationService} from '../../../../model/notification.service';
 export class ControlsLightboxComponent implements OnDestroy, OnChanges {
   readonly MAX_ZOOM = 10;
   @ViewChild('canvas')
-  canvas: ElementRef<HTMLCanvasElement>;
-  @ViewChild('root', {static: false}) root: ElementRef;
+  canvas!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('root', {static: false}) root!: ElementRef;
   @ViewChild(LightboxGesturesDirective) private gestures?: LightboxGesturesDirective;
   @Output() closed = new EventEmitter();
   @Output() toggleInfoPanel = new EventEmitter();
@@ -49,10 +49,10 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
   @Output() nextPhoto = new EventEmitter();
   @Output() previousPhoto = new EventEmitter();
   @Input() navigation: {hasPrev: boolean; hasNext: boolean; nextLoops?: boolean} = {hasPrev: true, hasNext: true};
-  @Input() activePhoto: LightboxItem;
-  @Input() mediaElement: GalleryLightboxMediaComponent;
+  @Input() activePhoto: LightboxItem | null = null;
+  @Input() mediaElement!: GalleryLightboxMediaComponent;
   @Input() photoFrameDim = {width: 1, height: 1, aspect: 1};
-  @Input() slideShowRunning: boolean;
+  @Input() slideShowRunning!: boolean;
   public readonly facesEnabled = Config.Faces.enabled;
   public readonly nextTitle = $localize`key: right arrow`;
   public readonly restartTitle = $localize`Start over from the first photo (key: right arrow)`;
@@ -64,9 +64,9 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
   public SearchQueryTypes = SearchQueryTypes;
   public faceContainerDim = {width: 0, height: 0};
   public searchEnabled: boolean;
-  private ctx: CanvasRenderingContext2D;
-  private visibilityTimer: number = null;
-  private timerSub: Subscription;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private visibilityTimer: number | null = null;
+  private timerSub: Subscription | null = null;
   private prevDrag = {x: 0, y: 0};
   private prevZoom = 1;
 
@@ -118,19 +118,19 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     this.checkZoomAndDrag();
   }
 
-  get TopLeftTitle(): string {
+  get TopLeftTitle(): string | null {
     return this.getText(this.lightboxService.topLeftTitle);
   }
 
-  get TopLeftSubtitle(): string {
+  get TopLeftSubtitle(): string | null {
     return this.getText(this.lightboxService.topLeftSubtitle);
   }
 
-  get BottomLeftTitle(): string {
+  get BottomLeftTitle(): string | null {
     return this.getText(this.lightboxService.bottomLeftTitle);
   }
 
-  get BottomLeftSubtitle(): string {
+  get BottomLeftSubtitle(): string | null {
     return this.getText(this.lightboxService.bottomLeftSubtitle);
   }
 
@@ -435,7 +435,7 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     this.nextPhoto.emit();
   }
 
-  getText(type: LightBoxTitleTexts[]): string {
+  getText(type: LightBoxTitleTexts[]): string | null {
     if (!this.activePhoto?.gridMedia?.media) {
       return null;
     }
@@ -506,11 +506,11 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
           retTexts.push(m.metadata.cameraData?.ISO?.toString());
           break;
         case LightBoxTitleTexts.fstop:
-          if (m.metadata.cameraData?.fStop > 1) {
+          if ((m.metadata.cameraData?.fStop ?? 0) > 1) {
             retTexts.push(m.metadata.cameraData?.fStop?.toString());
             break;
           }
-          retTexts.push('1/' + Math.round(1 / m.metadata.cameraData?.fStop));
+          retTexts.push('1/' + Math.round(1 / (m.metadata.cameraData?.fStop as number)));
           break;
         case LightBoxTitleTexts.focal_length:
           retTexts.push(m.metadata.cameraData?.focalLength?.toString());

@@ -43,7 +43,7 @@ describe('AppComponent', () => {
 
   it('takes the user back to the page where the session ended', async () => {
     const {user, navigation, component} = await setUp();
-    user.next(null);
+    user.next(null!);
     expect(navigation.toLogin).toHaveBeenCalledWith('/gallery/deep/folder?p=1');
     component.ngOnDestroy();
   });
@@ -51,14 +51,14 @@ describe('AppComponent', () => {
   it('does not take the user back after they logged out', async () => {
     const {user, navigation, authenticationService, component} = await setUp();
     authenticationService.loggedOutByUser = true;
-    user.next(null);
+    user.next(null!);
     expect(navigation.toLogin).toHaveBeenCalledWith(undefined);
     component.ngOnDestroy();
   });
 
   it('leaves the first page to the guards (they keep the url that was opened)', async () => {
     const {user, navigation, component} = await setUp({navigated: false});
-    user.next(null);
+    user.next(null!);
     expect(navigation.toLogin).not.toHaveBeenCalled();
     component.ngOnDestroy();
   });

@@ -20,7 +20,7 @@ export class NotificationService {
   countedNotifications: CountedNotificationDTO[] = [];
   private readonly notificationCount = new BehaviorSubject(0);
   readonly numberOfNotifications = this.notificationCount.asObservable();
-  lastUser: UserDTO = null;
+  lastUser: UserDTO | null = null;
 
   constructor(
       private toastr: ToastrService,
@@ -102,19 +102,20 @@ export class NotificationService {
     }
   }
 
-  success(text: string, title: string = null): void {
-    this.toastr.success(text, title, this.options);
+  // toastr shows no title for null; its typings only say undefined
+  success(text: string, title: string | null = null): void {
+    this.toastr.success(text, title as string, this.options);
   }
 
-  error(text: string, title?: string): void {
-    this.toastr.error(text, title, this.options);
+  error(text: string, title?: string | null): void {
+    this.toastr.error(text, title as string, this.options);
   }
 
-  warning(text: string, title?: string): void {
-    this.toastr.warning(text, title, this.options);
+  warning(text: string, title?: string | null): void {
+    this.toastr.warning(text, title as string, this.options);
   }
 
-  info(text: string, title: string = null): void {
-    this.toastr.info(text, title, this.options);
+  info(text: string, title: string | null = null): void {
+    this.toastr.info(text, title as string, this.options);
   }
 }

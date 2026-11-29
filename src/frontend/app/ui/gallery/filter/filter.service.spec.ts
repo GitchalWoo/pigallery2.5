@@ -44,9 +44,9 @@ describe('FilterService', () => {
       const filtered$ = service.applyFilters(content$);
 
       // Subscribe once to avoid multiple resets
-      let latestResult: DirectoryContent;
+      let latestResult!: DirectoryContent;
       const subscription = filtered$.subscribe(result => {
-        latestResult = result;
+        latestResult = result!; // content is given
       });
 
       // Wait for initial population
@@ -56,14 +56,14 @@ describe('FilterService', () => {
       const activeFacesFilter = service.activeFilters.value.selectedFilters
         .find(f => f.filter.name === $localize`Faces`);
       expect(activeFacesFilter).toBeTruthy();
-      expect(activeFacesFilter.options.length).toBe(3); // John, Kate, Bob
+      expect(activeFacesFilter!.options.length).toBe(3); // John, Kate, Bob
 
       // Initially all options are selected, set all to unselected first
-      activeFacesFilter.options.forEach(opt => opt.selected = false);
+      activeFacesFilter!.options.forEach(opt => opt.selected = false);
       service.onFilterChange();
 
       // Now set only Kate as selected
-      activeFacesFilter.options.forEach(opt => {
+      activeFacesFilter!.options.forEach(opt => {
         if (opt.name === 'Kate') {
           opt.selected = true;
         }

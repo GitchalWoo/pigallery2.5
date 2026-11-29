@@ -63,8 +63,7 @@ export class QueryService {
     }
     if (Config.Sharing.enabled === true) {
       if (this.shareService.isSharing()) {
-        query[QueryParams.gallery.sharingKey_query] =
-          this.shareService.getSharingKey();
+        query[QueryParams.gallery.sharingKey_query] = this.shareService.getSharingKey()!; // set while sharing
       }
     }
     return query;
@@ -74,8 +73,7 @@ export class QueryService {
     const params: Record<string, string | number> = {};
     if (Config.Sharing.enabled === true) {
       if (this.shareService.isSharing()) {
-        params[QueryParams.gallery.sharingKey_query] =
-          this.shareService.getSharingKey();
+        params[QueryParams.gallery.sharingKey_query] = this.shareService.getSharingKey()!; // set while sharing
       }
     }
     if (

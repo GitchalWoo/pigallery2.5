@@ -6,10 +6,10 @@ import {type SearchQueryDTO} from '../../../../common/entities/SearchQueryDTO';
 
 @Injectable()
 export class AlbumsService {
-  public albums: BehaviorSubject<AlbumBaseDTO[]>;
+  public albums: BehaviorSubject<AlbumBaseDTO[] | null>;
 
   constructor(private networkService: NetworkService) {
-    this.albums = new BehaviorSubject<AlbumBaseDTO[]>(null);
+    this.albums = new BehaviorSubject<AlbumBaseDTO[] | null>(null);
   }
 
   public async getAlbums(): Promise<void> {

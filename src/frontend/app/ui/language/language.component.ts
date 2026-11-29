@@ -21,16 +21,16 @@ import {Router} from '@angular/router';
 })
 export class LanguageComponent {
   languages: string[] = [];
-  current: string = null;
+  current: string | null = null;
   // the server sets the language and redirects back to the current page
   getLanguageUrl(language: string): string {
     return Config.Server.getAppUrl(language, this.router.url);
   }
 
-  @ViewChild('dropdown', {static: true}) dropdown: BsDropdownDirective;
+  @ViewChild('dropdown', {static: true}) dropdown!: BsDropdownDirective;
 
   constructor(private cookieService: CookieService, private router: Router) {
-    this.languages = Config.Server.languages.sort();
+    this.languages = (Config.Server.languages ?? []).sort();
     if (this.cookieService.get(CookieNames.lang) != null) {
       this.current = this.cookieService.get(CookieNames.lang);
     }

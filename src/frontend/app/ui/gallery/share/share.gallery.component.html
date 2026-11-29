@@ -186,7 +186,7 @@
                 <td>{{ isRecursive(share) ? text.Yes : text.No }}</td>
               }
               @if (IsAdmin) {
-                <td>{{share.creator.name}}</td>
+                <td>{{share.creator?.name}}</td>
               }
               <td>{{share.expires | date}}</td>
               <td class="text-end text-nowrap">

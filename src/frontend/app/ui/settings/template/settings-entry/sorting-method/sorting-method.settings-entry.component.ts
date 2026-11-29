@@ -41,9 +41,9 @@ import {errorMessage} from '../../../../../../../common/entities/Error';
 })
 export class SortingMethodSettingsEntryComponent
   implements ControlValueAccessor, Validator, OnInit {
-  @Input() sortingByEnum: Record<string, number | string> & Record<number, string>;
+  @Input() sortingByEnum!: Record<string, number | string> & Record<number, string>;
 
-  public sortingMethod: SortingMethod;
+  public sortingMethod!: SortingMethod; // set by writeValue()
   public sortingByTypes: { key: number; value: string }[] = [];
 
   constructor(private notificationService: NotificationService) {
@@ -73,7 +73,7 @@ export class SortingMethodSettingsEntryComponent
     this.propagateChange(this.sortingMethod);
   }
 
-  validate(): ValidationErrors {
+  validate(): ValidationErrors | null {
     return this.sortingMethod ? null : {required: true};
   }
 

@@ -98,8 +98,8 @@ describe('InfoPanelLightboxComponent - Live Photo', () => {
     component.media = makePhoto({directory: {path: '/', name: 'Family'}});
     fixture.detectChanges();
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a.dir-link');
-    expect(link.getAttribute('href')).toBe('/gallery/Family');
-    link.focus();
+    expect(link!.getAttribute('href')).toBe('/gallery/Family');
+    link!.focus();
     expect(document.activeElement).toBe(link);
     const styles = [...document.head.querySelectorAll('style')].map(style => style.textContent).join('\n');
     expect(styles).toMatch(/a\.dir-link[^,{]*:hover[^,{]*,\s*a\.dir-link[^,{]*:focus-visible[^{]*\{\s*text-decoration:\s*underline/);
@@ -124,9 +124,9 @@ describe('InfoPanelLightboxComponent - Live Photo', () => {
       row => row.querySelector('ng-icon[name="ionVideocamOutline"]')
     );
     expect(videoRow).toBeTruthy();
-    expect(videoRow.textContent).toContain('IMG_7936_HEVC.MOV');
-    expect(videoRow.textContent).toContain('1920');
-    expect(videoRow.textContent).toContain('1080');
+    expect(videoRow!.textContent).toContain('IMG_7936_HEVC.MOV');
+    expect(videoRow!.textContent).toContain('1920');
+    expect(videoRow!.textContent).toContain('1080');
   });
 
   it('should not show companion video row for regular photos', () => {

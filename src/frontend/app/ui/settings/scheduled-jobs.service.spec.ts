@@ -46,7 +46,7 @@ describe('ScheduledJobsService', () => {
 
   it('ignores an older poll arriving after a newer completion', async () => {
     const {service, getJson, finish} = setup();
-    let resolveOlder: (value: ReturnType<typeof progress>) => void;
+    let resolveOlder!: (value: ReturnType<typeof progress>) => void;
     const older = new Promise<ReturnType<typeof progress>>(resolve => resolveOlder = resolve);
     getJson.mockReturnValueOnce(older).mockResolvedValueOnce({});
     service.progress.next(progress(JobProgressStates.running));

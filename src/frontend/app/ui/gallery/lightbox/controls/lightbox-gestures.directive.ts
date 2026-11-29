@@ -26,11 +26,11 @@ export class LightboxGesturesDirective implements OnDestroy {
   @Output() tap = new EventEmitter<LightboxTap>();
 
   private pointers = new Map<number, PointerPosition>();
-  private start: PointerPosition;
+  private start!: PointerPosition; // set by pointerDown(), before the moves that read it
   private startTime = 0;
   private pinchDistance = 0;
   private hadPinch = false;
-  private lastTap: PointerPosition & {time: number; pointerType: string};
+  private lastTap: (PointerPosition & {time: number; pointerType: string}) | undefined;
   private pendingTap: number | null = null;
   private faceLink: HTMLAnchorElement | null = null;
 
@@ -114,7 +114,7 @@ export class LightboxGesturesDirective implements OnDestroy {
     }
     const position = this.pointers.get(event.pointerId);
     this.pointers.delete(event.pointerId);
-    if (this.hadPinch) {
+    if (this.hadPinch || !position) {
       return;
     }
     const delta = {deltaX: position.x - this.start.x, deltaY: position.y - this.start.y};

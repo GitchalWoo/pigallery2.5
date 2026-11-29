@@ -27,7 +27,7 @@
     <div class="form-horizontal">
       <div class="d-flex justify-content-between">
         <div>
-          @let build = (settingsService.settings | async).Environment;
+          @let build = (settingsService.settings | async)!.Environment;
           <div class="version-area" #versionArea
             (mouseenter)="versionDetailsOpen = true"
             (mouseleave)="leaveVersionArea(versionArea)"
@@ -165,7 +165,7 @@
         <div class="col-12">
           <div class="text-end">
             <ng-container i18n>Up time</ng-container><!--
-            -->: {{(settingsService.settings | async).Environment.upTime | date:'medium'}}
+            -->: {{(settingsService.settings | async)!.Environment.upTime | date:'medium'}}
           </div>
         </div>
       </div>

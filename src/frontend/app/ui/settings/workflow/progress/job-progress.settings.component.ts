@@ -22,11 +22,11 @@ import { DurationPipe } from '../../../../pipes/DurationPipe';
 ]
 })
 export class JobProgressComponent implements OnDestroy, OnChanges {
-  @Input() progress: JobProgressDTO;
+  @Input() progress!: JobProgressDTO;
   JobProgressStates = JobProgressStates;
-  timeCurrentCopy: number;
-  modalRef: BsModalRef;
-  private timerSub: Subscription;
+  timeCurrentCopy!: number; // set by ngOnChanges()
+  modalRef: BsModalRef | null = null;
+  private timerSub: Subscription | null = null;
 
   constructor(
       private modalService: BsModalService,
@@ -53,7 +53,7 @@ export class JobProgressComponent implements OnDestroy, OnChanges {
     );
   }
 
-  get Name(): string {
+  get Name(): string | null {
     if (!this.progress) {
       return '';
     }
@@ -65,7 +65,7 @@ export class JobProgressComponent implements OnDestroy, OnChanges {
       return 0;
     }
     return (
-        ((this.progress.time.end - this.progress.time.start) /
+        (((this.progress.time.end ?? 0) - this.progress.time.start) /
             this.progress.steps.processed) *
         (this.progress.steps.all - this.progress.steps.skipped)
     );
@@ -92,7 +92,7 @@ export class JobProgressComponent implements OnDestroy, OnChanges {
       return 0;
     }
     return (
-        (this.progress.time.end - this.progress.time.start) /
+        ((this.progress.time.end ?? 0) - this.progress.time.start) /
         this.progress.steps.all
     );
   }
@@ -134,7 +134,7 @@ export class JobProgressComponent implements OnDestroy, OnChanges {
     if (!this.progress) {
       return;
     }
-    this.timeCurrentCopy = this.progress.time.end;
+    this.timeCurrentCopy = this.progress.time.end ?? 0;
     if (!this.timerSub) {
       this.timerSub = timer(0, 1000).subscribe(() => {
         if (this.progress) {

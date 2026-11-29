@@ -24,7 +24,7 @@ describe('ShareLoginComponent', () => {
     const fixture = TestBed.createComponent(ShareLoginComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('#password').getAttribute('autocomplete')).toBe('current-password');
+    expect(element.querySelector('#password')!.getAttribute('autocomplete')).toBe('current-password');
   });
 
   const setup = (valid: boolean) => {

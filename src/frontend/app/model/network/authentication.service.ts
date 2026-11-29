@@ -16,11 +16,11 @@ declare namespace ServerInject {
 
 @Injectable({providedIn: 'root'})
 export class AuthenticationService {
-  public readonly user: BehaviorSubject<UserDTO>;
+  public readonly user: BehaviorSubject<UserDTO | null>;
   // the user logged out (not: the session ended), so the login page does not take them back to where they were
   public loggedOutByUser = false;
   private sessionVersion = 0;
-  private logoutRequest: Promise<void>;
+  private logoutRequest: Promise<void> | null = null;
 
   constructor(
     private userService: UserService,
@@ -99,7 +99,7 @@ export class AuthenticationService {
   }
 
   public isAuthorized(role: UserRoles): boolean {
-    return this.user.value && this.user.value.role >= role;
+    return !!this.user.value && this.user.value.role >= role;
   }
 
   public canSearch(): boolean {
@@ -122,7 +122,7 @@ export class AuthenticationService {
     return this.logoutRequest;
   }
 
-  private async endSession(reason: ErrorCodes, sessionEnded: boolean): Promise<void> {
+  private async endSession(reason: ErrorCodes | undefined, sessionEnded: boolean): Promise<void> {
     this.loggedOutByUser = !sessionEnded;
     await this.userService.logout();
     this.sessionVersion++;
@@ -145,7 +145,7 @@ export class AuthenticationService {
     }
   }
 
-  public async getSessionUser(): Promise<UserDTO> {
+  public async getSessionUser(): Promise<UserDTO | null> {
     const version = this.sessionVersion;
     try {
       const user = await this.userService.getSessionUser();
@@ -161,7 +161,7 @@ export class AuthenticationService {
     }
   }
 
-  private visitor(): UserDTO {
+  private visitor(): UserDTO | null {
     if (Config.Users.authenticationRequired || this.shareService.isSharing()) {
       return null;
     }

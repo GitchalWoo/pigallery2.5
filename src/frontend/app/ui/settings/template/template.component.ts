@@ -38,23 +38,23 @@ type ConfigState = RecursiveState & {value: StatefulConfig};
 })
 export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISettingsComponent {
 
-  public icon: string;
-  @Input() ConfigPath: string;
-  nestedConfigs: { id: string, name: string, visible: () => boolean, icon: string }[] = [];
+  public icon?: string;
+  @Input() ConfigPath!: string;
+  nestedConfigs: { id: string, name?: string, visible: () => boolean, icon?: string }[] = [];
 
   @ViewChild('settingsForm', {static: true})
-  form: UntypedFormControl;
+  form!: UntypedFormControl;
 
 
   public inProgress = false;
-  public error: string = null;
+  public error: string | null = null;
   public changed = false;
   public states: ConfigState = {} as ConfigState;
   public readonly ConfigStyle = ConfigStyle;
-  protected name: string;
+  protected name!: string; // set by ngOnChanges()
   protected sliceFN?: (s: IWebConfigClassPrivate<TAGS> & WebConfig) => ConfigState;
-  private subscription: Subscription = null;
-  private settingsSubscription: Subscription = null;
+  private subscription: Subscription | null = null;
+  private settingsSubscription: Subscription | null = null;
 
   constructor(
     protected authService: AuthenticationService,
@@ -117,7 +117,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
 
     if (
       !this.authService.isAuthenticated() ||
-      this.authService.user.value.role < UserRoles.Admin
+      (this.authService.user.value?.role ?? 0) < UserRoles.Admin
     ) {
       this.navigation.toLogin();
       return;
@@ -153,9 +153,9 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
   }
 
   onNewSettings = (s: IWebConfigClassPrivate<TAGS> & WebConfig) => {
-    this.states = this.sliceFN(s.clone());
+    this.states = this.sliceFN!(s.clone()); // set by setSliceFN() before it subscribes
 
-    const instrument = (st: RecursiveState, parent: RecursiveState) => {
+    const instrument = (st: RecursiveState, parent: RecursiveState | null) => {
       const shouldHide = (state: RecursiveState) => {
         return () => {
           if (state.volatile) {
@@ -176,7 +176,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
             }
           }
 
-          const forcedVisibility = !(state.tags?.priority > this.settingsService.configPriority ||
+          const forcedVisibility = !((state.tags?.priority ?? ConfigPriority.basic) > this.settingsService.configPriority ||
             //if this value should not change in Docker, lets hide it
             (this.settingsService.configPriority === ConfigPriority.basic &&
               state.tags?.dockerSensitive && this.settingsService.settings.value.Environment.isDocker));
@@ -184,10 +184,11 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
           if (state.isConfigArrayType) {
             const values = state.value as StatefulConfig[] | undefined;
             const defaults = state.default as Record<string, unknown>[] | undefined;
-            for (let i = 0; i < (values?.length ?? 0); ++i) {
-              for (const k of Object.keys(values[i].__state)) {
+            const list = values ?? [];
+            for (let i = 0; i < list.length; ++i) {
+              for (const k of Object.keys(list[i].__state)) {
                 if (!Utils.equalsFilter(
-                  values[i]?.__state[k]?.value,
+                  list[i]?.__state[k]?.value,
                   defaults?.[i]?.[k],
                   ['default', '__propPath', '__created', '__prototype', '__rootConfig'])) {
 
@@ -312,7 +313,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
         }
       }
       if (s[a].tags?.priority !== s[b].tags?.priority) {
-        return s[a].tags?.priority - s[b].tags?.priority;
+        return (s[a].tags?.priority as number) - (s[b].tags?.priority as number); // NaN (equal) without a priority
       }
 
       if (a === 'enabled' && b !== 'enabled') {

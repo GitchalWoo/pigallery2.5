@@ -39,8 +39,7 @@ export class UserService {
     if (Config.Sharing.enabled === true) {
       if (this.shareService.isSharing()) {
         const query: Record<string, string> = {};
-        query[QueryParams.gallery.sharingKey_query] =
-            this.shareService.getSharingKey();
+        query[QueryParams.gallery.sharingKey_query] = this.shareService.getSharingKey()!; // set while sharing
         return this.networkService.getJson<UserDTO>('/user/me', query);
       }
     }

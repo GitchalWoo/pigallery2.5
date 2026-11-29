@@ -21,9 +21,9 @@ import { IconComponent } from '../../../../icon.component';
 ]
 })
 export class GalleryDirectoryComponent implements OnInit, OnDestroy {
-  @Input() directory: SubDirectoryDTO;
-  @Input() size: number;
-  thumbnail: Thumbnail = null;
+  @Input() directory!: SubDirectoryDTO;
+  @Input() size!: number;
+  thumbnail: Thumbnail | null = null;
 
   constructor(
       private thumbnailService: ThumbnailManagerService,
@@ -32,14 +32,14 @@ export class GalleryDirectoryComponent implements OnInit, OnDestroy {
   ) {
   }
 
-  public get SamplePhoto(): CoverPhotoDTO {
+  public get SamplePhoto(): CoverPhotoDTO | null | undefined {
     return this.directory.cache?.cover;
   }
 
   getSanitizedThUrl(): SafeStyle {
     return this.sanitizer.bypassSecurityTrustStyle(
         'url(' +
-        this.thumbnail.Src.replace(/\(/g, '%28')
+        this.thumbnail!.Src!.replace(/\(/g, '%28') // the template calls it for an available thumbnail
             .replace(/'/g, '%27')
             .replace(/\)/g, '%29') +
         ')'
@@ -63,9 +63,10 @@ export class GalleryDirectoryComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    if (this.directory.cache?.cover) {
+    const cover = this.directory.cache?.cover;
+    if (cover) {
       this.thumbnail = this.thumbnailService.getThumbnail(
-          new Media(this.SamplePhoto, this.size, this.size)
+          new Media(cover, this.size, this.size)
       );
     }
   }

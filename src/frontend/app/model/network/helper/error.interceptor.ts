@@ -11,7 +11,7 @@ import {ShareService} from '../../../ui/gallery/share.service';
 
 @Injectable()
 export class ErrorInterceptor implements HttpInterceptor {
-  private shareRecovery: Promise<void> = null;
+  private shareRecovery: Promise<void> | null = null;
 
   constructor(private authenticationService: AuthenticationService,
               private navigationService: NavigationService,

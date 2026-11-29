@@ -21,7 +21,7 @@ describe('ShareService public sharing info', () => {
 
   it('asks the public info of the sharing and keeps it', async () => {
     const {networkService, service} = setUp({sharingKey: 'key1', passwordProtected: true});
-    await (service as any).checkSharing();
+    await (service as any).checkSharing('key1');
     expect(networkService.getJson).toHaveBeenCalledWith('/share/key1/publicInfo');
     expect(service.sharingIsValid.value).toBe(true);
     expect(service.publicSharingSubject.value).toEqual({sharingKey: 'key1', passwordProtected: true});
@@ -30,7 +30,7 @@ describe('ShareService public sharing info', () => {
   it('drops the public info of an invalid sharing', async () => {
     const {service} = setUp({sharingKey: 'other', passwordProtected: false});
     service.publicSharingSubject.next({sharingKey: 'key1', passwordProtected: true});
-    await (service as any).checkSharing();
+    await (service as any).checkSharing('key1');
     expect(service.sharingIsValid.value).toBe(false);
     expect(service.publicSharingSubject.value).toBeNull();
   });
@@ -61,7 +61,7 @@ describe('ShareService public sharing info', () => {
     const directoryQuery = {
       type: SearchQueryTypes.directory, value: 'family/*', matchType: TextSearchQueryMatchTypes.globMatch
     } as const;
-    const share = {sharingKey: 'key1', directoryQuery} as Parameters<ShareService['getDefaultRoute']>[0];
+    const share = {sharingKey: 'key1', directoryQuery} as NonNullable<Parameters<ShareService['getDefaultRoute']>[0]>;
     expect(service.getDefaultRoute(share)).toEqual(['/gallery', 'family']);
     expect(service.getDefaultRoute({...share, searchQuery})).toEqual(['/search', SearchQueryUtils.urlify(searchQuery)]);
     expect(service.getDefaultRoute({...share, defaultSearchView: searchQuery})).toEqual(['/search', SearchQueryUtils.urlify(searchQuery)]);

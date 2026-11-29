@@ -11,6 +11,6 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [NgIconComponent]
 })
 export class SortingMethodIconComponent {
-  @Input() method: number;
+  @Input() method!: number;
   public readonly GroupSortByTypes = GroupSortByTypes;
 }

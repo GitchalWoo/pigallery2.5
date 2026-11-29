@@ -40,10 +40,10 @@ describe('GalleryCacheService media ownership', () => {
     expect(cache.getDirectory('photos')).toBeNull();
 
     user.next({id: 0, name: 'Guest', role: UserRoles.LimitedGuest, usedSharingKey: 'share'});
-    expect(cache.getDirectory('photos').directory).toBeUndefined();
+    expect(cache.getDirectory('photos')!.directory).toBeUndefined();
     cache.setDirectory(directory);
-    user.next({...user.value, projectionKey: 'changed'});
-    expect(cache.getDirectory('photos').directory).toBeUndefined();
+    user.next({...user.value!, projectionKey: 'changed'});
+    expect(cache.getDirectory('photos')!.directory).toBeUndefined();
     expect(localStorage.getItem('THEME_MODE')).toBe(ThemeModes[ThemeModes.dark]);
   });
 
@@ -52,9 +52,9 @@ describe('GalleryCacheService media ownership', () => {
     user.next(admin);
     cache.setDirectory(directory);
     const oldKey = Object.keys(localStorage).find(key => key.startsWith('CONTENT:'));
-    const oldValue = localStorage.getItem(oldKey);
+    const oldValue = localStorage.getItem(oldKey!);
     user.next({id: 2, name: 'reader', role: UserRoles.User});
-    localStorage.setItem(oldKey, oldValue);
-    expect(cache.getDirectory('photos').directory).toBeUndefined();
+    localStorage.setItem(oldKey!, oldValue!);
+    expect(cache.getDirectory('photos')!.directory).toBeUndefined();
   });
 });

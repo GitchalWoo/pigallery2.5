@@ -177,10 +177,10 @@
               [href]="faceSearchHref(face.name)"
               [attr.data-face]="face.name"
               (click)="onFaceClick($event, face.name)"
-              [style.top.%]="face.box.top / activePhoto.gridMedia.Photo.metadata.size.height*100"
-              [style.left.%]="face.box.left / activePhoto.gridMedia.Photo.metadata.size.width*100"
-              [style.height.%]="face.box.height / activePhoto.gridMedia.Photo.metadata.size.height*100"
-              [style.width.%]="face.box.width / activePhoto.gridMedia.Photo.metadata.size.width*100"
+              [style.top.%]="face.box!.top / activePhoto.gridMedia.Photo.metadata.size.height*100"
+              [style.left.%]="face.box!.left / activePhoto.gridMedia.Photo.metadata.size.width*100"
+              [style.height.%]="face.box!.height / activePhoto.gridMedia.Photo.metadata.size.height*100"
+              [style.width.%]="face.box!.width / activePhoto.gridMedia.Photo.metadata.size.width*100"
               >
               <div class="face-box"
               [class.controls-nodim]="lightboxService.facesAlwaysOn"></div>
@@ -193,10 +193,10 @@
           @for (face of activePhoto.gridMedia.Photo.metadata.faces; track face) {
             <div
               class="face"
-              [style.top.%]="face.box.top / activePhoto.gridMedia.Photo.metadata.size.height*100"
-              [style.left.%]="face.box.left / activePhoto.gridMedia.Photo.metadata.size.width*100"
-              [style.height.%]="face.box.height / activePhoto.gridMedia.Photo.metadata.size.height*100"
-              [style.width.%]="face.box.width / activePhoto.gridMedia.Photo.metadata.size.width*100"
+              [style.top.%]="face.box!.top / activePhoto.gridMedia.Photo.metadata.size.height*100"
+              [style.left.%]="face.box!.left / activePhoto.gridMedia.Photo.metadata.size.width*100"
+              [style.height.%]="face.box!.height / activePhoto.gridMedia.Photo.metadata.size.height*100"
+              [style.width.%]="face.box!.width / activePhoto.gridMedia.Photo.metadata.size.width*100"
               >
               <div class="face-box"
                 [class.controls-nodim]="lightboxService.facesAlwaysOn">

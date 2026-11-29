@@ -13,7 +13,7 @@ export class TimeStampTimePickerComponent {
   @Output() timestampChange = new EventEmitter<number>();
 
   date: Date = new Date();
-  @Input() name: string;
+  @Input() name!: string;
 
   constructor() {
     this.date.setUTCSeconds(0);
@@ -25,7 +25,8 @@ export class TimeStampTimePickerComponent {
     return this.timestampValue;
   }
 
-  public set timestamp(val: number) {
+  public set timestamp(val: number | undefined) { // undefined: like before strict, an invalid time
+    val = val as number;
     const h = Math.min(23, Math.floor(val / 60));
     const m = val % 60;
     this.date.setUTCHours(h);

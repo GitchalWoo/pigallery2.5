@@ -10,7 +10,7 @@ export class MediaIcon {
     [...Config.Media.Photo.thumbnailSizes].sort((a, b): number => a - b);
 
 
-  protected replacementSizeCache: number | boolean = false;
+  protected replacementSizeCache: number | boolean | null = false;
 
   constructor(public media: MediaDTO) {
   }
@@ -20,13 +20,13 @@ export class MediaIcon {
   }
 
   iconLoaded(): void {
-    this.media.missingThumbnails -=
+    this.media.missingThumbnails = (this.media.missingThumbnails as number) -
       MediaIcon.ThumbnailMap[Config.Media.Photo.iconSize];
   }
 
   isIconAvailable(): boolean {
     return (
-      (this.media.missingThumbnails &
+      ((this.media.missingThumbnails ?? 0) &
         MediaIcon.ThumbnailMap[Config.Media.Photo.iconSize]) ===
       0
     );
@@ -36,7 +36,7 @@ export class MediaIcon {
   isPhotoAvailable(renderWidth: number, renderHeight: number): boolean {
     const size = this.getMediaSize(renderWidth, renderHeight);
     return (
-      (this.media.missingThumbnails &
+      ((this.media.missingThumbnails ?? 0) &
         MediaIcon.ThumbnailMap[size]) === 0
     );
   }
@@ -80,7 +80,7 @@ export class MediaIcon {
 
   getMediaSize(renderWidth: number, renderHeight: number): number {
     const longerEdge = Math.max(renderWidth, renderHeight);
-    return Utils.findCeilinginSorted(longerEdge, MediaIcon.sortedThumbnailSizes);
+    return Utils.findCeilinginSorted(longerEdge, MediaIcon.sortedThumbnailSizes)!; // the thumbnail sizes are never empty
   }
 
   /**

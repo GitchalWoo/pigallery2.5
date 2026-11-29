@@ -24,7 +24,7 @@ import {ActivatedRoute} from '@angular/router';
 ]
 })
 export class LoginComponent implements OnInit {
-  @ViewChild('passwordInput') passwordInput: ElementRef<HTMLInputElement>;
+  @ViewChild('passwordInput') passwordInput!: ElementRef<HTMLInputElement>;
   loginCredential: LoginCredential;
   loginError = false;
   title: string;

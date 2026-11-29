@@ -39,12 +39,12 @@ import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 ]
 })
 export class InfoPanelLightboxComponent implements OnInit, OnChanges {
-  @Input() media: MediaDTO;
+  @Input() media!: MediaDTO;
   @Output() closed = new EventEmitter();
 
   public readonly mapEnabled: boolean;
   public readonly searchEnabled: boolean;
-  public keywords: { value: string; type: SearchQueryTypes }[] = null;
+  public keywords: { value: string; type: SearchQueryTypes }[] | null = null;
   public readonly SearchQueryTypes: typeof SearchQueryTypes = SearchQueryTypes;
 
   public baseLayer: TileLayer;
@@ -102,28 +102,28 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
     return p;
   }
 
-  get VideoData(): VideoMetadata {
+  get VideoData(): VideoMetadata | null {
     if (typeof (this.media as VideoDTO).metadata.bitRate === 'undefined') {
       return null;
     }
     return (this.media as VideoDTO).metadata;
   }
 
-  get Rating(): number {
+  get Rating(): number | undefined {
     return (this.media as PhotoDTO).metadata.rating;
   }
 
-  get PositionData(): PositionMetaData {
+  get PositionData(): PositionMetaData | undefined {
     return (this.media as PhotoDTO).metadata.positionData;
   }
 
-  get CameraData(): CameraMetadata {
+  get CameraData(): CameraMetadata | undefined {
     return (this.media as PhotoDTO).metadata.cameraData;
   }
 
   ngOnChanges(): void {
     if (this.hasGPS()) {
-      const {latitude, longitude} = this.PositionData.GPSData;
+      const {latitude, longitude} = this.PositionData!.GPSData! as {latitude: number; longitude: number}; // hasGPS() checked them
       this.mapCenter = latLng(latitude, longitude);
       this.markerLayer = [
         marker({
@@ -213,7 +213,7 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
       this.PositionData.city,
       this.PositionData.state,
       this.PositionData.country
-    ].filter(text => !!text);
+    ].filter((text): text is string => !!text);
   }
 
   close(): void {
@@ -233,8 +233,9 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
       type: SearchQueryTypes.distance,
       from: {
         GPSData: {
-          latitude: this.PositionData.GPSData.latitude,
-          longitude: this.PositionData.GPSData.longitude
+          // the template offers it under hasGPS()
+          latitude: this.PositionData!.GPSData!.latitude,
+          longitude: this.PositionData!.GPSData!.longitude
         }
       },
       distance: 1 // 1km radius

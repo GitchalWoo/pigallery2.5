@@ -23,7 +23,7 @@ describe('WorkflowComponent - job details toggle', () => {
   let fixture: ComponentFixture<WorkflowComponent>;
 
   const toggle = (): HTMLElement =>
-    (fixture.nativeElement as HTMLElement).querySelector('.card-header [role="button"]');
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.card-header [role="button"]')!;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -45,7 +45,7 @@ describe('WorkflowComponent - job details toggle', () => {
         {provide: SettingsService, useValue: {configStyle: ConfigStyle.full}},
         {
           provide: BackendtextService,
-          useValue: {getJobName: (n: string) => n, getJobDescription: (): string => null, get: (n: string) => n}
+          useValue: {getJobName: (n: string) => n, getJobDescription: (): string => null!, get: (n: string) => n}
         },
         provideIcons({
           ionChevronDownOutline, ionChevronForwardOutline, ionInformationCircleOutline, ionTrashOutline, ionWarningOutline

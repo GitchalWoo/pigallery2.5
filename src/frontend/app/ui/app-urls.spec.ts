@@ -31,18 +31,18 @@ describe('Application URLs under a reverse proxy', () => {
   afterEach(() => Object.assign(server, original));
 
   it('prefixes the OIDC entry link, API requests, and language navigation', () => {
-    expect(new LoginComponent(null, null, {snapshot: null} as unknown as ActivatedRoute).oidcLoginUrl).toBe('/photos/family/api/auth/oidc/login');
-    expect(new NetworkService(null, null, null, null).apiBaseUrl).toBe('/photos/family/api');
+    expect(new LoginComponent(null!, null!, {snapshot: null} as unknown as ActivatedRoute).oidcLoginUrl).toBe('/photos/family/api/auth/oidc/login');
+    expect(new NetworkService(null!, null!, null!, null!).apiBaseUrl).toBe('/photos/family/api');
     const language = new LanguageComponent({get: (): null => null} as unknown as CookieService, {url: '/'} as Router);
     expect(language.getLanguageUrl('en')).toBe('/photos/family/en');
 
     server.urlBase = '/';
-    expect(new LoginComponent(null, null, {snapshot: null} as unknown as ActivatedRoute).oidcLoginUrl).toBe('/api/auth/oidc/login');
+    expect(new LoginComponent(null!, null!, {snapshot: null} as unknown as ActivatedRoute).oidcLoginUrl).toBe('/api/auth/oidc/login');
     expect(language.getLanguageUrl('en')).toBe('/en');
   });
 
   it('generates a public share URL with one copy of the prefix', () => {
-    const sharing = new ShareService(null, {events: NEVER} as unknown as Router);
+    const sharing = new ShareService(null!, {events: NEVER} as unknown as Router);
     for (const url of ['https://gallery.example/', 'https://gallery.example/photos/family/']) {
       server.publicUrl = url;
       expect(sharing.getUrl({sharingKey: 'test-key'} as ResponseSharingDTO))
@@ -51,15 +51,15 @@ describe('Application URLs under a reverse proxy', () => {
   });
 
   it('prefixes a random link and encodes the search query once', () => {
-    const random = new RandomQueryBuilderGalleryComponent(null, null, null, null);
+    const random = new RandomQueryBuilderGalleryComponent(null!, null!, null!, null!);
     random.onQueryChange();
     expect(random.url).toBe('https://gallery.example/photos/family/api/gallery/random/' +
       encodeURIComponent(random.HTMLSearchQuery));
   });
 
   it('prefixes a photo frame link and keeps the existing router query and fragment', () => {
-    const frame = new PhotoFrameBuilderGalleryComponent(null, null,
-      {queryParams: NEVER} as unknown as ActivatedRoute, {url: '/gallery/trips?sk=my-key#photo'} as Router, null, null);
+    const frame = new PhotoFrameBuilderGalleryComponent(null!, null!,
+      {queryParams: NEVER} as unknown as ActivatedRoute, {url: '/gallery/trips?sk=my-key#photo'} as Router, null!, null!);
     frame.onOptionsChange();
     const url = new URL(frame.url);
     expect(url.origin + url.pathname).toBe('https://gallery.example/photos/family/gallery/trips');

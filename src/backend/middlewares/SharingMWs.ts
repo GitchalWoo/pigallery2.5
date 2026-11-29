@@ -140,7 +140,7 @@ export class SharingMWs {
         sharingKey,
         searchQuery,
         directoryQuery,
-        password: createSharing.password,
+        password: createSharing.password ?? null,
         preventDownload: createSharing.preventDownload === true,
         defaultSearchView: null,
         defaultDirectoryView: null,

@@ -75,7 +75,7 @@ describe('ErrorInterceptor', () => {
 
     const retry = setUp(true);
     retry.shareService.isSharing.mockReturnValue(true);
-    retry.shareService.sharingIsValid.next(null);
+    retry.shareService.sharingIsValid.next(null!);
     await retry.fail('/api/gallery/content/?sk=key', unauthorized(ErrorCodes.NOT_AUTHENTICATED_SHARING));
     expect(retry.navigationService.toShareProblem).toHaveBeenCalledWith(true);
     expect(retry.authenticationService.logout).not.toHaveBeenCalled();

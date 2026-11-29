@@ -43,14 +43,14 @@ describe('AdminComponent build identity popover', () => {
   it('keeps a full commit link accessible when focus moves from the version', async () => {
     const fixture = render(hash);
     const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.version');
-    trigger.focus();
+    trigger!.focus();
     await fixture.whenStable();
     fixture.detectChanges();
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('.version-popover a');
-    expect(link.href).toBe(repository + 'commit/' + hash);
-    link.focus();
+    expect(link!.href).toBe(repository + 'commit/' + hash);
+    link!.focus();
     expect(document.activeElement).toBe(link);
-    link.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    link!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
     fixture.detectChanges();
     expect(document.activeElement).toBe(trigger);
     expect((fixture.nativeElement as HTMLElement).querySelector('.version-popover')).toBeNull();
@@ -58,12 +58,12 @@ describe('AdminComponent build identity popover', () => {
 
   it('still shows the version when the build has no commit', async () => {
     const fixture = render();
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.version-area')
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.version-area')!
       .dispatchEvent(new MouseEvent('mouseenter'));
     await fixture.whenStable();
     fixture.detectChanges();
     const panel = (fixture.nativeElement as HTMLElement).querySelector('.version-popover');
-    expect(panel.textContent).toContain('pigallery2.5@01234567');
-    expect(panel.querySelector('a')).toBeNull();
+    expect(panel!.textContent).toContain('pigallery2.5@01234567');
+    expect(panel!.querySelector('a')).toBeNull();
   });
 });

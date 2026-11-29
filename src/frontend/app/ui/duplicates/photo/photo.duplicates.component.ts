@@ -13,9 +13,9 @@ import { PopoverDirective } from 'ngx-bootstrap/popover';
     imports: [PopoverDirective]
 })
 export class DuplicatesPhotoComponent implements OnInit, OnDestroy {
-  @Input() media: MediaDTO;
+  @Input() media!: MediaDTO;
 
-  thumbnail: IconThumbnail;
+  thumbnail!: IconThumbnail; // set by ngOnInit()
 
   constructor(private thumbnailService: ThumbnailManagerService) {
   }

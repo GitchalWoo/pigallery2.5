@@ -21,7 +21,8 @@ describe('GallerySortingService', () => {
   const apply = (content: DirectoryContent, sorting: SortingMethod, grouping: GroupingMethod): Promise<GroupedDirectoryContent> => {
     service.sorting.next(sorting);
     service.grouping.next(grouping);
-    return firstValueFrom(service.applySorting(of(content)));
+    // content is given, so the result is not null
+    return firstValueFrom(service.applySorting(of(content))) as Promise<GroupedDirectoryContent>;
   };
   const names = async (content: DirectoryContent, sorting: SortingMethod, grouping = noGrouping): Promise<string[][]> =>
     (await apply(content, sorting, grouping)).mediaGroups.map(g => g.media.map(m => m.name));

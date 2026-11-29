@@ -52,7 +52,7 @@ import {NavigationService} from '../../model/navigation.service';
 export class FrameComponent {
   @Input() showSearch = false;
   @Input() showShare = false;
-  public readonly user: BehaviorSubject<UserDTO>;
+  public readonly user: BehaviorSubject<UserDTO | null>;
   public readonly authenticationRequired = Config.Users.authenticationRequired;
   public readonly title = Config.Server.applicationTitle;
   public readonly navbarLinks = Config.Gallery.NavBar.links;
@@ -65,10 +65,10 @@ export class FrameComponent {
   public navbarKeepTop = true;
   public animateNavbar = false;
   public fixNavbarOnTop = false;
-  @ViewChild('navContainer', {static: true}) navContainer: ElementRef;
-  @ViewChild('dropdown', {static: true}) dropdown: BsDropdownDirective;
-  @ViewChild('menuToggle', {static: true}) private menuToggle: ElementRef<HTMLButtonElement>;
-  @ViewChild('languageSelector', {static: true}) languageSelector: LanguageComponent;
+  @ViewChild('navContainer', {static: true}) navContainer!: ElementRef;
+  @ViewChild('dropdown', {static: true}) dropdown!: BsDropdownDirective;
+  @ViewChild('menuToggle', {static: true}) private menuToggle!: ElementRef<HTMLButtonElement>;
+  @ViewChild('languageSelector', {static: true}) languageSelector!: LanguageComponent;
   ThemeModes = ThemeModes;
   public readonly enableScrollUpButton: boolean;
   /* sticky top navbar */
@@ -95,13 +95,13 @@ export class FrameComponent {
   }
 
   isAdmin(): boolean {
-    return this.user.value && this.user.value.role >= UserRoles.Admin;
+    return !!this.user.value && this.user.value.role >= UserRoles.Admin;
   }
 
   isFacesAvailable(): boolean {
     return (
       Config.Faces.enabled &&
-      this.user.value &&
+      !!this.user.value &&
       this.user.value.role >= Config.Faces.readAccessMinRole
     );
   }
@@ -109,7 +109,7 @@ export class FrameComponent {
 
   isGalleryAvailable(): boolean {
     return (
-      this.user.value &&
+      !!this.user.value &&
       this.user.value.role >= UserRoles.User
     );
   }
@@ -117,13 +117,13 @@ export class FrameComponent {
 
   isCustomLinksAvailable(): boolean {
     return (
-      this.user.value &&
+      !!this.user.value &&
       this.user.value.role >= UserRoles.User
     );
   }
 
-  isLinkActive(url: string): boolean {
-    return this.router.url.startsWith(url);
+  isLinkActive(url: string | undefined): boolean {
+    return !!url && this.router.url.startsWith(url);
   }
 
   isSearchActive(searchQuery: SearchQueryDTO): boolean {
@@ -154,13 +154,13 @@ export class FrameComponent {
 
   isAlbumsAvailable(): boolean {
     return Config.Album.enabled &&
-      this.user.value &&
+      !!this.user.value &&
       this.user.value.role >= Config.Album.readAccessMinRole;
   }
 
   isTimelineAvailable(): boolean {
     return Config.Timeline.enabled &&
-      this.user.value &&
+      !!this.user.value &&
       !this.user.value.usedSharingKey &&
       this.user.value.role >= Config.Timeline.readAccessMinRole;
   }

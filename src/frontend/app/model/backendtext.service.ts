@@ -5,7 +5,7 @@ import {DefaultsJobs} from '../../../common/entities/job/JobDTO';
 @Injectable()
 export class BackendtextService {
 
-  public get(id: backendText | string): string {
+  public get(id: backendText | string): string | null {
     if (typeof id === 'string') {
       return id;
     }
@@ -51,7 +51,7 @@ export class BackendtextService {
     }
   }
 
-  public getJobName(job: DefaultsJobs | string): string {
+  public getJobName(job: DefaultsJobs | string): string | null {
     if (typeof job === 'string') {
       job = DefaultsJobs[job as keyof typeof DefaultsJobs];
     }
@@ -83,7 +83,7 @@ export class BackendtextService {
     }
   }
 
-  public getJobDescription(job: DefaultsJobs | string): string {
+  public getJobDescription(job: DefaultsJobs | string): string | null {
     if (typeof job === 'string') {
       job = DefaultsJobs[job as keyof typeof DefaultsJobs];
     }

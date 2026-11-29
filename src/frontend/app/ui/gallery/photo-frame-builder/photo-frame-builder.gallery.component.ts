@@ -45,11 +45,11 @@ import {Utils} from '../../../../../common/Utils';
     // Enum option names for selects
     readonly LightBoxTitleTextsArr = Utils.enumToArray(LightBoxTitleTexts).map(v=>v.value);
 
-  contentSubscription: Subscription = null;
+  contentSubscription: Subscription | null = null;
 
-  modalRef: BsModalRef;
+  modalRef: BsModalRef | null = null;
 
-  private readonly subscription: Subscription = null;
+  private readonly subscription: Subscription | null = null;
 
   constructor(
       public contentLoaderService: ContentLoaderService,
@@ -193,7 +193,7 @@ import {Utils} from '../../../../../common/Utils';
   }
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
   }
 }

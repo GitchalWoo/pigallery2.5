@@ -91,10 +91,10 @@ export class GalleryComponent implements OnInit, OnDestroy {
     return this.countDownSignal();
   }
   public readonly mapEnabled: boolean;
-  public directoryContent: GroupedDirectoryContent;
+  public directoryContent: GroupedDirectoryContent | null = null;
   public isUploadOver = false;
-  private expiryCheckedFor: {key: string; expires: number} = null;
-  private $counter: Observable<number>;
+  private expiryCheckedFor: {key: string; expires: number} | null = null;
+  private $counter!: Observable<number>; // set by ngOnInit()
   private subscription: Record<'content' | 'route' | 'timer' | 'sorting', Subscription | null> = {
     content: null,
     route: null,
@@ -177,7 +177,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
   }
 
   get ShowMarkDown(): boolean {
-    return !this.preventDownload && this.config.MetaFile.markdown && this.directoryContent?.metaFile && this.mdFilesFilterPipe.transform(this.directoryContent.metaFile).length > 0;
+    return !this.preventDownload && this.config.MetaFile.markdown && (this.mdFilesFilterPipe.transform(this.directoryContent?.metaFile)?.length ?? 0) > 0;
   }
 
   get preventDownload(): boolean {
@@ -193,7 +193,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
   }
 
   get ShowMap(): boolean {
-    return (this.isPhotoWithLocation || this.gpxFilesFilterPipe.transform(this.directoryContent?.metaFile)?.length > 0) && this.mapEnabled;
+    return (this.isPhotoWithLocation || (this.gpxFilesFilterPipe.transform(this.directoryContent?.metaFile)?.length ?? 0) > 0) && this.mapEnabled;
   }
 
   updateTimer(t: number): void {
@@ -259,7 +259,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
       Config.RandomPhoto.enabled &&
       this.authService.isAuthorized(UserRoles.User);
     this.subscription.content = this.contentService.sortedFilteredContent
-      .subscribe((dc: GroupedDirectoryContent) => {
+      .subscribe((dc: GroupedDirectoryContent | null) => {
         this.onContentChange(dc);
       });
     this.subscription.route = this.route.params.subscribe(this.onRoute);
@@ -297,8 +297,8 @@ export class GalleryComponent implements OnInit, OnDestroy {
       event.preventDefault();
       event.stopPropagation();
       this.isUploadOver = false;
-      const files = event.dataTransfer.files;
-      if (files.length > 0) {
+      const files = event.dataTransfer?.files;
+      if (files && files.length > 0) {
         this.uploaderService.uploadFiles(files);
       }
     }
@@ -350,7 +350,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
     this.contentLoader.loadDirectory(directoryName);
   };
 
-  private onContentChange = (content: GroupedDirectoryContent): void => {
+  private onContentChange = (content: GroupedDirectoryContent | null): void => {
     if (!content) {
       return;
     }

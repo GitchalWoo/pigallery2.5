@@ -27,7 +27,7 @@
                   <input [id]="field"
                     type="text"
                     class="form-control"
-                    [(ngModel)]="formData.fields[field]"
+                    [(ngModel)]="formFields[field]"
                     [value]="getFieldValue(field)">
                 </div>
               }
@@ -50,8 +50,8 @@
                       [id]="'custom_' + customFieldEntry.id"
                       type="text"
                       class="form-control"
-                      [(ngModel)]="formData.customFields[customFieldEntry.id]"
-                      [required]="customFieldEntry.required">
+                      [(ngModel)]="formCustomFields[customFieldEntry.id]"
+                      [required]="customFieldEntry.required === true">
                   }
                   <!-- Number input -->
                   @if (customFieldEntry.type === 'number') {
@@ -59,8 +59,8 @@
                       [id]="'custom_' + customFieldEntry.id"
                       type="number"
                       class="form-control"
-                      [(ngModel)]="formData.customFields[customFieldEntry.id]"
-                      [required]="customFieldEntry.required">
+                      [(ngModel)]="formCustomFields[customFieldEntry.id]"
+                      [required]="customFieldEntry.required === true">
                   }
                   <!-- Boolean input -->
                   @if (customFieldEntry.type === 'boolean') {
@@ -68,8 +68,8 @@
                       <input [id]="'custom_' + customFieldEntry.id"
                         type="checkbox"
                         class="form-check-input"
-                        [(ngModel)]="formData.customFields[customFieldEntry.id]"v
-                        [required]="customFieldEntry.required">
+                        [(ngModel)]="formCustomFields[customFieldEntry.id]"v
+                        [required]="customFieldEntry.required === true">
                       <label [for]="'custom_' + customFieldEntry.id" class="form-check-label">
                         {{ customFieldEntry.label }}
                         @if (customFieldEntry.required) {

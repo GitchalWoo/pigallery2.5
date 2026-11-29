@@ -10,7 +10,7 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [NgIconComponent]
 })
 export class GalleryPhotoLoadingComponent {
-  @Input() animate: boolean;
-  @Input() error: boolean;
+  @Input() animate!: boolean;
+  @Input() error!: boolean;
 }
 

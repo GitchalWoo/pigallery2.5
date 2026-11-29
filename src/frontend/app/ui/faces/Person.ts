@@ -2,11 +2,12 @@ import {type PersonCacheDTO, type PersonDTO} from '../../../../common/entities/P
 import {Config} from '../../../../common/config/public/Config';
 
 export class Person implements PersonDTO {
-  isFavourite: boolean;
-  count: number;
-  id: number;
-  name: string;
-  cache:PersonCacheDTO;
+  // a holder of the static helpers below, the fields only describe the DTO
+  isFavourite!: boolean;
+  count!: number;
+  id!: number;
+  name!: string;
+  cache!: PersonCacheDTO;
 
 
   public static getThumbnailUrl(that: PersonDTO): string {

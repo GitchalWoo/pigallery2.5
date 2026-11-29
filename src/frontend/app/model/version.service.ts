@@ -5,12 +5,12 @@ import {Config} from '../../../common/config/public/Config';
 
 @Injectable()
 export class VersionService {
-  public version: BehaviorSubject<string>;
-  public appVersion: BehaviorSubject<string>;
+  public version: BehaviorSubject<string | null>;
+  public appVersion: BehaviorSubject<string | null>;
 
   constructor(private router: Router) {
-    this.version = new BehaviorSubject<string>(null);
-    this.appVersion = new BehaviorSubject<string>(null);
+    this.version = new BehaviorSubject<string | null>(null);
+    this.appVersion = new BehaviorSubject<string | null>(null);
   }
 
   public onNewVersion(version: string): void {

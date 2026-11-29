@@ -9,8 +9,8 @@ import {type SubDirectoryDTO} from '../../../../../common/entities/DirectoryDTO'
   template: '{{ directory.name }}',
 })
 class StubDirectoryComponent {
-  @Input() directory: SubDirectoryDTO;
-  @Input() size: number;
+  @Input() directory!: SubDirectoryDTO;
+  @Input() size!: number;
 }
 
 describe('DirectoriesComponent', () => {

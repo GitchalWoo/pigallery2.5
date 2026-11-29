@@ -49,7 +49,7 @@ export class GalleryCacheService {
       GalleryCacheService.deleteCache();
     }
 
-    const onNewVersion = (ver: string) => {
+    const onNewVersion = (ver: string | null) => {
       if (
           ver !== null &&
           localStorage.getItem(GalleryCacheService.VERSION) !== ver
@@ -114,7 +114,7 @@ export class GalleryCacheService {
     return perfEntries && perfEntries[0] && perfEntries[0].type === 'reload';
   }
 
-  private static loadCacheItem(key: string): PackedContentWrapper {
+  private static loadCacheItem(key: string): PackedContentWrapper | null {
     const tmp = localStorage.getItem(key);
     if (tmp != null) {
       const value: CacheItem<PackedContentWrapper> = JSON.parse(tmp);
@@ -133,19 +133,16 @@ export class GalleryCacheService {
 
   private static deleteCache(): void {
     try {
-      const toRemove = [];
+      const toRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
-        if (
-            localStorage.key(i).startsWith(GalleryCacheService.CONTENT_PREFIX) ||
-            localStorage.key(i).startsWith(GalleryCacheService.SEARCH_PREFIX) ||
-            localStorage
-                .key(i)
-                .startsWith(GalleryCacheService.INSTANT_SEARCH_PREFIX) ||
-            localStorage
-                .key(i)
-                .startsWith(GalleryCacheService.AUTO_COMPLETE_PREFIX)
+        const key = localStorage.key(i);
+        if (key !== null && (
+            key.startsWith(GalleryCacheService.CONTENT_PREFIX) ||
+            key.startsWith(GalleryCacheService.SEARCH_PREFIX) ||
+            key.startsWith(GalleryCacheService.INSTANT_SEARCH_PREFIX) ||
+            key.startsWith(GalleryCacheService.AUTO_COMPLETE_PREFIX))
         ) {
-          toRemove.push(localStorage.key(i));
+          toRemove.push(key);
         }
       }
 
@@ -183,7 +180,7 @@ export class GalleryCacheService {
   }
 
 
-  private getSortOrGroup(prefix: string, cw: ContentWrapper): SortingMethod | GroupingMethod {
+  private getSortOrGroup(prefix: string, cw: ContentWrapper): SortingMethod | GroupingMethod | null {
     let key = prefix;
     if (cw?.searchResult?.searchQuery) {
       key += JSON.stringify(cw.searchResult.searchQuery);
@@ -242,7 +239,7 @@ export class GalleryCacheService {
     localStorage.removeItem(key);
   }
 
-  getGridSize(cw: ContentWrapperWithError): GridSizes {
+  getGridSize(cw: ContentWrapperWithError): GridSizes | null {
     let key = GalleryCacheService.GRID_SIZE_PREFIX;
     if (cw?.searchResult?.searchQuery) {
       key += JSON.stringify(cw.searchResult.searchQuery);
@@ -273,8 +270,8 @@ export class GalleryCacheService {
 
   public getAutoComplete(
       text: string,
-      type: SearchQueryTypes
-  ): IAutoCompleteItem[] {
+      type: SearchQueryTypes | null | undefined
+  ): IAutoCompleteItem[] | null {
     if (!this.canUseMediaCache()) {
       return null;
     }
@@ -296,7 +293,7 @@ export class GalleryCacheService {
 
   public setAutoComplete(
       text: string,
-      type: SearchQueryTypes,
+      type: SearchQueryTypes | null | undefined,
       items: IAutoCompleteItem[]
   ): void {
     if (!this.canUseMediaCache()) {
@@ -315,7 +312,7 @@ export class GalleryCacheService {
     }
   }
 
-  public getSearch(query: SearchQueryDTO): PackedContentWrapperWithError {
+  public getSearch(query: SearchQueryDTO): PackedContentWrapperWithError | null {
     if (!this.canUseMediaCache()) {
       return null;
     }
@@ -334,7 +331,7 @@ export class GalleryCacheService {
       timestamp: Date.now(),
       item: cw,
     };
-    const key = this.mediaKey(GalleryCacheService.SEARCH_PREFIX, JSON.stringify(cw.searchResult.searchQuery));
+    const key = this.mediaKey(GalleryCacheService.SEARCH_PREFIX, JSON.stringify(cw.searchResult!.searchQuery)); // setSearch() gets search results only
     try {
       localStorage.setItem(key, JSON.stringify(tmp));
     } catch (e) {
@@ -343,7 +340,7 @@ export class GalleryCacheService {
     }
   }
 
-  public getDirectory(directoryName: string): PackedContentWrapperWithError {
+  public getDirectory(directoryName: string): PackedContentWrapperWithError | null {
     if (!this.canUseMediaCache()) {
       return null;
     }
@@ -365,7 +362,7 @@ export class GalleryCacheService {
       return;
     }
 
-    const key = this.mediaKey(GalleryCacheService.CONTENT_PREFIX, Utils.concatUrls(cw.directory.path, cw.directory.name));
+    const key = this.mediaKey(GalleryCacheService.CONTENT_PREFIX, Utils.concatUrls(cw.directory!.path, cw.directory!.name)); // setDirectory() gets directories only
     if (cw?.directory?.isPartial === true && localStorage.getItem(key)) {
       return;
     }
@@ -420,17 +417,19 @@ export class GalleryCacheService {
     try {
       const currentUserStr = localStorage.getItem('currentUser');
       localStorage.clear();
-      localStorage.setItem('currentUser', currentUserStr);
-      localStorage.setItem(
-          GalleryCacheService.VERSION,
-          this.versionService.version.value
-      );
+      if (currentUserStr !== null) {
+        localStorage.setItem('currentUser', currentUserStr);
+      }
+      const version = this.versionService.version.value;
+      if (version !== null) {
+        localStorage.setItem(GalleryCacheService.VERSION, version);
+      }
     } catch {
       // ignoring errors
     }
   }
 
-  getThemeMode(): ThemeModes {
+  getThemeMode(): ThemeModes | null {
     const key = GalleryCacheService.THEME_MODE;
     const tmp = localStorage.getItem(key) as keyof typeof ThemeModes;
     if (tmp != null) {

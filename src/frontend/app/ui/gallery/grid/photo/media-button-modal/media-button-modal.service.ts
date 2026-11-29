@@ -20,7 +20,7 @@ export interface MediaButtonModalData {
 })
 export class MediaButtonModalService {
   private modalData$ = new BehaviorSubject<MediaButtonModalData | null>(null);
-  private savedModalValues: Record<string, string | number | boolean | null> = {};
+  private savedModalValues: Record<string, string | number | boolean | null | undefined> = {};
 
   constructor(
     private notificationService: NotificationService,
@@ -85,11 +85,11 @@ export class MediaButtonModalService {
 
   }
 
-  getValue(id: string): string | number | boolean | null {
+  getValue(id: string): string | number | boolean | null | undefined {
     return this.savedModalValues[id];
   }
 
-  setValue(id: string, value: string | number | boolean | null): void {
+  setValue(id: string, value: string | number | boolean | null | undefined): void {
     this.savedModalValues[id] = value;
   }
 }

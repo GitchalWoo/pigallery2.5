@@ -46,14 +46,14 @@ describe('GallerySearchComponent - Enter key of phone keyboards (#1214)', () => 
 
   it('should label the Enter key of the navbar search field as search', () => {
     const input = (fixture.nativeElement as HTMLElement).querySelector('input.search-text');
-    expect(input.getAttribute('enterkeyhint')).toBe('search');
+    expect(input!.getAttribute('enterkeyhint')).toBe('search');
   });
 
   it('should search when the navbar form is submitted', async () => {
     fixture.componentInstance.rawSearchText = 'cat';
     fixture.componentInstance.validateRawSearchText();
     const form = (fixture.nativeElement as HTMLElement).querySelector('form.navbar-form');
-    form.dispatchEvent(new Event('submit', {cancelable: true}));
+    form!.dispatchEvent(new Event('submit', {cancelable: true}));
     await render();
 
     expect(navigate).toHaveBeenCalledTimes(1);
@@ -76,7 +76,7 @@ describe('GallerySearchComponent - Enter key of phone keyboards (#1214)', () => 
     const submits = Array.from(modalForm.querySelectorAll('button')).filter((b) => b.type === 'submit');
     expect(submits.length).toBe(1);
     expect(submits[0].closest('.modal-footer')).not.toBeNull();
-    expect(modalForm.querySelector('input.search-text').getAttribute('enterkeyhint')).toBe('search');
+    expect(modalForm.querySelector('input.search-text')!.getAttribute('enterkeyhint')).toBe('search');
 
     const hide = vi.spyOn(fixture.componentInstance, 'hideSearchModal');
     modalForm.dispatchEvent(new Event('submit', {cancelable: true}));

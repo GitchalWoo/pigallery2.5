@@ -22,6 +22,7 @@ import {
   LatLngBounds,
   type LatLngLiteral,
   Map,
+  type Layer,
   type MapOptions,
   Marker,
   marker,
@@ -57,9 +58,9 @@ import {QueryService} from '../../../../model/query.service';
 ]
 })
 export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit {
-  @Input() photos: PhotoDTO[];
-  @Input() gpxFiles: FileDTO[];
-  @Input() parentDimension: Dimension;
+  @Input() photos!: PhotoDTO[];
+  @Input() gpxFiles!: FileDTO[];
+  @Input() parentDimension!: Dimension;
   public lightboxDimension: Dimension = {
     top: 0,
     left: 0,
@@ -75,17 +76,18 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   public visible = false;
   public controllersVisible = false;
   public opacity = 1.0;
-  @ViewChild('root', {static: true}) elementRef: ElementRef;
+  @ViewChild('root', {static: true}) elementRef!: ElementRef;
   public mapOptions: MapOptions = {
     zoom: 2,
     // setting max zoom is needed to MarkerCluster https://github.com/Leaflet/Leaflet.markercluster/issues/611
     maxZoom: 2,
     center: latLng(0, 0),
   };
-  defLayer: TileLayer;
-  darkLayer: TileLayer;
+  // set by the constructor, which throws without them
+  defLayer!: TileLayer;
+  darkLayer!: TileLayer;
   mapLayerControl: Control.Layers;
-  private subscription: { darkMode: Subscription, route: Subscription } = {darkMode: null, route: null};
+  private subscription: { darkMode: Subscription | null, route: Subscription | null } = {darkMode: null, route: null};
   private smallIconSize = new Point(
     Config.Media.Photo.iconSize * 0.75,
     Config.Media.Photo.iconSize * 0.75
@@ -140,7 +142,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     }[],
   }[] = [];
   private thumbnailsOnLoad: ThumbnailBase[] = [];
-  private leafletMap: Map;
+  private leafletMap!: Map; // set by onMapReady(), before the map shows
   private longPathSEPairs: Record<string, number> = {}; // stores how often a long distance path pair comes up
 
   constructor(
@@ -154,8 +156,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     private durationPipe: DurationPipe
   ) {
     this.setUpPathLayers();
-    this.mapOptions.layers = [this.mapLayersControlOption.overlays.Photos];
-    this.pathLayersConfigOrdered.forEach(pl => this.mapOptions.layers.push(pl.layer));
+    const layers: Layer[] = [this.mapLayersControlOption.overlays.Photos];
+    this.mapOptions.layers = layers;
+    this.pathLayersConfigOrdered.forEach(pl => layers.push(pl.layer));
     for (const l of mapService.Layers) {
       const tl = tileLayer(l.url, {attribution: mapService.Attributions, referrerPolicy: MAP_TILE_REFERRER_POLICY});
       if (l.url === mapService.MapLayer.url) {
@@ -169,7 +172,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     if (!this.defLayer || !this.darkLayer) {
       throw new Error('Cant find default or dark layer');
     }
-    this.mapOptions.layers.push(this.themeService.darkMode.value ? this.darkLayer : this.defLayer);
+    layers.push(this.themeService.darkMode.value ? this.darkLayer : this.defLayer);
 
     this.mapLayerControl = control.layers(
       this.mapLayersControlOption.baseLayers,
@@ -289,8 +292,8 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     }
     this.thumbnailsOnLoad = [];
     this.photos
-      .filter((p): number => {
-        return (
+      .filter((p): boolean => {
+        return !!(
           p.metadata &&
           p.metadata.positionData &&
           p.metadata.positionData.GPSData &&
@@ -299,9 +302,10 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
         );
       })
       .forEach((p): void => {
+        // filtered above: only photos with coordinates
         const mkr = marker({
-          lat: p.metadata.positionData.GPSData.latitude,
-          lng: p.metadata.positionData.GPSData.longitude,
+          lat: p.metadata.positionData!.GPSData!.latitude!,
+          lng: p.metadata.positionData!.GPSData!.longitude!,
         });
         this.mapLayersControlOption.overlays.Photos.addLayer(mkr);
         let width = 500;
@@ -330,7 +334,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
           }
           mkr.on('popupopen', () => {
             const popup = mkr.getPopup();
-            const container = popup.getElement();
+            const container = popup?.getElement();
             if (container) {
               const img = container.querySelector('img');
               if (img) {
@@ -371,7 +375,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
             const setIcon = () => {
               mkr.setIcon(
                 icon({
-                  iconUrl: iconTh.Src,
+                  iconUrl: iconTh.Src!, // set when the icon is available, see below
                   iconSize: this.usedIconSize, // size of the icon
                   className: 'photo-icon',
                 })
@@ -454,7 +458,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
 
   onMapReady(map: Map): void {
     this.leafletMap = map;
-    this.leafletMap.setMaxZoom(undefined);
+    this.leafletMap.setMaxZoom(undefined as unknown as number); // no limit: the zoom of the layers
     this.leafletMap.zoomControl.setPosition('bottomright');
     this.mapLayerControl.addTo(this.leafletMap);
   }
@@ -567,7 +571,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   };
 
   private centerMap(): void {
-    let bounds: LatLngBounds = null;
+    let bounds: LatLngBounds | null = null;
     for (const k of Object.keys(this.mapLayersControlOption.overlays)) {
       const b = this.mapLayersControlOption?.overlays?.[k]?.getBounds();
       if (!b) {
@@ -678,7 +682,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     const loadAFile = async (file: FileDTO) => {
       const parsedGPX = await this.mapService.getMapCoordinates(file);
 
-      let pathLayer: { layer: FeatureGroup, icon?: DivIcon, theme?: { color?: string, dashArray?: string } };
+      let pathLayer: { layer: FeatureGroup, icon: DivIcon, theme?: { color?: string, dashArray?: string } } | undefined;
       for (const pl of this.pathLayersConfigOrdered) {
         pathLayer = {layer: pl.layer, icon: MarkerFactory.defIcon};
         if (!pl.themes || pl.themes.length === 0) {

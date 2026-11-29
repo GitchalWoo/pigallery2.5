@@ -23,7 +23,7 @@
           <tr>
             <td class="ellipsisContainer"><a [href]="sharingService.getUrl(share)" class="ellipsisText">{{share.sharingKey}}</a></td>
             <td>{{(share.searchQuery || share.directoryQuery) | searchQuery}}</td>
-            <td>{{share.creator.name}}</td>
+            <td>{{share.creator?.name}}</td>
             <td>{{share.expires | date}}</td>
             <td>
               <button type="button" (click)="deleteSharing(share)" class="btn btn-danger float-end">

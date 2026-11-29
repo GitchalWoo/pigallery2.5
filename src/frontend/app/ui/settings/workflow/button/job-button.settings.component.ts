@@ -17,8 +17,8 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [NgIconComponent]
 })
 export class JobButtonComponent {
-  @Input() jobName: string;
-  @Input() config: Record<string, unknown>;
+  @Input() jobName!: string;
+  @Input() config!: Record<string, unknown>;
   @Input() shortName = false;
   @Input() disabled = false;
   @Input() soloRun = false;
@@ -26,7 +26,7 @@ export class JobButtonComponent {
   @Input() danger = false;
   JobProgressStates = JobProgressStates;
   @Output() jobError = new EventEmitter<string>();
-  private modalRef: BsModalRef;
+  private modalRef: BsModalRef | null = null;
 
   constructor(
     private notification: NotificationService,
@@ -63,7 +63,7 @@ export class JobButtonComponent {
 
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
   }
 

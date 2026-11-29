@@ -56,7 +56,7 @@ describe('Collection page states', () => {
   });
 
   it('waits for Albums to load before showing the empty state and Add saved search tile', async () => {
-    let finish: (result: unknown) => void;
+    let finish!: (result: unknown) => void;
     getJson.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     const fixture = TestBed.createComponent(AlbumsComponent);
     const view = fixture.nativeElement as HTMLElement;
@@ -69,7 +69,7 @@ describe('Collection page states', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(view.querySelector('app-spinner')).toBeNull();
-    expect(view.querySelector('app-empty-state').textContent).toContain('No albums to show.');
+    expect(view.querySelector('app-empty-state')!.textContent).toContain('No albums to show.');
     expect(view.querySelector('.album-tiles button.add-saved-search')).not.toBeNull();
     fixture.componentInstance.size = 0;
     fixture.detectChanges();
@@ -86,16 +86,16 @@ describe('Collection page states', () => {
 
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(view.querySelector('[role="alert"]').textContent).toContain('Could not load faces.');
-    view.querySelector('button').click();
+    expect(view.querySelector('[role="alert"]')!.textContent).toContain('Could not load faces.');
+    view.querySelector('button')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(view.querySelector('app-empty-state').textContent).toContain('No faces to show.');
+    expect(view.querySelector('app-empty-state')!.textContent).toContain('No faces to show.');
     expect(getJson).toHaveBeenCalledTimes(2);
   });
 
   it('waits for Duplicates to load before showing the empty result', async () => {
-    let finish: (result: unknown) => void;
+    let finish!: (result: unknown) => void;
     getJson.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     const fixture = TestBed.createComponent(DuplicateComponent);
     const view = fixture.nativeElement as HTMLElement;
@@ -116,7 +116,7 @@ describe('Collection page states', () => {
     fixture.componentInstance.duplicateCount = {pairs: 2, photos: 5};
     fixture.detectChanges();
     const summary = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
-    expect(summary.textContent).toContain('Listing 2 duplicates (5 photos).');
-    expect(summary.querySelector('strong').textContent).toBe('2');
+    expect(summary!.textContent).toContain('Listing 2 duplicates (5 photos).');
+    expect(summary!.querySelector('strong')!.textContent).toBe('2');
   });
 });

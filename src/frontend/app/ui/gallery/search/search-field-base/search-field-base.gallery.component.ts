@@ -44,8 +44,8 @@ export class GallerySearchFieldBaseComponent
   // not 'search': that is also a native DOM event of the host element
   @Output() searchSubmit = new EventEmitter<void>();
 
-  @ViewChild('SearchField', {static: false}) searchField: ElementRef;
-  @ViewChild('SearchHintField', {static: false}) searchHintField: ElementRef;
+  @ViewChild('SearchField', {static: false}) searchField!: ElementRef;
+  @ViewChild('SearchHintField', {static: false}) searchHintField!: ElementRef;
 
   autoCompleteRenders: AutoCompleteRenderItem[] = [];
   public rawSearchText = '';
@@ -57,13 +57,13 @@ export class GallerySearchFieldBaseComponent
   }[];
   public highlightedAutoCompleteItem = -1;
   readonly autoCompleteListId = 'autocomplete-list-' + nextAutoCompleteListId++;
-  inFocus: boolean;
+  inFocus = false;
   private cache = {
     lastAutocomplete: '',
     lastInstantSearch: '',
   };
-  private autoCompleteItemsSubscription: Subscription = null;
-  private autoCompleteItems: BehaviorSubject<RenderableAutoCompleteItem[]>;
+  private autoCompleteItemsSubscription: Subscription | null = null;
+  private autoCompleteItems?: BehaviorSubject<RenderableAutoCompleteItem[]>;
 
   constructor(
     private autoCompleteService: AutoCompleteService,
@@ -279,12 +279,12 @@ export class GallerySearchFieldBaseComponent
           this.autoCompleteItemsSubscription.unsubscribe();
           this.autoCompleteItemsSubscription = null;
         }
-        this.autoCompleteItems =
-          this.autoCompleteService.autoComplete(searchText);
-        this.autoCompleteItemsSubscription = this.autoCompleteItems.subscribe(
+        const autoCompleteItems = this.autoCompleteService.autoComplete(searchText);
+        this.autoCompleteItems = autoCompleteItems;
+        this.autoCompleteItemsSubscription = autoCompleteItems.subscribe(
           (): void => {
             this.showSuggestions(
-              this.autoCompleteItems.value,
+              autoCompleteItems.value,
               searchText.current
             );
           }

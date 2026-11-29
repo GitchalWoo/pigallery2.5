@@ -47,7 +47,7 @@ class MockContentLoaderService {
   canRetry = false;
   reloadCurrentContent = vi.fn().mockResolvedValue(undefined);
 
-  constructor(private initialContent: ContentWrapperWithError = null) {
+  constructor(private initialContent: ContentWrapperWithError = null!) {
     if (initialContent) {
       this.content.next(initialContent);
     }
@@ -241,9 +241,9 @@ describe('GalleryComponent', () => {
     expect(component.emptyState).toBeNull();
     mockContentLoader.content.next({directory: {isPartial: true}} as ContentWrapperWithError);
     expect(component.emptyState).toBeNull();
-    mockContentLoader.content.next({directory: {media: [], directories: []}} as ContentWrapperWithError);
+    mockContentLoader.content.next({directory: {media: [], directories: []}} as unknown as ContentWrapperWithError);
     expect(component.emptyState?.message).toBe('This folder is empty.');
-    mockContentLoader.content.next({searchResult: {media: [], directories: []}} as ContentWrapperWithError);
+    mockContentLoader.content.next({searchResult: {media: [], directories: []}} as unknown as ContentWrapperWithError);
     expect(component.emptyState?.message).toBe('No search results.');
     mockContentLoader.content.next({error: 'unavailable'} as ContentWrapperWithError);
     expect(component.emptyState).toBeNull();
@@ -275,7 +275,7 @@ describe('GalleryComponent', () => {
   });
 
   it('rechecks an elapsed share countdown once and never shows negative values', () => {
-    mockShareService.sharingSubject.next({sharingKey: 'test-key', expires: Date.now() - 1});
+    mockShareService.sharingSubject.next({sharingKey: 'test-key', expires: Date.now() - 1} as never);
     component.updateTimer(0);
     component.updateTimer(1);
     expect(component.countDown).toEqual({day: 0, hour: 0, minute: 0, second: 0});
@@ -312,7 +312,7 @@ describe('GalleryComponent', () => {
     });
 
     it('should return null when contentLoader has no content', () => {
-      mockContentLoader.content.next(null);
+      mockContentLoader.content.next(null!);
       expect(component.ContentWrapper).toBeNull();
     });
   });
@@ -334,7 +334,7 @@ describe('GalleryComponent', () => {
 
     it('should handle null ContentWrapper gracefully', () => {
       // Simulate the scenario when cache is disabled and ContentWrapper is null
-      mockContentLoader.content.next(null);
+      mockContentLoader.content.next(null!);
       fixture.detectChanges();
 
       expect(component.ContentWrapper).toBeNull();
@@ -342,7 +342,7 @@ describe('GalleryComponent', () => {
     });
 
     it('should not crash when accessing ContentWrapper properties with null value', () => {
-      mockContentLoader.content.next(null);
+      mockContentLoader.content.next(null!);
       fixture.detectChanges();
 
       // These should not throw errors due to the null checks in the template
@@ -354,7 +354,7 @@ describe('GalleryComponent', () => {
     });
 
     it('should render template correctly with null ContentWrapper', () => {
-      mockContentLoader.content.next(null);
+      mockContentLoader.content.next(null!);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;

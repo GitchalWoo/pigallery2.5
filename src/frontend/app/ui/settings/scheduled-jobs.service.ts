@@ -12,7 +12,7 @@ import {type DynamicConfig} from '../../../../common/entities/DynamicConfig';
 export class ScheduledJobsService {
   public progress: BehaviorSubject<Record<string, OnTimerJobProgressDTO>>;
   public onJobFinish: EventEmitter<string> = new EventEmitter<string>();
-  private timer: number = null;
+  private timer: number | null = null;
   public availableJobs: BehaviorSubject<JobDTO[]>;
   public availableMessengers: BehaviorSubject<string[]>;
   public jobStartingStopping: Record<string, boolean> = {};
@@ -26,8 +26,8 @@ export class ScheduledJobsService {
     private backendTextService: BackendtextService
   ) {
     this.progress = new BehaviorSubject({});
-    this.availableJobs = new BehaviorSubject([]);
-    this.availableMessengers = new BehaviorSubject([]);
+    this.availableJobs = new BehaviorSubject<JobDTO[]>([]);
+    this.availableMessengers = new BehaviorSubject<string[]>([]);
   }
 
   public  isValidJob(name: string): boolean {
@@ -46,7 +46,7 @@ export class ScheduledJobsService {
     );
   }
 
-  public getConfigTemplate(JobName: string): DynamicConfig[] {
+  public getConfigTemplate(JobName: string): DynamicConfig[] | null {
     const job = this.availableJobs.value.find(
       (t) => t.Name === JobName
     );
@@ -56,7 +56,7 @@ export class ScheduledJobsService {
     return null;
   }
 
-  public getDefaultConfig(jobName: string): Record<string, unknown> {
+  public getDefaultConfig(jobName: string): Record<string, unknown> | null {
 
     const ct = this.getConfigTemplate(jobName);
     if (!ct) {
@@ -82,7 +82,7 @@ export class ScheduledJobsService {
 
   unsubscribeFromProgress(): void {
     if (--this.subscribers === 0) {
-      window.clearTimeout(this.timer);
+      window.clearTimeout(this.timer ?? undefined);
       this.timer = null;
     }
   }
@@ -179,7 +179,7 @@ export class ScheduledJobsService {
     this.loadProgress().catch(console.error);
   }
 
-  private addDummyProgress(jobName: string, config: Record<string, unknown>): void {
+  private addDummyProgress(jobName: string, config: Record<string, unknown> | undefined): void {
     const prgs = this.progress.value;
     prgs[JobDTOUtils.getHashName(jobName, config)] = {
       jobName,

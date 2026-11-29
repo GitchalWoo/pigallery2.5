@@ -12,9 +12,9 @@ import { JsonPipe } from '@angular/common';
     imports: [NgIconComponent, JsonPipe]
 })
 export class SavedSearchPopupComponent {
-  @Input() disabled: boolean;
-  @Input() savedSearchDTO: { name: string; searchQuery: SearchQueryDTO };
-  private modalRef: BsModalRef;
+  @Input() disabled!: boolean;
+  @Input() savedSearchDTO!: { name: string; searchQuery: SearchQueryDTO };
+  private modalRef: BsModalRef | null = null;
 
   constructor(private modalService: BsModalService) {
   }
@@ -25,7 +25,7 @@ export class SavedSearchPopupComponent {
   }
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
   }
 }

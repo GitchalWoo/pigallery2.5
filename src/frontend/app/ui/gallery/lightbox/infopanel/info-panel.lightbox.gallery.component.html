@@ -286,14 +286,14 @@
               @if (searchEnabled) {
                 <a
                   [routerLink]="['/search', getDistanceSearchQuery()]">
-                  {{ PositionData.GPSData.latitude.toFixed(6) }},
-                  {{ PositionData.GPSData.longitude.toFixed(6) }}
+                  {{ PositionData!.GPSData!.latitude!.toFixed(6) }},
+                  {{ PositionData!.GPSData!.longitude!.toFixed(6) }}
                 </a>
               }
               @if (!searchEnabled) {
                 <span>
-                  {{ PositionData.GPSData.latitude.toFixed(6) }},
-                  {{ PositionData.GPSData.longitude.toFixed(6) }}
+                  {{ PositionData!.GPSData!.latitude!.toFixed(6) }},
+                  {{ PositionData!.GPSData!.longitude!.toFixed(6) }}
                 </span>
               }
             </div>

@@ -17,7 +17,7 @@ import {NotificationService} from './model/notification.service';
     imports: [RouterOutlet]
 })
 export class AppComponent implements OnInit, OnDestroy {
-  private subscription: Subscription = null;
+  private subscription: Subscription | null = null;
 
   constructor(
     private authenticationService: AuthenticationService,

@@ -24,16 +24,16 @@ describe('DirectorySearchListSettingsComponent', () => {
     fixture.detectChanges();
 
     const view = fixture.nativeElement as HTMLElement;
-    view.querySelector('button').click();
+    view.querySelector('button')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
 
     const input = view.querySelector<HTMLInputElement>('#allowed-path-0');
-    input.value = '/photos/*';
-    input.dispatchEvent(new Event('input'));
+    input!.value = '/photos/*';
+    input!.dispatchEvent(new Event('input'));
     const match = view.querySelector<HTMLSelectElement>('#allowed-match-0');
-    match.value = '!glob';
-    match.dispatchEvent(new Event('change'));
+    match!.value = '!glob';
+    match!.dispatchEvent(new Event('change'));
     expect(component.list).toEqual([{
       type: SearchQueryTypes.directory,
       value: '/photos/*',
@@ -41,7 +41,7 @@ describe('DirectorySearchListSettingsComponent', () => {
       negate: true
     }]);
 
-    view.querySelector<HTMLButtonElement>('[aria-label="Remove directory rule"]').click();
+    view.querySelector<HTMLButtonElement>('[aria-label="Remove directory rule"]')!.click();
     expect(component.list).toEqual([]);
     expect(changed).toHaveBeenCalledTimes(4);
   });

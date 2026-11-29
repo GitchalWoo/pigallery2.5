@@ -7,7 +7,7 @@ import {type MDFileDTO} from '../../../common/entities/MDFileDTO';
     standalone: true
 })
 export class MDFilesFilterPipe implements PipeTransform {
-  transform(metaFiles: FileDTO[]): MDFileDTO[] | null {
+  transform(metaFiles: FileDTO[] | null | undefined): MDFileDTO[] | null {
     if (!metaFiles) {
       return null;
     }

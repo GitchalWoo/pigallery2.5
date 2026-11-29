@@ -26,11 +26,11 @@ import { NgIconComponent } from '@ng-icons/core';
 ]
 })
 export class AlbumComponent implements OnInit, OnDestroy {
-  @Input() album: AlbumBaseDTO;
-  @Input() size: number;
+  @Input() album!: AlbumBaseDTO;
+  @Input() size!: number;
   public readonly svgIcon = Config.Server.svgIcon;
 
-  public thumbnail: Thumbnail = null;
+  public thumbnail: Thumbnail | null = null;
   private modalRef: BsModalRef | null = null;
 
   constructor(
@@ -51,7 +51,7 @@ export class AlbumComponent implements OnInit, OnDestroy {
   }
 
   get CanUpdate(): boolean {
-    return this.authenticationService.user.getValue().role >= UserRoles.Admin;
+    return (this.authenticationService.user.getValue()?.role ?? 0) >= UserRoles.Admin;
   }
 
   get RouterLink(): string[] | null {
@@ -73,7 +73,7 @@ export class AlbumComponent implements OnInit, OnDestroy {
   getSanitizedThUrl(): SafeStyle {
     return this.sanitizer.bypassSecurityTrustStyle(
         'url(' +
-        this.thumbnail.Src.replace(/\(/g, '%28')
+        this.thumbnail!.Src!.replace(/\(/g, '%28') // the template calls it for an available thumbnail
             .replace(/'/g, '%27')
             .replace(/\)/g, '%29') +
         ')'

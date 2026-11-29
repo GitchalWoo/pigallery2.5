@@ -18,7 +18,7 @@
       @for (person of favouritePeople; track person.id) {
         <app-face [person]="person" [size]="size"></app-face>
       }
-      @if (favouritePeople?.length > 0 && otherPeople?.length > 0) {
+      @if ((favouritePeople?.length ?? 0) > 0 && (otherPeople?.length ?? 0) > 0) {
         <hr/>
       }
       @for (person of otherPeople; track person.id) {

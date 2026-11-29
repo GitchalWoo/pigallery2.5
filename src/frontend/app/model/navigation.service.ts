@@ -109,7 +109,7 @@ export class NavigationService {
     return this.afterLogin;
   }
 
-  private afterLogin: Promise<boolean> = null;
+  private afterLogin: Promise<boolean> | null = null;
 
   private async navigateAfterLogin(): Promise<boolean> {
     const stored = NavigationService.takeRememberedReturnUrl();

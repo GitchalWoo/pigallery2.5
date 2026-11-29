@@ -54,10 +54,10 @@ export interface UpdateSharingDTO extends BaseSharingDTO {
 export interface CreateSharingDTO {
   id?: number;
   preventDownload?: boolean;
-  password: string;
+  password?: string;
   valid: number;
   defaultSearchView?: SearchQueryDTO;
   defaultDirectoryView?: string;
-  searchQuery: SearchQueryDTO;
+  searchQuery: SearchQueryDTO | null;
   directoryQuery?: DirectorySearch; // the directories that are available through the sharing
 }

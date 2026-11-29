@@ -21,7 +21,7 @@ class GestureHost {
 
   tap(event: LightboxTap): void {
     this.taps.push(event.tapCount);
-    this.faceLinks.push(event.faceLink);
+    this.faceLinks.push(event.faceLink!);
   }
 }
 
@@ -119,8 +119,8 @@ describe('Lightbox pointer gestures', () => {
 
   it('leaves interactive child elements to their own handlers', () => {
     const link = element.querySelector('a');
-    pointer('pointerdown', 200, 200, 1, link);
-    pointer('pointerup', 200, 200, 1, link);
+    pointer('pointerdown', 200, 200, 1, link!);
+    pointer('pointerup', 200, 200, 1, link!);
     expect(host.taps).toEqual([]);
     expect(host.pans).toEqual([]);
 
@@ -137,7 +137,7 @@ describe('Lightbox pointer gestures', () => {
     beforeEach(() => {
       vi.useFakeTimers();
       fixture.debugElement.query(By.directive(LightboxGesturesDirective)).injector.get(LightboxGesturesDirective).deferTouchTap = true;
-      face = element.querySelector('a.face');
+      face = element.querySelector('a.face')!;
     });
 
     afterEach(() => vi.useRealTimers());

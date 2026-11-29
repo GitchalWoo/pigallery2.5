@@ -41,8 +41,8 @@ describe('LoginComponent', () => {
     it('identifies the credentials for autofill (' + name + ')', () => {
       render(component as Type<LoginComponent>);
       const form = fixture.nativeElement as HTMLElement;
-      expect(form.querySelector('#username').getAttribute('autocomplete')).toBe('username');
-      expect(form.querySelector('#password').getAttribute('autocomplete')).toBe('current-password');
+      expect(form.querySelector('#username')!.getAttribute('autocomplete')).toBe('username');
+      expect(form.querySelector('#password')!.getAttribute('autocomplete')).toBe('current-password');
     });
 
     it('should clear and focus the password after a wrong password (' + name + ')', async () => {
@@ -75,7 +75,7 @@ describe('LoginComponent', () => {
     it('should tell when the server refused the login and hide it on the next try (' + name + ')', async () => {
       auth.login.mockRejectedValue({code: ErrorCodes.NOT_AUTHORISED});
       const refused = (): HTMLElement => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.error-message')]
-        .find(e => e.textContent.includes('The server refused the login. If it keeps happening, tell the administrator.'));
+        .find(e => e.textContent!.includes('The server refused the login. If it keeps happening, tell the administrator.'))!;
       const login = render(component as Type<LoginComponent>);
       expect(refused().hidden).toBe(true);
 

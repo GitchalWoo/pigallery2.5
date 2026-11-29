@@ -21,13 +21,13 @@ import {NotificationService} from '../../model/notification.service';
 @Injectable()
 export class ContentLoaderService implements OnDestroy {
   public content: BehaviorSubject<ContentWrapperWithError>;
-  public originalContent: Observable<DirectoryContent>;
+  public originalContent: Observable<DirectoryContent | null | undefined>;
   private contentGeneration: number | null = null;
-  private ongoingContentRequest: symbol = null;
+  private ongoingContentRequest: symbol | null = null;
   private fallbackNavigation: string | null = null;
-  private lastContentRequest: { type: 'directory' | 'search', value: string } = null;
+  private lastContentRequest: { type: 'directory' | 'search', value: string } | null = null;
   private pollingTimerRestart = new Subject<void>();
-  private pollingSub: Subscription;
+  private pollingSub: Subscription | null = null;
 
   constructor(
     private networkService: NetworkService,

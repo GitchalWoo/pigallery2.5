@@ -11,6 +11,6 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [NgIconComponent]
 })
 export class GridSizeIconComponent {
-  @Input() method: number;
+  @Input() method!: number;
   public readonly GridSizes = GridSizes;
 }

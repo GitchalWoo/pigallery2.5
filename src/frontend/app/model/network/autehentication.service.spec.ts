@@ -20,7 +20,7 @@ class MockUserService {
   }
 
   public async getSessionUser(): Promise<UserDTO> {
-    return null;
+    return null!;
   }
 }
 
@@ -73,7 +73,7 @@ describe('AuthenticationService', () => {
         vi.spyOn(userService, 'login');
 
         expect(userService.login).not.toHaveBeenCalled();
-        await authService.login(null);
+        await authService.login(null!);
         expect(userService.login).toHaveBeenCalled();
       }
   ));
@@ -169,7 +169,7 @@ describe('AuthenticationService', () => {
       // the startup session check (no page user here) sets the visitor again
       await auth.getSessionUser();
       const visitor = auth.user.value;
-      vi.spyOn(userService, 'login').mockResolvedValue(undefined);
+      vi.spyOn(userService, 'login').mockResolvedValue(undefined!);
       userService.shareLogin = vi.fn().mockResolvedValue(undefined);
 
       await expect(auth.login({} as LoginCredential)).rejects.toMatchObject({code: ErrorCodes.NOT_AUTHORISED});

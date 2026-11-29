@@ -10,7 +10,7 @@ import {type SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
 })
 export class PiTitleService {
 
-  private lastNonMedia: string = null;
+  private lastNonMedia: string | null = null;
 
   constructor(
       private titleService: Title,

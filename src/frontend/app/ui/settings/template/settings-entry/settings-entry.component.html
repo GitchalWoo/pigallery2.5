@@ -499,7 +499,7 @@
                       placeholder="Name"
                       [(ngModel)]="item.name"
                       (ngModelChange)="onChange($event)"
-                      [disabled]="state.readonly"
+                      [disabled]="!!state.readonly"
                       [name]="'link_n_'+idName+i"
                       [id]="'link_n_'+idName+i" required>
                   </div>
@@ -507,7 +507,7 @@
                     <select
                       [name]="'item_r_'+idName+i"
                       [id]="'item_r_'+idName+i"
-                      [disabled]="state.readonly"
+                      [disabled]="!!state.readonly"
                       (ngModelChange)="onChange($event)"
                       class="form-select"
                       [(ngModel)]="item.role">
@@ -523,7 +523,7 @@
                         type="password"
                         class="form-control"
                         [(ngModel)]="item.password"
-                        [disabled]="state.readonly"
+                        [disabled]="!!state.readonly"
                         (ngModelChange)="onChange($event)"
                         [name]="'item_p_'+idName+i"
                         [id]="'item_p_'+idName+i"
@@ -540,9 +540,9 @@
                     }
                   </div>
                   <div class="col-1 pe-0">
-                    <button type="button" [disabled]="(arrayValue.length === 1 && !state.tags.uiOptional) || state.readonly"
+                    <button type="button" [disabled]="(arrayValue.length === 1 && !state.tags?.uiOptional) || state.readonly"
                       (click)="remove(i)"
-                      [ngClass]="(arrayValue.length > 1  || state.tags.uiOptional)? 'btn-danger':'btn-secondary'"
+                      [ngClass]="(arrayValue.length > 1  || state.tags?.uiOptional)? 'btn-danger':'btn-secondary'"
                       class="btn float-end">
                       <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
                     </button>
@@ -552,7 +552,7 @@
               <div class="row me-0">
                 <div class="col pe-0">
                   <button type="button" class="btn btn-primary float-end"
-                    [disabled]="state.readonly"
+                    [disabled]="!!state.readonly"
                     (click)="AddNew()">
                     <ng-icon name="ionAddOutline" class="me-1"></ng-icon>
                     <span i18n>Add</span>
@@ -565,7 +565,7 @@
             <app-settings-directory-search-list class="w-100"
               [list]="directorySearches"
               [idName]="idName"
-              [disabled]="state.readonly"
+              [disabled]="!!state.readonly"
               [newItem]="newDirectorySearch"
               (changed)="onChange(null)">
             </app-settings-directory-search-list>

@@ -26,9 +26,9 @@ describe('NotFoundComponent', () => {
       ],
     });
     const harness = await RouterTestingHarness.create('/unknown/page');
-    expect(harness.routeNativeElement.querySelector('h1').textContent.trim()).toBe('Page not found');
+    expect(harness.routeNativeElement!.querySelector('h1')!.textContent!.trim()).toBe('Page not found');
     expect(title.setTitle).toHaveBeenCalledWith('Page not found');
-    expect(harness.routeNativeElement.querySelector('a').getAttribute('href')).toBe('/gallery');
+    expect(harness.routeNativeElement!.querySelector('a')!.getAttribute('href')).toBe('/gallery');
   });
 });
 
@@ -39,8 +39,8 @@ describe('Gallery page matcher', () => {
       for (const parts of [[value], value.split('/')]) {
         const segments = [route, ...parts].map(part => new UrlSegment(part, {}));
         const match = galleryMatcherFunction(segments);
-        expect(match.consumed).toEqual(segments);
-        expect(match.posParams[parameter].path).toBe(value);
+        expect(match!.consumed).toEqual(segments);
+        expect(match!.posParams![parameter].path).toBe(value);
       }
     });
 });

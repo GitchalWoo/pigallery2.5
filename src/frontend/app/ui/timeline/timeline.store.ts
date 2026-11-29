@@ -47,27 +47,27 @@ export class TimelineStore {
 
   readonly changes = new Subject<void>();
   // newest first; null until the summary is loaded
-  days: TimelineDay[] = null;
+  days: TimelineDay[] | null = null;
   // changes with the days or their media (not with the loading state)
   revision = 0;
   loading = false;
-  error: string = null;
-  summary: TimelineSummaryDTO = null;
+  error: string | null = null;
+  summary: TimelineSummaryDTO | null = null;
   // set when the gallery version moved past the one the summary was loaded under
   summaryStale = false;
   summaryFailed = false;
   // the average aspect ratio of the first loaded media: the grey tiles are about as wide as the media will be
-  placeholderAspect: number = null;
+  placeholderAspect: number | null = null;
 
   private dayIndex = new Map<number, number>();
   // media string id -> day
   private dayById = new Map<string, number>();
   private epoch = 0;
-  private pending: Promise<void> = null;
+  private pending: Promise<void> | null = null;
   private summaryEpoch = 0;
-  private summaryPending: Promise<void> = null;
-  private summaryVersion: string = null;
-  private userKey: string = undefined;
+  private summaryPending: Promise<void> | null = null;
+  private summaryVersion: string | null = null;
+  private userKey: string | null | undefined = undefined;
 
   constructor(
     private networkService: NetworkService,
@@ -90,7 +90,7 @@ export class TimelineStore {
     });
   }
 
-  private static getUserKey(user: UserDTO): string {
+  private static getUserKey(user: UserDTO | null): string | null {
     if (!user) {
       return null;
     }
@@ -99,6 +99,14 @@ export class TimelineStore {
 
   get shouldRefreshSummary(): boolean {
     return this.summaryStale && !this.summaryFailed && !this.summaryPending;
+  }
+
+  /** The days of a loaded summary; the paging methods only run after it loaded. */
+  private get loadedDays(): TimelineDay[] {
+    if (!this.days) {
+      throw new Error('The timeline summary is not loaded');
+    }
+    return this.days;
   }
 
   /** The index of the day in days; -1 if it has no media. */
@@ -186,8 +194,9 @@ export class TimelineStore {
   /** Loads the days below the run (see runAround()). */
   loadAfter(run: TimelineRun): Promise<void> {
     // a partial last day continues
-    const next = this.days?.findIndex((d, i): boolean => i >= run.last && d.state !== 'complete') ?? -1;
-    return next === -1 ? Promise.resolve() : this.ensureLoaded([this.days[next].day]);
+    const days = this.days;
+    const next = days?.findIndex((d, i): boolean => i >= run.last && d.state !== 'complete') ?? -1;
+    return next === -1 || !days ? Promise.resolve() : this.ensureLoaded([days[next].day]);
   }
 
   /** Loads the day above the run (see runAround()); a long day takes more calls. */
@@ -209,21 +218,22 @@ export class TimelineStore {
    */
   runAround(day: number): TimelineRun | null {
     const index = this.indexOfDay(day);
-    if (index === -1 || this.days[index].state === 'empty') {
+    const days = this.days;
+    if (index === -1 || !days || days[index].state === 'empty') {
       return null;
     }
     // a partial day has its newest media: the complete days above it join the run
     let first = index;
-    while (first > 0 && this.days[first - 1].state === 'complete') {
+    while (first > 0 && days[first - 1].state === 'complete') {
       first--;
     }
     let last = index;
-    while (last < this.days.length - 1 && this.days[last].state === 'complete' && this.days[last + 1].state !== 'empty') {
+    while (last < days.length - 1 && days[last].state === 'complete' && days[last + 1].state !== 'empty') {
       last++;
     }
     const media: MediaDTO[] = [];
     for (let i = first; i <= last; ++i) {
-      media.push(...this.days[i].items);
+      media.push(...days[i].items);
     }
     return {
       media,
@@ -231,7 +241,7 @@ export class TimelineStore {
       last,
       // the day above / below the run is not (all) loaded
       hasBefore: first > 0,
-      hasAfter: last < this.days.length - 1 || this.days[last].state !== 'complete',
+      hasAfter: last < days.length - 1 || days[last].state !== 'complete',
     };
   }
 
@@ -288,7 +298,7 @@ export class TimelineStore {
   private reindex(): void {
     this.dayIndex.clear();
     this.dayById.clear();
-    this.days.forEach((d, i): void => {
+    this.loadedDays.forEach((d, i): void => {
       this.dayIndex.set(d.day, i);
       d.items.forEach((m): void => {
         this.dayById.set(getTimelineMediaId(m), d.day);
@@ -299,9 +309,9 @@ export class TimelineStore {
   /** Loads one page from the day at this index down to the next day that has media loaded. */
   private loadFrom(start: number): Promise<void> {
     const epoch = this.epoch;
-    const startDay = this.days[start];
+    const startDay = this.loadedDays[start];
     let end = start + 1; // the first day below the gap that is (partly) loaded
-    while (end < this.days.length && this.days[end].state === 'empty') {
+    while (end < this.loadedDays.length && this.loadedDays[end].state === 'empty') {
       end++;
     }
     const query: Record<string, number> = {limit: TimelineStore.PAGE_SIZE};
@@ -311,8 +321,8 @@ export class TimelineStore {
     } else {
       query['before'] = (startDay.day + 1) * DAY_MS;
     }
-    if (end < this.days.length) {
-      query['since'] = (this.days[end].day + 1) * DAY_MS;
+    if (end < this.loadedDays.length) {
+      query['since'] = (this.loadedDays[end].day + 1) * DAY_MS;
     }
 
     this.loading = true;
@@ -327,7 +337,7 @@ export class TimelineStore {
         if (!page) {
           throw new Error('Empty timeline response');
         }
-        this.applyPage(startDay.day, end < this.days.length ? this.days[end].day : null, page);
+        this.applyPage(startDay.day, end < this.loadedDays.length ? this.loadedDays[end].day : null, page);
       })
       .catch((err): void => {
         if (epoch !== this.epoch) {
@@ -365,7 +375,7 @@ export class TimelineStore {
         // indexed after the summary: a day of its own until the summary is refreshed
         index = this.insertDay(day);
       }
-      this.days[index].items.push(media);
+      this.loadedDays[index].items.push(media);
       this.dayById.set(id, day);
     }
     if (this.placeholderAspect === null && page.media.length > 0) {
@@ -375,7 +385,7 @@ export class TimelineStore {
     const last = page.media[page.media.length - 1];
     // the page continues: it got to the day of its last media, but not past it
     const reached = page.next && last ? getTimelineDay(last, ignoreOffset) : null;
-    for (const day of this.days) {
+    for (const day of this.loadedDays) {
       if (day.day > startDay || day.state === 'complete') {
         continue;
       }
@@ -398,11 +408,11 @@ export class TimelineStore {
   }
 
   private insertDay(day: number): number {
-    let index = this.days.findIndex((d): boolean => d.day < day);
+    let index = this.loadedDays.findIndex((d): boolean => d.day < day);
     if (index === -1) {
-      index = this.days.length;
+      index = this.loadedDays.length;
     }
-    this.days.splice(index, 0, {day, count: 0, items: [], state: 'empty', next: null});
+    this.loadedDays.splice(index, 0, {day, count: 0, items: [], state: 'empty', next: null});
     this.reindex();
     return index;
   }

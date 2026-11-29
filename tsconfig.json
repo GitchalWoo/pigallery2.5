@@ -2,8 +2,6 @@
   "extends": "./tsconfig.base.json",
   "compileOnSave": true,
   "compilerOptions": {
-    // S0: strict for the backend, common code and tests; moves to tsconfig.base.json with the frontend
-    "strict": true,
     "moduleResolution": "NodeNext",
     "module": "NodeNext",
     "types": ["node", "mocha"]

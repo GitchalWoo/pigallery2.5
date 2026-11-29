@@ -102,15 +102,13 @@ export class NetworkService {
       next: (event) => {
         if (event.type === HttpEventType.Response) {
           this.loadingBarService.complete();
-          if (event.headers.has(CustomHeaders.dataVersion)) {
-            this.versionService.onNewVersion(
-              event.headers.get(CustomHeaders.dataVersion)
-            );
+          const dataVersion = event.headers.get(CustomHeaders.dataVersion);
+          if (dataVersion !== null) {
+            this.versionService.onNewVersion(dataVersion);
           }
-          if (event.headers.has(CustomHeaders.appVersion)) {
-            this.versionService.onNewAppVersion(
-              event.headers.get(CustomHeaders.appVersion)
-            );
+          const appVersion = event.headers.get(CustomHeaders.appVersion);
+          if (appVersion !== null) {
+            this.versionService.onNewAppVersion(appVersion);
           }
         }
       },
@@ -148,15 +146,16 @@ export class NetworkService {
     const process = (res: HttpResponse<Message<T>>): T => {
       this.loadingBarService.complete();
       const msg = res.body;
-      if (res.headers.has(CustomHeaders.dataVersion)) {
-        this.versionService.onNewVersion(
-          res.headers.get(CustomHeaders.dataVersion)
-        );
+      const dataVersion = res.headers.get(CustomHeaders.dataVersion);
+      if (dataVersion !== null) {
+        this.versionService.onNewVersion(dataVersion);
       }
-      if (res.headers.has(CustomHeaders.appVersion)) {
-        this.versionService.onNewAppVersion(
-          res.headers.get(CustomHeaders.appVersion)
-        );
+      const appVersion = res.headers.get(CustomHeaders.appVersion);
+      if (appVersion !== null) {
+        this.versionService.onNewAppVersion(appVersion);
+      }
+      if (!msg) {
+        throw new Error('Empty response from the server');
       }
       if (msg.error) {
         if (msg.error.code) {
@@ -164,7 +163,8 @@ export class NetworkService {
         }
         throw msg.error;
       }
-      return msg.result;
+      // the caller's T says whether the result can be null
+      return msg.result as T;
     };
 
     const err = <T>(error: T) => {
@@ -218,7 +218,8 @@ export class NetworkService {
       // being handled somewhere else (e.g.: not authenticated in the authentication service)
       for (const item of this.globalErrorHandlers) {
         if (item(error as ErrorDTO) === true) {
-          return undefined;
+          // handled: the request resolves with undefined
+          return Promise.resolve(undefined as T);
         }
       }
       return Promise.reject(error);

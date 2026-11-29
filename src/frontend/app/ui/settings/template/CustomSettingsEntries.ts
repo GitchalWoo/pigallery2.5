@@ -33,7 +33,7 @@ export class CustomSettingsEntries {
     {c: SVGIconConfig, name: 'SVGIconConfig'},
   ];
 
-  public static getConfigName(s: { tags?: { uiType?: string }, type?: propertyTypes, arrayType?: propertyTypes }): string {
+  public static getConfigName(s: { tags?: { uiType?: string }, type?: propertyTypes, arrayType?: propertyTypes }): string | undefined {
     let c = s.tags?.uiType;
     try {
       if (!c) {
@@ -60,7 +60,7 @@ export class CustomSettingsEntries {
     return c;
   }
 
-  public static getFullName(s: { tags?: { uiType?: string }, type?: propertyTypes, arrayType?: propertyTypes }): string {
+  public static getFullName(s: { tags?: { uiType?: string }, type?: propertyTypes, arrayType?: propertyTypes }): string | undefined {
     const cN = this.getConfigName(s);
     if (!s.tags?.uiType && s.arrayType) {
       return cN + '-Array';
