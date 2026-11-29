@@ -65,7 +65,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | FI3 | Thumbnail processing limits (done, #87) | S–M | — | Resource limits |
 | FI4 | MySQL/MariaDB startup readiness (done, #88) | S | — | — |
 | FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
-| S1a | Runtime dependency catch-up | S | — | Mail and zip output |
+| S1a | Runtime dependency catch-up (done) | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up | M | S1a | — |
 | S2 | Node 26 everywhere | S–M | S1a, S1b | Docker images |
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` | M | — | Cookie handling |
@@ -73,7 +73,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87) and FI4 (#88) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88) and S1a are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -189,7 +189,7 @@ Rules for the pack:
 - Update AGENTS.md (the `strict: false` note under "Root `tsconfig.json` vs CommonJS Backend"), [UPGRADE_PLAN.md](UPGRADE_PLAN.md) and [Techdebt.md](Techdebt.md) T8.
 - Not taken: `f6401c05` (backend `nodenext`; the fork has used NodeNext since its upgrade Step 3).
 
-### S1a — Runtime dependency catch-up (S)
+### S1a — Runtime dependency catch-up (S, done)
 
 Branch `port/upstream-s1a-runtime-deps`. Adapted from `016763dd` (#1285, inside #1296).
 
@@ -199,6 +199,14 @@ Branch `port/upstream-s1a-runtime-deps`. Adapted from `016763dd` (#1285, inside 
 | ejs | 3.1.10 | 7.0.2 | Every template that uses it (email, `index.html` rendering). |
 
 Compare upstream's tests of `da27bf81` (email, zip and `index.html` before the upgrade) with the fork's and add what is missing.
+
+**Done.** Differences from the plan, all approved in the impact report (2026-11-30):
+
+- archiver 8 is ESM only. The CommonJS backend loads it through Node 24's `require(esm)`, like `openid-client`; TypeScript under NodeNext accepts the named import (`ZipArchive`). `abort()`, `finalize()` and the `error`/`warning` events behave as in 7, so `zipDirectory` changes only its constructor and keeps the AUD11 hardening.
+- `scripts/release.mjs` used the same removed `archiver('zip')` factory for `pigallery2.zip`; it moved to `ZipArchive` too (not in the plan).
+- ejs is used only for `index.html`, not for email: `EmailMessenger` builds its HTML itself. Upstream's email spec was ported anyway as a check of the nodemailer mail. ejs 7 escapes and parses as 3 did; it copies the template data into a null-prototype object.
+- nodemailer (the fork's 10.6.1 is newer) and `@types/nodemailer` (nodemailer ships no types) stay.
+- Tests: `GalleryDownload.spec` already covered zip contents, non-ASCII names and a file deleted before the download. Added: upstream's duplicate-name and empty-search zip tests, `index.html` for every locale (plus the CSP nonce), the email spec, a file that vanishes while the zip is written, and a client that leaves during the download. A file that vanishes is skipped without a log line, as before (logging it is a possible follow-up).
 
 ### S1b — Test and lint tooling catch-up (M)
 
