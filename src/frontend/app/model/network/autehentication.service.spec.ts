@@ -158,6 +158,29 @@ describe('AuthenticationService', () => {
     }
   });
 
+  // a 403 (e.g. the origin check behind a misconfigured reverse proxy) is taken by a global error handler,
+  // so the request resolves without a user: no session started
+  it('rejects a login that returned no user and keeps the current user', async () => {
+    const original = Config.Users.authenticationRequired;
+    try {
+      Config.Users.authenticationRequired = false;
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService) as unknown as MockUserService & {shareLogin: (p: string) => Promise<UserDTO>};
+      // the startup session check (no page user here) sets the visitor again
+      await auth.getSessionUser();
+      const visitor = auth.user.value;
+      vi.spyOn(userService, 'login').mockResolvedValue(undefined);
+      userService.shareLogin = vi.fn().mockResolvedValue(undefined);
+
+      await expect(auth.login({} as LoginCredential)).rejects.toMatchObject({code: ErrorCodes.NOT_AUTHORISED});
+      await expect(auth.shareLogin('secret')).rejects.toMatchObject({code: ErrorCodes.NOT_AUTHORISED});
+      expect(auth.user.value).toBe(visitor);
+      expect(auth.hasSession()).toBe(false);
+    } finally {
+      Config.Users.authenticationRequired = original;
+    }
+  });
+
   it('uses the verified page identity without requesting it again', () => {
     const pageUser = {id: 1, name: 'server-user', role: UserRoles.Admin};
     vi.stubGlobal('ServerInject', {user: pageUser});

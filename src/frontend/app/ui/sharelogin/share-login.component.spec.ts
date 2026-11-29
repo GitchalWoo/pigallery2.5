@@ -56,6 +56,18 @@ describe('ShareLoginComponent', () => {
     expect(expired.component.loginError).toBe(false);
     expect(expired.navigation.toShareProblem).toHaveBeenCalledWith(false);
   });
+  it('tells when the server refused the login, without treating it as a wrong password', async () => {
+    const {component, navigation} = setup(true);
+    (component as unknown as {authService: {shareLogin: ReturnType<typeof vi.fn>}}).authService.shareLogin
+      .mockRejectedValue({code: ErrorCodes.NOT_AUTHORISED});
+    component.password = 'secret';
+    await component.onLogin();
+    expect(component.loginFailed).toBe(true);
+    expect(component.loginError).toBe(false);
+    expect(component.password).toBe('secret');
+    expect(navigation.toShareProblem).not.toHaveBeenCalled();
+  });
+
   // #1306
   it('clears and focuses the password after a wrong password', async () => {
     const {component} = setup(true);

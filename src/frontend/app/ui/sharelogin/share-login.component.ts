@@ -27,6 +27,8 @@ export class ShareLoginComponent implements OnInit {
   @ViewChild('passwordInput') passwordInput: ElementRef<HTMLInputElement>;
   password: string;
   loginError = false;
+  // any other failure than a wrong password (e.g. the server refused the request)
+  loginFailed = false;
   inProgress = false;
   title: string;
 
@@ -47,6 +49,7 @@ export class ShareLoginComponent implements OnInit {
 
   async onLogin(): Promise<void> {
     this.loginError = false;
+    this.loginFailed = false;
 
     this.inProgress = true;
     try {
@@ -64,6 +67,8 @@ export class ShareLoginComponent implements OnInit {
         } else {
           await this.navigation.toShareProblem(this.shareService.sharingIsValid.value !== false);
         }
+      } else {
+        this.loginFailed = true;
       }
     }
 

@@ -70,6 +70,27 @@ describe('LoginComponent', () => {
     expect(login.loginCredential.password).toBe('secret');
   });
 
+  // e.g. a 403 of the origin check behind a reverse proxy that is not trusted
+  for (const [name, component] of [['legacy', LoginComponent], ['Prism', PrismLoginComponent]] as const) {
+    it('should tell when the server refused the login and hide it on the next try (' + name + ')', async () => {
+      auth.login.mockRejectedValue({code: ErrorCodes.NOT_AUTHORISED});
+      const refused = (): HTMLElement => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.error-message')]
+        .find(e => e.textContent.includes('The server refused the login. If it keeps happening, tell the administrator.'));
+      const login = render(component as Type<LoginComponent>);
+      expect(refused().hidden).toBe(true);
+
+      await login.onLogin();
+      fixture.detectChanges();
+      expect(login.loginFailed).toBe(true);
+      expect(login.loginError).toBe(false);
+      expect(refused().hidden).toBe(false);
+
+      auth.login.mockResolvedValue({id: 1, name: 'admin'});
+      await login.onLogin();
+      expect(login.loginFailed).toBe(false);
+    });
+  }
+
   // #1306: the provider sends the browser back to the app root, so the url to return to waits in the session storage
   it('should keep the url to return to before the OIDC login', () => {
     const login = render(LoginComponent);

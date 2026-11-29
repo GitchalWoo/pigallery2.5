@@ -33,6 +33,8 @@ export class LoginComponent implements OnInit {
   oidcDisplayName = 'OpenID login';
   // a failed OIDC login comes back to the login page with the reason (#1422); unknown values are ignored
   oidcError: 'denied' | 'failed' | null = null;
+  // any other failure than a wrong password (e.g. the server refused the request)
+  loginFailed = false;
 
   constructor(
     private authService: AuthenticationService,
@@ -55,6 +57,7 @@ export class LoginComponent implements OnInit {
 
   async onLogin(): Promise<void> {
     this.loginError = false;
+    this.loginFailed = false;
     this.oidcError = null;
 
     this.inProgress = true;
@@ -66,6 +69,8 @@ export class LoginComponent implements OnInit {
         // a fresh start for the next try
         this.loginCredential.password = '';
         this.passwordInput?.nativeElement.focus();
+      } else {
+        this.loginFailed = true;
       }
     }
 
