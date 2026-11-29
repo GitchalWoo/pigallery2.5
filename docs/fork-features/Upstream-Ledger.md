@@ -3,8 +3,8 @@
 Ever-growing ledger tracking upstream commits and pull requests from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) since the fork's common ancestor (`dc456950`, 2026-08-25). See [Upstream-Porting.md](Upstream-Porting.md) for porting rules, conflict guidelines, and testing requirements.
 
 - **Common ancestor:** `dc456950` (2026-08-25)
-- **Last surveyed upstream commit:** `9cf64ad0` (2026-11-28)
-- **Last upstream check:** 2026-11-29. The watermark still points to [#1431](https://github.com/bpatrik/pigallery2/pull/1431), the search-size error ported in P17. New since then: [#1436](https://github.com/bpatrik/pigallery2/pull/1436) (`e5e9f4cf`, the lightbox loops back from the first photo), to be assigned a pack in the next survey; U2 took the translations of strings the fork shares from its `.xlf` files, not its own new strings.
+- **Last surveyed upstream commit:** `e5e9f4cf` (2026-11-29)
+- **Last upstream check:** 2026-11-29. [#1436](https://github.com/bpatrik/pigallery2/pull/1436) was the only merge since [#1431](https://github.com/bpatrik/pigallery2/pull/1431). It is listed under **Planned** for pack assignment in the next survey.
 
 Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Before merging a ledger update, run `node scripts/upstream-status.mjs --fetch --check` to verify the watermark, PR entries, direct commit references and individual hashes in the selective PR table.
 
@@ -14,6 +14,7 @@ Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Bef
 
 | Upstream PR / Commit | Summary | Fork PR | Notes |
 | --- | --- | --- | --- |
+| `eedeba49`, `5d86ad47`, `df5e7e6f` ([#1259](https://github.com/bpatrik/pigallery2/pull/1259)) | T9 Locale-specific JavaScript bundles and one-year caching for hashed frontend assets. | [#86](https://github.com/GitchalWoo/pigallery2.5/pull/86) | Adapted the build and cache hunks. The fork hashes the emitted localized JavaScript graph and resolves bundle URLs by their locale while retaining `SafePath` and the locale-aware ETag. A replacement serves the new release immediately. |
 | `2372ee00` ([#1272](https://github.com/bpatrik/pigallery2/pull/1272)) | U1 Search query builder: the Add button shows its icon again (it bound `'ionAddOutline'+id`, a name never registered). | [#85](https://github.com/GitchalWoo/pigallery2.5/pull/85) | Adapted (`adapted from` trailer): upstream's Vitest spec moved into the fork's existing query entry spec, without upstream's `appIcons`. Fork addition: the Mocha `Frontend icons` check also fails on an icon name built at runtime. Found by the 2026-11-28 audit (not swept in P15). |
 | `573d26d9`, `05b85d27`, `c554295a`, `69c4e894`, `342c3990`, `b54f951f`, `135f6930`, `786428fd`, `abca752c`, `94b9eee2`, `67706f08`, `9f79f90f`, `93e44868`, `4967cedd`, `09d710b8`, `dad6e63a`, `667795bf` and the translation hunks of other upstream commits, up to `e5e9f4cf` | U2 Upstream translations of strings the fork shares, copied from upstream's `.xlf` files at `e5e9f4cf` per trans-unit (same ID and English source, fork target still English), not by cherry-pick. Polish: 628 strings; every locale 207–752. | [#85](https://github.com/GitchalWoo/pigallery2.5/pull/85) | `scripts/import-upstream-translations.mjs`; no fork translation overwritten. Strings upstream has no translation for were then translated by Claude (AI) on the user's request (1,131 targets). With `--sync`, 106 messages of the fork's code that its `.xlf` files lacked were added (51 with the upstream translation) and 22 unused ones removed. Mocha `Translations` checks placeholders and that every locale has the same messages. |
 | `10977e7a` (timeouts only), `b68d9106` (#1254) | G6 CI: 45-minute job and 20-minute test step timeouts; fail with a clear error when the `ffmpeg-static` download failed | [#83](https://github.com/GitchalWoo/pigallery2.5/pull/83) | Adapted (`adapted from` trailer) into the split `build.yml` (`checks`, `backend`, `e2e` jobs; the ffmpeg check in both backend jobs). Skipped from `10977e7a`: known-failure summaries, `expectToFail()`, `OpenHandles`, the Playwright type check. |
@@ -61,12 +62,11 @@ Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Bef
 
 ## Planned (Queued in Priority Order)
 
-No new upstream changes are queued: every upstream change up to the watermark is **Ported**, **Obsolete / Skipped**, or reopened below. Assign new upstream commits found after the watermark to a pack during the next survey ([Upstream-Port-Packs.md](Upstream-Port-Packs.md), section 5).
-
-On 2026-11-28 these commits of the stack PRs, previously skipped, were reopened for the S packs in [Fork-Packs.md](Fork-Packs.md):
+Assign new upstream changes to a pack during the next survey ([Upstream-Port-Packs.md](Upstream-Port-Packs.md), section 5). The reopened stack changes are assigned to S packs in [Fork-Packs.md](Fork-Packs.md).
 
 | Upstream PR / Commits | Change | Pack |
 | --- | --- | --- |
+| `e5e9f4cf`, `2bddf4bb` ([#1436](https://github.com/bpatrik/pigallery2/pull/1436)) | Loop back from the first lightbox photo. | Next upstream survey |
 | `016763dd` ([#1296](https://github.com/bpatrik/pigallery2/pull/1296)) | archiver 8 and ejs 7 (nodemailer is already newer in the fork); compare the tests of `da27bf81` | S1a |
 | `d08f1559` ([#1296](https://github.com/bpatrik/pigallery2/pull/1296)), `5b98e12f` ([#1265](https://github.com/bpatrik/pigallery2/pull/1265)) | mocha 12, chai 6, jsdom 31 and other test tooling; Cypress 16 (S1b). It has no ESLint part: ESLint 10 is `3a1b7258` (#1277), ported in G5 (see **Ported**). | S1b |
 | `0879fc39`, `6277afeb`, `5b7a9d8a` ([#1295](https://github.com/bpatrik/pigallery2/pull/1295)) | Node 26 for development, CI and the Docker images; Alpine 3.24 | S2 |

@@ -1,7 +1,9 @@
 import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {readFile, readdir, rename, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import ts from 'typescript';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -18,6 +20,29 @@ export function run(command, args, options = {}) {
 
 export function runTool(binary, args) {
   return run(process.execPath, [path.join(root, 'node_modules', binary), ...args]);
+}
+
+function rewriteBundleImports(content, names) {
+  const source = ts.createSourceFile('bundle.js', content, ts.ScriptTarget.Latest);
+  const edits = [];
+  function visit(node) {
+    let specifier;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      specifier = node.moduleSpecifier;
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      specifier = node.arguments[0];
+    }
+    if (specifier && ts.isStringLiteralLike(specifier) && specifier.text.startsWith('./')) {
+      const name = names.get(specifier.text.slice(2));
+      if (name) edits.push({start: specifier.getStart(source) + 1, end: specifier.getEnd() - 1, name});
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  for (const {start, end, name} of edits.reverse()) {
+    content = content.slice(0, start) + './' + name + content.slice(end);
+  }
+  return content;
 }
 
 export async function localizeBundles(outputPath) {
@@ -38,33 +63,26 @@ export async function localizeBundles(outputPath) {
     // (e.g. `data-gallery-design="&lt;%= ... %&gt;"`, `<base href="&lt;%= ... %&gt;/">`).
     // Restore EJS template delimiters so Express/EJS evaluates them at request time.
     html = html.replace(/&lt;%([\s\S]*?)%&gt;/g, (_, expr) => `<%${expr.replaceAll('&amp;', '&')}%>`);
-    const bundles = (await readdir(dir)).filter(name => /^main(?:[.-].*)?\.js$/.test(name));
-    const renames = [];
-    for (const name of bundles) {
-      const localizedName = `${folder.name}.${name}`;
-      await rename(path.join(dir, name), path.join(dir, localizedName));
-      html = html
-        .replaceAll(`src="${name}"`, `src="${localizedName}"`)
-        .replaceAll(`href="${name}"`, `href="${localizedName}"`);
-      renames.push([name, localizedName]);
+    const bundles = (await readdir(dir)).filter(name => /^(?:main|chunk|polyfills)-[\w-]+\.js$/.test(name)).sort();
+    const sources = await Promise.all(bundles.map(name => readFile(path.join(dir, name), 'utf8')));
+    // Rolldown chunks can import symbols back from main. Hash the localized graph before
+    // rewriting it so cyclic imports and translation-only changes also invalidate importers.
+    const graphHash = createHash('sha256').update(JSON.stringify(['localized-bundles-v1', folder.name, bundles, sources])).digest('hex');
+    const names = new Map(bundles.map(name => {
+      const kind = name.slice(0, name.indexOf('-'));
+      const hash = createHash('sha256').update(graphHash).update(name).digest('hex').slice(0, 32);
+      return [name, `${folder.name}.${kind}-${hash}.js`];
+    }));
+    for (const [index, name] of bundles.entries()) {
+      const original = path.join(dir, name);
+      await writeFile(original, rewriteBundleImports(sources[index], names));
+      await rename(original, path.join(dir, names.get(name)));
     }
-    if (renames.length) {
-      // Angular 22.3 / rolldown lazy chunks import shared symbols back from `./main-<hash>.js`.
-      // Rewrite those relative module specifiers to match the localized main bundle filename.
-      const jsFiles = (await readdir(dir)).filter(name => name.endsWith('.js'));
-      for (const jsFile of jsFiles) {
-        const jsPath = path.join(dir, jsFile);
-        const content = await readFile(jsPath, 'utf8');
-        let updated = content;
-        for (const [oldName, newName] of renames) {
-          updated = updated
-            .replaceAll(`"./${oldName}"`, `"./${newName}"`)
-            .replaceAll(`'./${oldName}'`, `'./${newName}'`);
-        }
-        if (updated !== content) await writeFile(jsPath, updated);
-      }
-    }
-    if (bundles.length || html !== originalHtml) await writeFile(indexPath, html);
+    html = html.replace(/(\b(?:src|href)=)(["'])(\.\/)?([^"']+)\2/g, (match, attribute, quote, prefix, name) => {
+      const bundle = names.get(name);
+      return bundle ? `${attribute}${quote}${prefix ?? ''}${bundle}${quote}` : match;
+    });
+    if (html !== originalHtml) await writeFile(indexPath, html);
   }
 }
 

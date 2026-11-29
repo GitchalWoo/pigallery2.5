@@ -9,21 +9,44 @@ import {releasePackage} from '../release.mjs';
 test('localized bundles match each index and repeat safely without touching assets', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'pg-bundles-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
-  for (const locale of ['en', 'pl']) {
-    await mkdir(path.join(dir, locale));
-    await writeFile(path.join(dir, locale, 'index.html'), '<link rel="modulepreload" href="main-ABC.js"><script src="main-ABC.js" type="module"></script><script src="polyfills-ABC.js" type="module"></script>');
-    await writeFile(path.join(dir, locale, 'main-ABC.js'), 'import "./chunk-ABC.js";');
-    await writeFile(path.join(dir, locale, 'chunk-ABC.js'), 'import {a} from "./main-ABC.js"; import "./main-ABC.js"; export const value = a;');
+  async function writeBuild(locale, greeting) {
+    const localeDir = path.join(dir, locale);
+    await mkdir(localeDir);
+    await writeFile(path.join(localeDir, 'index.html'), '<link rel="modulepreload" href="./chunk-A_B-c.js"><script src="main-ABC.js" type="module"></script><script src="polyfills-ABC.js" type="module"></script><script src="browser-compatibility.js"></script>');
+    await writeFile(path.join(localeDir, 'main-ABC.js'), 'export const a = 1; const literal = "./chunk-A_B-c.js"; import(`./chunk-A_B-c.js`);');
+    await writeFile(path.join(localeDir, 'chunk-A_B-c.js'), `import {a} from './main-ABC.js'; export const value = [a, ${JSON.stringify(greeting)}];`);
+    await writeFile(path.join(localeDir, 'polyfills-ABC.js'), 'export {};');
+    await writeFile(path.join(localeDir, 'browser-compatibility.js'), 'window.compatible = true;');
   }
+  await writeBuild('en', 'Hello');
+  await writeBuild('pl', 'Witaj');
   await mkdir(path.join(dir, 'assets'));
+  await writeFile(path.join(dir, 'assets', 'keep.txt'), 'keep');
   await localizeBundles(dir);
+  const english = await readdir(path.join(dir, 'en'));
+  const polish = await readdir(path.join(dir, 'pl'));
   await localizeBundles(dir);
-  for (const locale of ['en', 'pl']) {
-    assert.equal(await readFile(path.join(dir, locale, 'index.html'), 'utf8'), `<link rel="modulepreload" href="${locale}.main-ABC.js"><script src="${locale}.main-ABC.js" type="module"></script><script src="polyfills-ABC.js" type="module"></script>`);
-    assert.equal(await readFile(path.join(dir, locale, `${locale}.main-ABC.js`), 'utf8'), 'import "./chunk-ABC.js";');
-    assert.equal(await readFile(path.join(dir, locale, 'chunk-ABC.js'), 'utf8'), `import {a} from "./${locale}.main-ABC.js"; import "./${locale}.main-ABC.js"; export const value = a;`);
-    assert.deepEqual((await readdir(path.join(dir, locale))).sort(), [`${locale}.main-ABC.js`, 'chunk-ABC.js', 'index.html'].sort());
+  for (const [locale, files, greeting] of [['en', english, 'Hello'], ['pl', polish, 'Witaj']]) {
+    const main = files.find(name => name.startsWith(`${locale}.main-`));
+    const chunk = files.find(name => name.startsWith(`${locale}.chunk-`));
+    const polyfills = files.find(name => name.startsWith(`${locale}.polyfills-`));
+    for (const file of [main, chunk, polyfills]) assert.match(file, /-[a-f0-9]{32}\.js$/);
+    const localeDir = path.join(dir, locale);
+    assert.deepEqual((await readdir(localeDir)).sort(), [main, chunk, polyfills, 'index.html', 'browser-compatibility.js'].sort());
+    assert.equal(await readFile(path.join(localeDir, 'index.html'), 'utf8'), `<link rel="modulepreload" href="./${chunk}"><script src="${main}" type="module"></script><script src="${polyfills}" type="module"></script><script src="browser-compatibility.js"></script>`);
+    assert.equal(await readFile(path.join(localeDir, main), 'utf8'), `export const a = 1; const literal = "./chunk-A_B-c.js"; import(\`./${chunk}\`);`);
+    assert.equal(await readFile(path.join(localeDir, chunk), 'utf8'), `import {a} from './${main}'; export const value = [a, "${greeting}"];`);
+    assert.equal(await readFile(path.join(localeDir, 'browser-compatibility.js'), 'utf8'), 'window.compatible = true;');
   }
+  assert.equal(await readFile(path.join(dir, 'assets', 'keep.txt'), 'utf8'), 'keep');
+  assert.deepEqual(english.filter(name => polish.includes(name)), ['browser-compatibility.js', 'index.html']);
+
+  await rm(path.join(dir, 'pl'), {recursive: true});
+  await writeBuild('pl', 'Cześć');
+  await localizeBundles(dir);
+  const updated = await readdir(path.join(dir, 'pl'));
+  assert.deepEqual(updated.filter(name => polish.includes(name)), ['browser-compatibility.js', 'index.html']);
+  assert.deepEqual(await readdir(path.join(dir, 'en')), english);
 });
 
 test('localizeBundles restores EJS delimiters escaped inside HTML attributes', async t => {
