@@ -6,6 +6,7 @@
   },
   "include": [
     "./../src/common/entities/**/*",
-    "./../src/common/config/**/*"
+    "./../src/common/config/**/*",
+    "./../src/backend/middlewares/customtypings/ExtendedRequest.d.ts"
   ]
 }
