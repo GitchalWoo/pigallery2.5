@@ -1,5 +1,5 @@
 import {PrivateConfigClass} from '../../../common/config/private/PrivateConfigClass';
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 import {ExtensionPath} from './ExtensionPath';
 import {ServerExtensionsEntryConfig} from '../../../common/config/private/subconfigs/ServerExtensionsConfig';
 import {ProjectPath} from '../../ProjectPath';

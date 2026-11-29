@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import * as path from 'path';
+import * as path from 'node:path';
 import {Brackets} from 'typeorm';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {DatabaseType} from '../../../../../src/common/config/private/PrivateConfig';

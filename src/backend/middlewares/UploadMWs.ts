@@ -1,9 +1,9 @@
 import {NextFunction, Request, Response} from 'express';
-import * as fs from 'fs';
-import * as path from 'path';
-import {randomUUID} from 'crypto';
-import {Transform} from 'stream';
-import {pipeline} from 'stream/promises';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {Transform} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {ObjectManagers} from '../model/ObjectManagers';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {Config} from '../../common/config/private/Config';

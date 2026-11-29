@@ -1,7 +1,7 @@
-import assert from 'assert/strict';
-import fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import {Config} from '../../../../src/common/config/private/Config';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {DiskManager} from '../../../../src/backend/model/fileaccess/DiskManager';

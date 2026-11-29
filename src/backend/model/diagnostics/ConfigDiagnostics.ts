@@ -3,8 +3,8 @@ import {Logger} from '../../Logger';
 import {NotificationManager} from '../NotifocationManager';
 import {SQLConnection} from '../database/SQLConnection';
 import {errorMessage} from '../../../common/entities/Error';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {FFmpegFactory} from '../FFmpegFactory';
 import {
   ClientAlbumConfig,

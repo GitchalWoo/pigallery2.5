@@ -1,5 +1,5 @@
-import * as path from 'path';
-import {constants as fsConstants, promises as fsp} from 'fs';
+import * as path from 'node:path';
+import {constants as fsConstants, promises as fsp} from 'node:fs';
 import {XMLParser, XMLBuilder} from 'fast-xml-parser';
 import {ProjectPath} from '../../../ProjectPath';
 import {SafePath} from '../SafePath';

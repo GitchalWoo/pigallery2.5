@@ -1,4 +1,4 @@
-import * as path from 'path';
+import * as path from 'node:path';
 import {Brackets} from 'typeorm';
 import {Config} from '../../../common/config/private/Config';
 import {MediaDTO, MediaDTOUtils} from '../../../common/entities/MediaDTO';

@@ -1,6 +1,6 @@
 import {expect} from 'chai';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import {DatabaseMigrations} from '../../../../../src/backend/model/database/DatabaseMigrations';
@@ -22,7 +22,7 @@ import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import {TestHelper} from '../../../../TestHelper';
 import {Column, DataSource, Entity, PrimaryGeneratedColumn} from 'typeorm';
 import {DataStructureVersion} from '../../../../../src/common/DataStructureVersion';
-import {rejects} from 'assert';
+import {rejects} from 'node:assert';
 import {request} from 'chai-http';
 import {Server} from '../../../../../src/backend/server';
 

@@ -1,7 +1,7 @@
 import {expect} from 'chai';
-import assert from 'assert/strict';
-import * as path from 'path';
-import * as fs from 'fs';
+import assert from 'node:assert/strict';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {UploadedFile, UploadManager} from '../../../../src/backend/model/UploadManager';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {Config} from '../../../../src/common/config/private/Config';

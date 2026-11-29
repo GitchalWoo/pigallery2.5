@@ -1,5 +1,5 @@
-import * as path from 'path';
-import {promises as fs, realpathSync} from 'fs';
+import * as path from 'node:path';
+import {promises as fs, realpathSync} from 'node:fs';
 
 export class SafePath {
   /**

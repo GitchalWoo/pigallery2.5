@@ -1,6 +1,6 @@
 import {DataSource} from 'typeorm';
-import * as fs from 'fs';
-import * as crypto from 'crypto';
+import * as fs from 'node:fs';
+import * as crypto from 'node:crypto';
 import {UserEntity} from './enitites/UserEntity';
 import {SharingEntity} from './enitites/SharingEntity';
 import {VersionEntity} from './enitites/VersionEntity';

@@ -1,6 +1,6 @@
 import {expect} from 'chai';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {parseTemplate, type TmplAstElement, TmplAstRecursiveVisitor, tmplAstVisitAll} from '@angular/compiler';
 
 // A button without a type submits its form: the Enter key in any field of the form clicks

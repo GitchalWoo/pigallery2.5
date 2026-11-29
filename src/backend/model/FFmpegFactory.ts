@@ -1,7 +1,7 @@
-import {ChildProcess, spawn} from 'child_process';
-import * as fs from 'fs';
-import * as path from 'path';
-import {EventEmitter} from 'events';
+import {ChildProcess, spawn} from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {EventEmitter} from 'node:events';
 
 export interface FfprobeStream {
   index: number;

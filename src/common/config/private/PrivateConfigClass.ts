@@ -1,7 +1,7 @@
 import {ServerConfig} from './PrivateConfig';
-import * as crypto from 'crypto';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as crypto from 'node:crypto';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {ConfigClass} from 'typeconfig/node';
 import {IConfigClass} from 'typeconfig/common';
 import {PasswordHelper} from '../../../backend/model/PasswordHelper';

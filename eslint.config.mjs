@@ -1,4 +1,5 @@
 // @ts-check
+import {builtinModules} from 'node:module';
 import eslint from "@eslint/js";
 import tseslint from "typescript-eslint";
 import angular from "angular-eslint";
@@ -83,6 +84,11 @@ export default tseslint.config(
   {
     files: ["src/**/*.ts", "test/**/*.ts"],
     rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        paths: builtinModules
+          .filter(name => !name.startsWith('_') && !name.startsWith('node:'))
+          .map(name => ({name, message: `Import it as 'node:${name}'.`})),
+      }],
       // CommonJS backend: native modules are loaded lazily, extensions and fixtures from runtime paths
       '@typescript-eslint/no-require-imports': 'off',
       // the remaining explicit any are cleaned up after the upstream ports (Techdebt T8)

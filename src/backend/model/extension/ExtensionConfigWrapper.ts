@@ -5,7 +5,7 @@ import {ExtensionConfigTemplateLoader} from './ExtensionConfigTemplateLoader';
 import {NotificationManager} from '../NotifocationManager';
 import {ServerConfig} from '../../../common/config/private/PrivateConfig';
 import {ConfigClassOptions} from 'typeconfig/src/decorators/class/IConfigClass';
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 
 
 const LOG_TAG = '[ExtensionConfigWrapper]';

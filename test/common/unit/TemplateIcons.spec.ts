@@ -1,6 +1,6 @@
 import {expect} from 'chai';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 // ng-icons renders nothing for an icon that is not registered (e.g. the login button and the
 // uploader's done/failed marks had no icon, adapted from upstream 04ccd74d).

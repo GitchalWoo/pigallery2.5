@@ -18,8 +18,8 @@ import {default as chaiHttp, request} from "chai-http";
 import {DBTestHelper} from '../../DBTestHelper';
 import {UserEntity} from '../../../../src/backend/model/database/enitites/UserEntity';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 process.env.NODE_ENV = 'test';
 const should = chai.should();

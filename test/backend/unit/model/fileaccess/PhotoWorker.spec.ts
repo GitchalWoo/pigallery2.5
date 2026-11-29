@@ -1,6 +1,6 @@
 import {expect} from 'chai';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 const sharp = require('sharp') as typeof import('sharp');
 import {PhotoWorker, ThumbnailSourceType} from '../../../../../src/backend/model/fileaccess/PhotoWorker';
 

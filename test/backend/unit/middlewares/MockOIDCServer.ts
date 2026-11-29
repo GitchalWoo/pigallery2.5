@@ -1,5 +1,5 @@
-import * as http from 'http';
-import * as crypto from 'crypto';
+import * as http from 'node:http';
+import * as crypto from 'node:crypto';
 
 export interface MockOIDCUserClaims {
   sub?: string;

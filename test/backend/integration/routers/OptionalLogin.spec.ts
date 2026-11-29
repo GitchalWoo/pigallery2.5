@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import * as path from 'path';
+import * as path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {request} from 'chai-http';
 import {Config} from '../../../../src/common/config/private/Config';

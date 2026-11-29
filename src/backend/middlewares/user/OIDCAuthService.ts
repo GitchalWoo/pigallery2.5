@@ -1,7 +1,7 @@
 import {Config} from '../../../common/config/private/Config';
 import {Request} from 'express';
 import * as client from 'openid-client';
-import * as crypto from 'crypto';
+import * as crypto from 'node:crypto';
 import {IsNull, LessThanOrEqual} from 'typeorm';
 import {UserDTO, UserRoles} from '../../../common/entities/UserDTO';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';

@@ -1,5 +1,5 @@
 import {NextFunction, Request, Response} from 'express';
-import * as crypto from 'crypto';
+import * as crypto from 'node:crypto';
 import {CookieNames} from '../../common/CookieNames';
 import {CustomHeaders} from '../../common/CustomHeaders';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';

@@ -1,6 +1,6 @@
 import {expect} from 'chai';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {VideoConverterWorker} from '../../../../../src/backend/model/fileaccess/VideoConverterWorker';
 import {FFmpegPresets} from '../../../../../src/common/config/private/PrivateConfig';
 import {FFmpegFactory} from '../../../../../src/backend/model/FFmpegFactory';

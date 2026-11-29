@@ -1,6 +1,6 @@
 import {PRISM_THEME} from '../../common/config/public/PrismTheme';
 import {Express, NextFunction, Request, Response} from 'express';
-import * as path from 'path';
+import * as path from 'node:path';
 import * as ejs from 'ejs';
 import {promises as fs, type Stats} from 'node:fs';
 import {randomBytes} from 'node:crypto';

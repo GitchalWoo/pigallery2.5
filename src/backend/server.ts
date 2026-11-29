@@ -1,8 +1,8 @@
 import {Config} from '../common/config/private/Config';
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import * as _http from 'http';
-import {Server as HttpServer} from 'http';
+import * as _http from 'node:http';
+import {Server as HttpServer} from 'node:http';
 
 import {ObjectManagers} from './model/ObjectManagers';
 import {Logger} from './Logger';

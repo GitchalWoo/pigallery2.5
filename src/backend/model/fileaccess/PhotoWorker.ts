@@ -2,8 +2,8 @@ const sharp = require('sharp') as typeof import('sharp');
 import {Metadata, Sharp, SharpOptions} from 'sharp';
 import {Logger} from '../../Logger';
 import {FFmpegCommand, FfprobeData, FFmpegFactory} from '../FFmpegFactory';
-import {promises as fsp} from 'fs';
-import * as path from 'path';
+import {promises as fsp} from 'node:fs';
+import * as path from 'node:path';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore
 import * as exifr from 'exifr';

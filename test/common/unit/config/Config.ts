@@ -2,8 +2,8 @@ import {expect} from 'chai';
 import {ConfigClassBuilder} from 'typeconfig/node';
 import {ExtensionConfigWrapper} from '../../../../src/backend/model/extension/ExtensionConfigWrapper';
 import {TestHelper} from '../../../TestHelper';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 
 describe('Config', () => {
