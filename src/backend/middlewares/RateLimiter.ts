@@ -36,7 +36,7 @@ export class RateLimiter {
         ip: false,
       },
       skip: (req: Request): boolean => {
-        if (process.env.DISABLE_RATE_LIMITING === 'true') {
+        if (process.env['DISABLE_RATE_LIMITING'] === 'true') {
           return true;
         }
         if (options.skipAuthenticated) {

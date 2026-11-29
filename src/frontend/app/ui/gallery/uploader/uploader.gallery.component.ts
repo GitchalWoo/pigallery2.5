@@ -15,7 +15,7 @@ import {UploaderService} from './uploader.service';
 })
 export class UploaderComponent {
   public readonly Date = Date;
-  @Input() isUploadOver: boolean;
+  @Input() isUploadOver!: boolean;
   public showDetails = false;
 
   public readonly overallProgress = computed(() => {

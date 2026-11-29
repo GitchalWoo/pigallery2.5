@@ -3,7 +3,9 @@ import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ObjectManagers} from '../../model/ObjectManagers';
 import {Utils} from '../../../common/Utils';
 
-import {UserRoles} from '../../../common/entities/UserDTO';
+import {UserDTO, UserRoles} from '../../../common/entities/UserDTO';
+import type {UserSettingsDTO} from '../../../common/entities/UserSettingsDTO';
+import {RequestSession} from '../RequestSession';
 
 export class UserMWs {
   public static requireAccount(req: Request, _res: Response, next: NextFunction): void {
@@ -17,7 +19,7 @@ export class UserMWs {
     // HTML selects submit their enum keys as strings.
     const role = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
     if (typeof role === 'number' && Number.isInteger(role) &&
-        role >= UserRoles.Guest && role <= UserRoles.Developer && role <= req.session?.context?.user?.role) {
+        role >= Number(UserRoles.Guest) && role <= Number(UserRoles.Developer) && role <= Number(req.session?.context?.user?.role ?? 0)) {
       return role;
     }
     return null;
@@ -28,14 +30,11 @@ export class UserMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (
-      typeof req.body === 'undefined' ||
-      typeof req.body.newUser === 'undefined'
-    ) {
+    const user = (req.body as { newUser?: UserDTO } | undefined)?.newUser;
+    if (typeof user === 'undefined') {
       return next();
     }
 
-    const user = req.body.newUser;
     const role = UserMWs.grantableRole(req, user?.role);
     if (role === null || user.id != null || Array.isArray(user)) {
       return next(new ErrorDTO(ErrorCodes.USER_CREATION_ERROR, 'Invalid user or role above your own.'));
@@ -55,7 +54,7 @@ export class UserMWs {
   ): Promise<void> {
     if (
       typeof req.params === 'undefined' ||
-      typeof req.params.id === 'undefined'
+      typeof req.params['id'] === 'undefined'
     ) {
       return next();
     }
@@ -63,7 +62,7 @@ export class UserMWs {
     try {
       // the sessions of the deleted user end on their next request (see AuthenticationMWs.authenticate)
       await ObjectManagers.getInstance().UserManager.deleteUser(
-        parseInt(req.params.id as string, 10), req.session.context.user.role
+        parseInt(req.params['id'] as string, 10), RequestSession.getContext(req).user.role
       );
       return next();
     } catch (err) {
@@ -78,21 +77,20 @@ export class UserMWs {
   ): Promise<void> {
     if (
       typeof req.params === 'undefined' ||
-      typeof req.params.id === 'undefined' ||
-      typeof req.body === 'undefined' ||
-      typeof req.body.newRole === 'undefined'
+      typeof req.params['id'] === 'undefined' ||
+      typeof (req.body as { newRole?: unknown } | undefined)?.newRole === 'undefined'
     ) {
       return next();
     }
 
-    const role = UserMWs.grantableRole(req, req.body.newRole);
+    const role = UserMWs.grantableRole(req, (req.body as { newRole: unknown }).newRole);
     if (role === null) {
       return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid role or role above your own.'));
     }
     try {
       await ObjectManagers.getInstance().UserManager.changeRole(
-        parseInt(req.params.id as string, 10),
-        role, req.session.context.user.role
+        parseInt(req.params['id'] as string, 10),
+        role, RequestSession.getContext(req).user.role
       );
       return next();
     } catch (err) {
@@ -107,17 +105,17 @@ export class UserMWs {
   ): Promise<void> {
     if (
       typeof req.params === 'undefined' ||
-      typeof req.params.id === 'undefined' ||
-      typeof req.body === 'undefined' ||
-      typeof req.body.settings === 'undefined'
+      typeof req.params['id'] === 'undefined' ||
+      typeof (req.body as { settings?: UserSettingsDTO } | undefined)?.settings === 'undefined'
     ) {
       return next();
     }
+    const settings = (req.body as { settings: UserSettingsDTO }).settings;
 
     try {
       const updatedUser = await ObjectManagers.getInstance().UserManager.updateSettings(
-        parseInt(req.params.id as string, 10),
-        req.body.settings, req.session.context.user.role
+        parseInt(req.params['id'] as string, 10),
+        settings, RequestSession.getContext(req).user.role
       );
       if (req.session?.context?.user?.id === updatedUser.id) {
         //clean up after a change
@@ -131,7 +129,7 @@ export class UserMWs {
 
   public static async unlinkOidc(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      await ObjectManagers.getInstance().UserManager.unlinkOidc(Number(req.params.id), req.session.context.user.role);
+      await ObjectManagers.getInstance().UserManager.unlinkOidc(Number(req.params['id']), RequestSession.getContext(req).user.role);
       return next();
     } catch (err) {
       return next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Could not unlink OIDC identity', err));

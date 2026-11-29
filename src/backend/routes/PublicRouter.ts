@@ -1,6 +1,6 @@
 import {PRISM_THEME} from '../../common/config/public/PrismTheme';
 import {Express, NextFunction, Request, Response} from 'express';
-import * as path from 'path';
+import * as path from 'node:path';
 import * as ejs from 'ejs';
 import {promises as fs, type Stats} from 'node:fs';
 import {randomBytes} from 'node:crypto';
@@ -8,7 +8,7 @@ import {Config} from '../../common/config/private/Config';
 import {ProjectPath} from '../ProjectPath';
 import {AuthenticationMWs} from '../middlewares/user/AuthenticationMWs';
 import {CookieNames} from '../../common/CookieNames';
-import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, getErrorCode, errorMessage} from '../../common/entities/Error';
 import {UserDTO} from '../../common/entities/UserDTO';
 import {ServerTimeEntry} from '../middlewares/ServerTimingMWs';
 import {QueryParams} from '../../common/QueryParams';
@@ -24,12 +24,12 @@ declare global {
     interface Request {
       locale?: string;
       localePath?: string;
-      tpl?: Record<string, any>;
+      tpl?: Record<string, unknown>;
       timing?: Record<string, ServerTimeEntry>;
     }
 
     interface Response {
-      tpl?: Record<string, any>;
+      tpl?: Record<string, unknown>;
     }
     interface Locals {
       pageUser?: UserDTO;
@@ -46,15 +46,12 @@ export class PublicRouter {
   public static route(app: Express): void {
     const setLocale = (req: Request, res: Response, next: NextFunction) => {
       let selectedLocale = req.locale;
-      if (req.cookies && req.cookies[CookieNames.lang]) {
-        if (
-          Config.Server.languages.indexOf(req.cookies[CookieNames.lang]) !== -1
-        ) {
-          selectedLocale = req.cookies[CookieNames.lang];
-        }
+      const language: unknown = req.cookies?.[CookieNames.lang];
+      if (typeof language === 'string' && (Config.Server.languages ?? []).includes(language)) {
+        selectedLocale = language;
       }
       if (!selectedLocale) {
-        const match = typeof req.acceptsLanguages === 'function' ? req.acceptsLanguages(Config.Server.languages) : 'en';
+        const match = typeof req.acceptsLanguages === 'function' ? req.acceptsLanguages(Config.Server.languages ?? []) : 'en';
         selectedLocale = (typeof match === 'string' && match) ? match : 'en';
       }
       res.cookie(CookieNames.lang, selectedLocale);
@@ -65,7 +62,7 @@ export class PublicRouter {
     // index.html should not be cached as it contains template that can change
     const renderIndex = async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const filename = path.join(ProjectPath.FrontendFolder, req.localePath, 'index.html');
+        const filename = path.join(ProjectPath.FrontendFolder, req.localePath ?? 'en', 'index.html');
         const template = await fs.readFile(filename, 'utf8');
         const nonce = randomBytes(24).toString('base64');
         // Angular copies the marker to the scripts and styles it emits. Replace it before interpolating data.
@@ -77,14 +74,14 @@ export class PublicRouter {
         res.set('Cache-Control', 'private, no-store');
         res.send(html);
       } catch (err) {
-        next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, err.message));
+        next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, errorMessage(err)));
       }
     };
 
     // /<locale>/<page> links (e.g. from the language menu) set the language, then open the same page
     const redirectToLocalePage = (req: Request, res: Response, next: NextFunction) => {
       const locale = req.params['locale'] as string;
-      if (Config.Server.languages.indexOf(locale) === -1) {
+      if ((Config.Server.languages ?? []).indexOf(locale) === -1) {
         return next();
       }
       res.cookie(CookieNames.lang, locale);
@@ -106,7 +103,7 @@ export class PublicRouter {
     const addTPl = (req: Request, res: Response, next: NextFunction) => {
       res.tpl = {};
       const user = res.locals.pageUser;
-      res.tpl.user = user ? {
+      res.tpl['user'] = user ? {
         id: user.id,
         name: user.name,
         role: user.role,
@@ -123,13 +120,13 @@ export class PublicRouter {
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#039;');
-      res.tpl.Config = confCopy;
-      res.tpl.baseHref = Config.Server.getAppUrl();
-      res.tpl.customHTMLHead = Config.Server.customHTMLHead;
+      res.tpl['Config'] = confCopy;
+      res.tpl['baseHref'] = Config.Server.getAppUrl();
+      res.tpl['customHTMLHead'] = Config.Server.customHTMLHead;
       const selectedTheme = Config.Gallery.Themes.availableThemes.find(th => th.name === Config.Gallery.Themes.selectedTheme)?.theme ?? (Config.Gallery.Themes.selectedTheme === 'prism' ? PRISM_THEME : '');
-      res.tpl.usedTheme = Config.Gallery.Themes.enabled ? selectedTheme : '';
+      res.tpl['usedTheme'] = Config.Gallery.Themes.enabled ? selectedTheme : '';
 
-      res.tpl.UIExtensionConfigs = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
+      res.tpl['UIExtensionConfigs'] = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
 
       return CSRFProtection.issueToken(req, res, next);
     };
@@ -175,7 +172,7 @@ export class PublicRouter {
       });
     });
 
-    const getIcon = (theme: 'auto' | string | null = null, paddingPercent = 0, size?: number): string => {
+    const getIcon = (theme: string | null = null, paddingPercent = 0, size?: number): string => {
       const vBs = (Config.Server.svgIcon.viewBox || '').split(' ').slice(0, 4).map(s => parseFloat(s));
       vBs[0] = vBs[0] || 0;
       vBs[1] = vBs[1] || 0;
@@ -353,11 +350,12 @@ export class PublicRouter {
         let file: string;
         let stat: Stats;
         try {
-          const base = path.join(ProjectPath.FrontendFolder, req.localePath, subDir);
-          file = await SafePath.resolveExisting(base, req.params.file as string);
+          const base = path.join(ProjectPath.FrontendFolder, req.localePath ?? 'en', subDir);
+          file = await SafePath.resolveExisting(base, req.params['file'] as string);
           stat = await fs.stat(file);
         } catch (err) {
-          if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {
+          const code = getErrorCode(err);
+          if (code === 'ENOENT' || code === 'ENOTDIR') {
             return subDir ? res.sendStatus(404) : next();
           }
           return res.sendStatus(403);
@@ -373,7 +371,7 @@ export class PublicRouter {
           lastModified: false,
           headers: {
             'Cache-Control': 'no-cache',
-            'ETag': PublicRouter.localeETag(req.localePath, stat),
+            'ETag': PublicRouter.localeETag(req.localePath ?? 'en', stat),
           },
           dotfiles: 'allow',
         });
@@ -399,7 +397,7 @@ export class PublicRouter {
         if (isApiPath(req.path)) {
           return next('route');
         }
-        const rest = req.params.rest;
+        const rest = req.params['rest'];
         const page = Array.isArray(rest) ? rest.join('/') : rest || '';
         if (/^assets(?:\/|$)/i.test(page) || path.posix.extname(page)) {
           return res.sendStatus(404);

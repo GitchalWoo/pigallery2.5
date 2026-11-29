@@ -1,4 +1,5 @@
 import {NextFunction, Request, Response} from 'express';
+import type {LoginCredential} from '../../../common/entities/LoginCredential';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {UserRoles,} from '../../../common/entities/UserDTO';
 import {ObjectManagers} from '../../model/ObjectManagers';
@@ -6,7 +7,7 @@ import {Config} from '../../../common/config/private/Config';
 import {PasswordHelper} from '../../model/PasswordHelper';
 import {Utils} from '../../../common/Utils';
 import {QueryParams} from '../../../common/QueryParams';
-import * as path from 'path';
+import * as path from 'node:path';
 import {Logger} from '../../Logger';
 import {SessionUser, SessionContext} from '../../model/SessionContext';
 import {SafePath} from '../../model/fileaccess/SafePath';
@@ -16,6 +17,7 @@ import {Brackets} from 'typeorm';
 import {DirectoryAccess, DirectoryAccessTypes} from '../../model/DirectoryAccess';
 import {CSRFProtection} from '../CSRFProtection';
 import {CustomHeaders} from '../../../common/CustomHeaders';
+import {RequestSession} from '../RequestSession';
 
 const LOG_TAG = 'AuthenticationMWs';
 
@@ -57,7 +59,7 @@ export class AuthenticationMWs {
   ): Promise<void> {
     try {
       if (await AuthenticationMWs.restoreSession(req) || await AuthenticationMWs.establishContext(req)) {
-        res.locals.pageUser = req.session.context.user;
+        res.locals.pageUser = RequestSession.getContext(req).user;
       }
     } catch {
       // Render without an unverified identity and keep the signed session for a retry.
@@ -141,7 +143,7 @@ export class AuthenticationMWs {
       res: Response,
       next: NextFunction
     ): void {
-      let val: any = req.params[paramName];
+      let val = req.params[paramName];
       if (Array.isArray(val)) {
         val = val.join('/');
       }
@@ -176,7 +178,7 @@ export class AuthenticationMWs {
       try {
         const p: string = req.params[paramName] as string;
 
-        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMetaFile(req.session.context, p)) {
+        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMetaFile(RequestSession.getContext(req), p)) {
           res.sendStatus(404); // same as not existing
           return;
         }
@@ -242,7 +244,7 @@ export class AuthenticationMWs {
       try {
         const mediaRelPath: string = req.params[paramName] as string;
 
-        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMedia(req.session.context, mediaRelPath)) {
+        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMedia(RequestSession.getContext(req), mediaRelPath)) {
           res.sendStatus(404); // same as a not existing media, so it can't be used to probe paths
           return;
         }
@@ -295,7 +297,8 @@ export class AuthenticationMWs {
     }
 
     try {
-      const password = (req.body ? req.body.password : null) || null;
+      const body = req.body as { password?: string } | undefined;
+      const password = (body ? body.password : null) || null;
       const sharingKey: string =
         (req.query[QueryParams.gallery.sharingKey_query] as string) ||
         (req.params[QueryParams.gallery.sharingKey_params] as string);
@@ -349,13 +352,13 @@ export class AuthenticationMWs {
     AuthenticationMWs.warnIfBehindUntrustedProxy(req);
 
     // not enough parameters
+    const loginCredential = (req.body as { loginCredential?: Partial<LoginCredential> } | undefined)?.loginCredential;
     if (
-      typeof req.body === 'undefined' ||
-      typeof req.body.loginCredential === 'undefined' ||
-      typeof req.body.loginCredential.username !== 'string' ||
-      typeof req.body.loginCredential.password !== 'string' ||
-      req.body.loginCredential.username.length === 0 ||
-      req.body.loginCredential.password.length === 0
+      typeof loginCredential === 'undefined' ||
+      typeof loginCredential.username !== 'string' ||
+      typeof loginCredential.password !== 'string' ||
+      loginCredential.username.length === 0 ||
+      loginCredential.password.length === 0
     ) {
       AuthenticationMWs.logFailedLogin(req, 'no user or password provided');
       return next(
@@ -368,13 +371,16 @@ export class AuthenticationMWs {
     try {
       // let's find the user
       const user = await ObjectManagers.getInstance().UserManager.findOne({
-        name: req.body.loginCredential.username,
-        password: req.body.loginCredential.password,
+        name: loginCredential.username,
+        password: loginCredential.password,
       });
-      await AuthenticationMWs.startSession(req, user, req.body.loginCredential.rememberMe);
+      if (!user) {
+        throw new Error('No entry found');
+      }
+      await AuthenticationMWs.startSession(req, user, loginCredential.rememberMe);
       return next();
     } catch (err) {
-      AuthenticationMWs.logFailedLogin(req, 'for user:' + JSON.stringify(req.body.loginCredential.username)
+      AuthenticationMWs.logFailedLogin(req, 'for user:' + JSON.stringify(loginCredential.username)
         + ', bad password');
       return next(
         new ErrorDTO(
@@ -470,7 +476,7 @@ export class AuthenticationMWs {
     const requestedKey = AuthenticationMWs.getSharingKey(req);
     const usedKey = context?.user?.usedSharingKey;
     const differentShare = usedKey && typeof requestedKey === 'string' && requestedKey && requestedKey !== usedKey;
-    if (!context?.user || differentShare || !(req.session.expires > Date.now()) || !req.session.stamp ||
+    if (!context?.user || differentShare || !((req.session.expires ?? 0) > Date.now()) || !req.session.stamp ||
       req.session.stamp !== await ObjectManagers.getInstance().SessionManager.getSessionStamp(context.user)) {
       AuthenticationMWs.clearSession(req);
       return false;
@@ -513,7 +519,7 @@ export class AuthenticationMWs {
       (req.params?.[QueryParams.gallery.sharingKey_params] as string);
   }
 
-  private static async getSharingUser(req: Request): Promise<SessionUser> {
+  private static async getSharingUser(req: Request): Promise<SessionUser | null> {
     if (
       Config.Sharing.enabled === false || !(typeof AuthenticationMWs.getSharingKey(req) === 'string' && AuthenticationMWs.getSharingKey(req) !== '')
     ) {

@@ -49,8 +49,8 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
   readonly extraQueryParams = input<Params | ((media: MediaDTO) => Params)>({});
   fadeIn = false;
 
-  @ViewChild('img', {static: false}) imageRef: ElementRef;
-  @ViewChild('photoContainer', {static: true}) container: ElementRef;
+  @ViewChild('img', {static: false}) imageRef!: ElementRef;
+  @ViewChild('photoContainer', {static: true}) container!: ElementRef;
 
   readonly lightboxLink = computed(() => {
     const media = this.gridMedia().media;
@@ -71,21 +71,21 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
     };
   });
 
-  thumbnail: Thumbnail;
-  keywords: { value: string; type: SearchQueryTypes }[] = null;
+  thumbnail!: Thumbnail; // set by ngOnInit()
+  keywords: { value: string; type: SearchQueryTypes }[] | null = null;
   infoBarVisible = false;
-  animationTimer: number = null;
+  animationTimer: number | null = null;
 
   readonly SearchQueryTypes: typeof SearchQueryTypes = SearchQueryTypes;
   searchEnabled = true;
 
-  wasInView: boolean = null;
+  wasInView: boolean | null = null;
   loaded = false;
   imageError = false;
   private destroyed = false;
   private requestedSrc: string | null = null;
   private loadVersion = 0;
-  public mediaButtons: IClientMediaButtonConfigWithBaseApiPath[];
+  public mediaButtons: IClientMediaButtonConfigWithBaseApiPath[] = [];
 
   get hasError(): boolean {
     return (this.thumbnail?.Error && !this.loaded) || this.imageError;
@@ -110,14 +110,15 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
     if (Config.Gallery.captionFirstNaming === false) {
       return gm.media.name;
     }
-    if ((gm.media as PhotoDTO).metadata.caption) {
-      if ((gm.media as PhotoDTO).metadata.caption.length > 20) {
+    const caption = (gm.media as PhotoDTO).metadata.caption;
+    if (caption) {
+      if (caption.length > 20) {
         return (
-          (gm.media as PhotoDTO).metadata.caption.substring(0, 17) +
+          caption.substring(0, 17) +
           '...'
         );
       }
-      return (gm.media as PhotoDTO).metadata.caption;
+      return caption;
     }
     return gm.media.name;
   }
@@ -131,10 +132,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
     this.extensionService.UIExtensionConfig.forEach(config => {
       if (config.mediaButtons) {
         const buttons: IClientMediaButtonConfigWithBaseApiPath[] = Utils.clone(config.mediaButtons)
-          .map((b: IClientMediaButtonConfigWithBaseApiPath) => {
-            b.extensionBasePath = config.extensionBasePath;
-            return b;
-          });
+          .map(button => ({...button, extensionBasePath: config.extensionBasePath}));
 
         allButtons.push(...buttons);
       }
@@ -167,13 +165,13 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
     return filters.every(filter => {
       // Get the value from metadata using the field path (e.g., 'rating' or 'size.width')
       const fieldParts = filter.field.split('.');
-      let fieldValue: any = metadata;
+      let fieldValue: unknown = metadata;
 
       for (const part of fieldParts) {
         if (fieldValue === undefined || fieldValue === null) {
           break;
         }
-        fieldValue = fieldValue[part];
+        fieldValue = (fieldValue as Record<string, unknown>)[part];
       }
 
       if (fieldValue === undefined || fieldValue === null) {
@@ -183,9 +181,9 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
       // Compare based on comparator
       switch (filter.comparator) {
         case '>=':
-          return fieldValue >= filter.value;
+          return (fieldValue as string | number) >= filter.value;
         case '<=':
-          return fieldValue <= filter.value;
+          return (fieldValue as string | number) <= filter.value;
         case '==':
           return fieldValue == filter.value; // Use == for loose equality
         case 'contains':
@@ -379,13 +377,14 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
 
   getPositionText(): string {
     const gm = this.gridMedia();
-    if (!gm || !gm.isPhoto() || !(gm.media as PhotoDTO).metadata.positionData) {
+    const positionData = gm?.isPhoto() ? (gm.media as PhotoDTO).metadata.positionData : undefined;
+    if (!positionData) {
       return '';
     }
     return ( //not much space in the gridview, so we only deliver city, or state or country
-      (gm.media as PhotoDTO).metadata.positionData.city ||
-      (gm.media as PhotoDTO).metadata.positionData.state ||
-      (gm.media as PhotoDTO).metadata.positionData.country || ''
+      positionData.city ||
+      positionData.state ||
+      positionData.country || ''
     ).trim();
   }
 

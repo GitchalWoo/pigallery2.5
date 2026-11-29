@@ -17,7 +17,7 @@ export class TimeStampDatePickerComponent {
   @Output() timestampChange = new EventEmitter<number>();
 
   date: Date = new Date();
-  @Input() name: string;
+  @Input() name!: string;
 
   @Input()
   public get timestamp(): number {

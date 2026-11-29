@@ -1,8 +1,8 @@
 import {Config} from '../common/config/private/Config';
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import * as _http from 'http';
-import {Server as HttpServer} from 'http';
+import * as _http from 'node:http';
+import {Server as HttpServer} from 'node:http';
 
 import {ObjectManagers} from './model/ObjectManagers';
 import {Logger} from './Logger';
@@ -29,10 +29,11 @@ const LOG_TAG = '[server]';
 
 export class Server {
   public onStarted = new Event<void>();
-  public app: express.Express;
-  private server: HttpServer;
+  // set by init()
+  public app!: express.Express;
+  private server!: HttpServer;
 
-  public static instance: Server = null;
+  public static instance: Server | null = null;
 
   public static getInstance(): Server {
     if (!this.instance) {
@@ -42,7 +43,7 @@ export class Server {
   }
 
   constructor(listen = true) {
-    if (!(process.env.NODE_ENV === 'production')) {
+    if (!(process.env['NODE_ENV'] === 'production')) {
       Logger.info(
         LOG_TAG,
         'Running in DEBUG mode, set env variable NODE_ENV=production to disable '
@@ -72,7 +73,7 @@ export class Server {
         ':'
     );
     const SENSITIVE_CONFIG_KEY = /(password|secret|token|credential|cookieSecret)/i;
-    Logger.verbose(LOG_TAG, () => JSON.stringify(Config.toJSON({attachDescription: false}), (k, v) => {
+    Logger.verbose(LOG_TAG, () => JSON.stringify(Config.toJSON({attachDescription: false}), (k: string, v: unknown) => {
       if (typeof k === 'string' && SENSITIVE_CONFIG_KEY.test(k) && typeof v === 'string' && v.length > 0) {
         return '***REDACTED***';
       }
@@ -119,11 +120,11 @@ export class Server {
       // no upload is running yet: whatever is in the upload temp folder was left behind by a previous run
       await UploadManager.removeStaleTempFiles();
     } catch (err) {
-      Logger.warn(LOG_TAG, 'Could not remove the stale upload temp files: ' + err);
+      Logger.warn(LOG_TAG, 'Could not remove the stale upload temp files: ' + String(err));
     }
 
     this.app.use((req, res, next) => {
-      const match = req.acceptsLanguages(Config.Server.languages);
+      const match = req.acceptsLanguages(Config.Server.languages ?? []);
       req.locale = (typeof match === 'string' && match) ? match : 'en';
       next();
     });
@@ -173,13 +174,7 @@ export class Server {
    *
    * Event listener for HTTP server "error" event.
    */
-  private onError = (error: {
-    errno?: number,
-    code?: string,
-    path?: string,
-    syscall?: string,
-    stack?: string
-  }) => {
+  private onError = (error: NodeJS.ErrnoException) => {
     if (error.syscall !== 'listen') {
       Logger.error(LOG_TAG, 'Server error', error);
       throw error;
@@ -208,7 +203,7 @@ export class Server {
   private onListening = () => {
     const addr = this.server.address();
     const bind =
-      typeof addr === 'string' ? 'pipe ' + addr : 'port ' + addr.port;
+      typeof addr === 'string' ? 'pipe ' + addr : 'port ' + addr?.port;
     Logger.info(LOG_TAG, 'Listening on ' + bind);
     this.onStarted.trigger();
   };

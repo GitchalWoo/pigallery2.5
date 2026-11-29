@@ -28,7 +28,7 @@ describe('UploaderService', () => {
   const uploadConfig = {...Config.Upload};
 
   const file = (name: string, content = 'image'): File => new File([content], name);
-  const item = (name: string): UploadProgress => service.uploadProgress.find((i) => i.name === name);
+  const item = (name: string): UploadProgress => service.uploadProgress.find((i) => i.name === name)!;
   const sentNames = (): string[] => network.requests.map((r) => (r.data.get('files') as File).name);
   const respond = (index: number, body: unknown): void => {
     network.requests[index].subject.next({type: HttpEventType.Response, body});
@@ -137,7 +137,7 @@ describe('UploaderService', () => {
     expect(item('beach.jpg').onRetry).toBeDefined();
     expect(notification.error).toHaveBeenCalledTimes(1);
 
-    item('beach.jpg').onRetry();
+    item('beach.jpg').onRetry!();
     expect(network.requests.length).toBe(2);
     expect(item('beach.jpg')).toEqual(expect.objectContaining({status: 'uploading', error: undefined, onRetry: undefined}));
 

@@ -1,6 +1,6 @@
 import {Config} from '../../../../src/common/config/private/Config';
 import {Server} from '../../../../src/backend/server';
-import * as path from 'path';
+import * as path from 'node:path';
 import * as chai from 'chai';
 import {expect} from 'chai';
 import {SuperAgentStatic} from 'superagent';
@@ -14,11 +14,11 @@ import {UserRoles} from '../../../../src/common/entities/UserDTO';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {SearchQueryUtils} from '../../../../src/common/SearchQueryUtils';
 import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 import {mock} from 'node:test';
 import {Logger} from '../../../../src/backend/Logger';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 chai.should();
 chai.use(chaiHttp);
 
@@ -409,7 +409,7 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
 
     const fileName = (res: any): string => {
       const encoded = /filename\*=UTF-8''([^;]+)/.exec(res.headers['content-disposition']);
-      return encoded ? decodeURIComponent(encoded[1]) : /filename="?([^";]+)"?/.exec(res.headers['content-disposition'])[1];
+      return encoded ? decodeURIComponent(encoded[1]) : /filename="?([^";]+)"?/.exec(res.headers['content-disposition'])![1];
     };
 
     it('should name the zip of the root folder after the gallery', async () => {

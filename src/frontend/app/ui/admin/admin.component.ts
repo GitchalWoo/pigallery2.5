@@ -43,9 +43,9 @@ import { ScheduledJobsService } from '../settings/scheduled-jobs.service';
 ]
 })
 export class AdminComponent implements OnInit, AfterViewInit {
-  @ViewChildren('setting') settingsComponents: QueryList<ISettingsComponent>;
+  @ViewChildren('setting') settingsComponents!: QueryList<ISettingsComponent>;
   @ViewChildren('setting', {read: ElementRef})
-  settingsComponentsElemRef: QueryList<ElementRef>;
+  settingsComponentsElemRef!: QueryList<ElementRef>;
   contents: ISettingsComponent[] = [];
   configPriorities: { key: number; value: string; }[];
   configStyles: { key: number; value: string; }[];
@@ -63,7 +63,7 @@ export class AdminComponent implements OnInit, AfterViewInit {
     this.configPriorities = enumToTranslatedArray(ConfigPriority);
     this.configStyles = enumToTranslatedArray(ConfigStyle);
     const wc = WebConfigClassBuilder.attachPrivateInterface(new WebConfig());
-    this.configPaths = Object.keys(wc.State)
+    this.configPaths = Object.keys(wc.State as object)
         .filter(s => !wc.__state[s].volatile);
   }
 

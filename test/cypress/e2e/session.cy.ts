@@ -7,12 +7,12 @@ const loginWith = (username: string, password: string): void => {
   cy.get('.col-sm-12 > .btn').click();
 };
 
-const apiAsAdmin = (method: string, url: string, body: unknown): Cypress.Chainable<Cypress.Response<unknown>> =>
+const apiAsAdmin = (method: string, url: string, body: Cypress.RequestOptions['body']): Cypress.Chainable<Cypress.Response<unknown>> =>
   cy.request({method: 'POST', url: '/pgapi/user/login', body: {loginCredential: {username: 'admin', password: 'admin'}}})
     .then(() => cy.getCookie('pigallery2-csrf-token'))
     .then((csrf) => cy.request({
       method, url, body, failOnStatusCode: false,
-      headers: {'X-CSRF-TOKEN': csrf.value}
+      headers: {'X-CSRF-TOKEN': csrf!.value}
     }));
 
 const endSession = (attempt = 0): void => {
@@ -44,7 +44,7 @@ describe('Session', () => {
     cy.visit('/login?returnUrl=%2F%2Fevil.example%2Fx');
     loginWith('admin', 'admin');
     cy.location('pathname').should('include', '/gallery');
-    cy.location('host').should('eq', new URL(Cypress.config('baseUrl')).host);
+    cy.location('host').should('eq', new URL(Cypress.config('baseUrl')!).host);
   });
 
   it('clears the password after a wrong one', () => {

@@ -73,12 +73,12 @@ describe('Shell, settings and installed app', () => {
   it('uses the active shell color and declares valid phone install metadata', () => {
     cy.viewport(390, 700);
     cy.document().should(document => {
-      const background = document.defaultView.getComputedStyle(document.body).backgroundColor;
-      expect(document.querySelector('meta[name="theme-color"]').getAttribute('content')).to.equal(background);
-      expect(document.querySelector('link[rel="apple-touch-icon"]').getAttribute('href')).to.equal('icon_180.png');
+      const background = document.defaultView!.getComputedStyle(document.body).backgroundColor;
+      expect(document.querySelector('meta[name="theme-color"]')!.getAttribute('content')).to.equal(background);
+      expect(document.querySelector('link[rel="apple-touch-icon"]')!.getAttribute('href')).to.equal('icon_180.png');
     });
     cy.request('/manifest.json').then(({body}) => {
-      const manifest = typeof body === 'string' ? JSON.parse(body) : body;
+      const manifest: {icons: {sizes: string}[]} = typeof body === 'string' ? JSON.parse(body) : body;
       expect(manifest).to.include({id: '/', scope: '/', start_url: '/', display: 'standalone'});
       expect(manifest.icons.map(icon => icon.sizes)).to.include.members(['192x192', '512x512']);
     });

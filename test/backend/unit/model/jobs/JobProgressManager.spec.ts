@@ -78,7 +78,7 @@ describe('JobProgressManager', () => {
       mock.timers.enable({apis: ['setTimeout']});
       const manager = new JobProgressManager();
       const job = new JobProgress('Index gallery', 'index', '[Test]');
-      let finishWrite: () => void;
+      let finishWrite!: () => void;
       const realWriteFile = fs.writeFile;
       let written = false;
       mock.method(fs, 'writeFile', async (...args: Parameters<typeof fs.writeFile>) => {

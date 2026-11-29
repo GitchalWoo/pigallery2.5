@@ -63,19 +63,17 @@ export class QueryService {
     }
     if (Config.Sharing.enabled === true) {
       if (this.shareService.isSharing()) {
-        query[QueryParams.gallery.sharingKey_query] =
-          this.shareService.getSharingKey();
+        query[QueryParams.gallery.sharingKey_query] = this.shareService.getSharingKey()!; // set while sharing
       }
     }
     return query;
   }
 
-  getParamsForDirs(directory: ParentDirectoryDTO | SubDirectoryDTO): Record<string, any> {
-    const params: Record<string, any> = {};
+  getParamsForDirs(directory: ParentDirectoryDTO | SubDirectoryDTO): Record<string, string | number> {
+    const params: Record<string, string | number> = {};
     if (Config.Sharing.enabled === true) {
       if (this.shareService.isSharing()) {
-        params[QueryParams.gallery.sharingKey_query] =
-          this.shareService.getSharingKey();
+        params[QueryParams.gallery.sharingKey_query] = this.shareService.getSharingKey()!; // set while sharing
       }
     }
     if (

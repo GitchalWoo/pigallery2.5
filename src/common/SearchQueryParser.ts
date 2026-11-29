@@ -110,7 +110,7 @@ export class SearchQueryParser {
     return text;
   }
 
-  public static stringifyDate(time: number): string {
+  public static stringifyDate(time?: number): string | null {
     if (!time) {
       return null;
     }
@@ -270,13 +270,10 @@ export class SearchQueryParser {
         } as SearchListQuery;
       }
     }
-    if (
-      str.startsWith(this.keywords.someOf + ':') ||
-      new RegExp('^\\d*-' + this.keywords.NSomeOf + ':').test(str)
-    ) {
-      const prefix = str.startsWith(this.keywords.someOf + ':')
-        ? this.keywords.someOf + ':'
-        : new RegExp('^\\d*-' + this.keywords.NSomeOf + ':').exec(str)[0];
+    const someOfPrefix = this.keywords.someOf + ':';
+    const numberedSomeOf = new RegExp('^\\d*-' + this.keywords.NSomeOf + ':').exec(str);
+    const prefix = str.startsWith(someOfPrefix) ? someOfPrefix : numberedSomeOf?.[0];
+    if (prefix !== undefined) {
       let tmpList: SearchQueryDTO | SearchQueryDTO[] = this.parse(str.slice(prefix.length + 1, -1), false); // trim brackets
 
       const unfoldList = (q: SearchListQuery): SearchQueryDTO[] => {
@@ -294,8 +291,8 @@ export class SearchQueryParser {
         type: SearchQueryTypes.SOME_OF,
         list: tmpList,
       } as SomeOfSearchQuery;
-      if (new RegExp('^\\d*-' + this.keywords.NSomeOf + ':').test(str)) {
-        ret.min = parseInt(new RegExp(/^\d*/).exec(str)[0], 10);
+      if (numberedSomeOf) {
+        ret.min = parseInt(/^\d*/.exec(str)?.[0] ?? '', 10);
       }
       return ret;
     }
@@ -304,7 +301,7 @@ export class SearchQueryParser {
       return s.startsWith(kw + ':') || s.startsWith(kw + '!:');
     };
 
-    const addValueRangeParser = (matcher: string, type: SearchQueryTypes): RangeSearch => {
+    const addValueRangeParser = (matcher: string, type: SearchQueryTypes): RangeSearch | null => {
 
 
       const value =
@@ -454,8 +451,8 @@ export class SearchQueryParser {
       new RegExp('^' + SearchQueryParser.humanToRegexpStr(this.keywords.lastNDays) + '!?:').test(str)) {
 
       const freqStr = str.indexOf('!:') === -1 ? str.slice(str.indexOf(':') + 1) : str.slice(str.indexOf('!:') + 2);
-      let freq: DatePatternFrequency = null;
-      let ago;
+      let freq: DatePatternFrequency | null = null;
+      let ago: number | undefined;
       if (freqStr == this.keywords.every_week) {
         freq = DatePatternFrequency.every_week;
       } else if (freqStr == this.keywords.every_month) {
@@ -485,28 +482,28 @@ export class SearchQueryParser {
             str.startsWith(this.keywords.sameDay + '!:')) && {
             negate: true
           }),
-          ...(!isNaN(ago) && {agoNumber: ago})
+          ...(ago !== undefined && !Number.isNaN(ago) && {agoNumber: ago})
         } as DatePatternSearch;
       }
     }
 
     // parse text search
     const tmp = TextSearchQueryTypes.map((type) => ({
-      key: (this.keywords as never)[SearchQueryTypes[type]] + ':',
+      key: (this.keywords as unknown as Record<string, string>)[SearchQueryTypes[type]] + ':',
       queryTemplate: {type, value: ''} as TextSearch,
     })).concat(
       TextSearchQueryTypes.map((type) => ({
-        key: (this.keywords as never)[SearchQueryTypes[type]] + '!:',
+        key: (this.keywords as unknown as Record<string, string>)[SearchQueryTypes[type]] + '!:',
         queryTemplate: {type, value: '', negate: true} as TextSearch,
       }))
     ).concat(
       TextSearchQueryTypes.map((type) => ({
-        key: (this.keywords as never)[SearchQueryTypes[type]] + '~:',
+        key: (this.keywords as unknown as Record<string, string>)[SearchQueryTypes[type]] + '~:',
         queryTemplate: {type, value: '', matchType: TextSearchQueryMatchTypes.globMatch} as TextSearch,
       }))
     ).concat(
       TextSearchQueryTypes.map((type) => ({
-        key: (this.keywords as never)[SearchQueryTypes[type]] + '!~:',
+        key: (this.keywords as unknown as Record<string, string>)[SearchQueryTypes[type]] + '!~:',
         queryTemplate: {type, value: '', negate: true, matchType: TextSearchQueryMatchTypes.globMatch} as TextSearch,
       }))
     );
@@ -541,7 +538,7 @@ export class SearchQueryParser {
     return {type: SearchQueryTypes.any_text, value: str} as TextSearch;
   }
 
-  public stringify(query: SearchQueryDTO): string {
+  public stringify(query: SearchQueryDTO | null | undefined): string {
     const ret = this.stringifyOneEntry(query);
     if (ret.charAt(0) === '(' && ret.charAt(ret.length - 1) === ')') {
       return ret.slice(1, ret.length - 1);
@@ -549,7 +546,7 @@ export class SearchQueryParser {
     return ret;
   }
 
-  private stringifyOneEntry(query: SearchQueryDTO): string {
+  private stringifyOneEntry(query: SearchQueryDTO | null | undefined): string {
     if (!query || !query.type) {
       return '';
     }
@@ -614,14 +611,16 @@ export class SearchQueryParser {
         if (dq.type == SearchQueryTypes.person_count) {
           kw = this.keywords.personCount;
         }
-        let minStr = '' + dq.min;
-        let maxStr = '' + dq.max;
+        let minStr: string | null = '' + dq.min;
+        let maxStr: string | null = '' + dq.max;
         if (dq.type == SearchQueryTypes.date) {
           minStr = SearchQueryParser.stringifyDate(dq.min);
           maxStr = SearchQueryParser.stringifyDate(dq.max);
         }
 
-        if (isNaN(dq.min) && isNaN(dq.max)) {
+        const hasMin = !Number.isNaN(Number(dq.min));
+        const hasMax = !Number.isNaN(Number(dq.max));
+        if (!hasMin && !hasMax) {
           return '';
         }
         if (dq.min == dq.max) {
@@ -631,7 +630,7 @@ export class SearchQueryParser {
             '=' +
             minStr
           );
-        } else if (!isNaN(dq.min) && !isNaN(dq.max)) {
+        } else if (hasMin && hasMax) {
           return (
             kw +
             negateSign +
@@ -640,7 +639,7 @@ export class SearchQueryParser {
             '..' +
             maxStr
           );
-        } else if (!isNaN(dq.min)) {
+        } else if (hasMin) {
           return (
             kw +
             negateSign +
@@ -733,7 +732,7 @@ export class SearchQueryParser {
           );
         } else {
           return (
-            (this.keywords as never)[SearchQueryTypes[query.type]] +
+            (this.keywords as unknown as Record<string, string>)[SearchQueryTypes[query.type]] +
             op +
             SearchQueryParser.stringifyText(
               (query as TextSearch).value,
@@ -753,7 +752,7 @@ export class SearchQueryParser {
           return '';
         }
         return (
-          (this.keywords as never)[SearchQueryTypes[query.type]] +
+          (this.keywords as unknown as Record<string, string>)[SearchQueryTypes[query.type]] +
           op +
           SearchQueryParser.stringifyText(
             (query as TextSearch).value,

@@ -20,7 +20,7 @@ export class TextSearchMatchingTypes {
     query.matchType = matchTypes[match];
   }
 
-  public static getDescription(type: string, isTextQuery: boolean): string {
+  public static getDescription(type: string, isTextQuery: boolean): string | undefined {
     switch (type) {
       case '=':
         if (isTextQuery) {
@@ -39,5 +39,6 @@ export class TextSearchMatchingTypes {
       case '!glob':
         return $localize`Negative glob match`;
     }
+    return undefined;
   }
 }

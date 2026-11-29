@@ -18,8 +18,8 @@ DBTestHelper.describe()('HTTP security', (db) => {
   const api = () => Config.Server.apiPath;
   const app = () => request.execute(server.Server);
 
-  beforeEach(db.initDB);
-  afterEach(db.clearDB);
+  beforeEach(db!.initDB);
+  afterEach(db!.clearDB);
 
   const start = async (trustProxy = 'false'): Promise<void> => {
     RateLimiter.reset();
@@ -86,7 +86,7 @@ DBTestHelper.describe()('HTTP security', (db) => {
       expect(first.status).to.equal(200);
       expect(first.headers).not.to.have.property(enforced);
       expect(first.headers['cache-control']).to.equal('private, no-store');
-      const nonce = /'nonce-([^']+)'/.exec(first.headers[reportOnly])[1];
+      const nonce = /'nonce-([^']+)'/.exec(first.headers[reportOnly])![1];
       expect(first.text).to.include(`ngcspnonce="${nonce}"`);
       expect(first.text).not.to.include('__PIGALLERY_CSP_NONCE__');
       const tags = [...first.text.matchAll(/<(?:style|script)\b[^>]*>/g)].map(match => match[0]);

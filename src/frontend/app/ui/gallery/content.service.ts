@@ -6,7 +6,7 @@ import {ContentLoaderService} from './contentLoader.service';
 
 @Injectable()
 export class ContentService {
-  public sortedFilteredContent: Observable<GroupedDirectoryContent>;
+  public sortedFilteredContent: Observable<GroupedDirectoryContent | null>;
 
   constructor(
       private contentLoaderService: ContentLoaderService,

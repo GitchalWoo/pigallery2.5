@@ -20,8 +20,8 @@ export interface UserDTO {
   overrideAllowBlockList?: boolean;
   allowQuery?: SearchQueryDTO | null;
   blockQuery?: SearchQueryDTO | null;
-  oidcIssuer?: string;
-  oidcSubject?: string;
+  oidcIssuer?: string | null;
+  oidcSubject?: string | null;
   allowDirectoryList?: DirectorySearch[] | null;
   blockDirectoryList?: DirectorySearch[] | null;
 }

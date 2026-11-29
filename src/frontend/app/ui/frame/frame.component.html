@@ -43,8 +43,8 @@
             }
             @if (link.type === NavigationLinkTypes.search && isCustomLinksAvailable()) {
               <li class="nav-item">
-                <a class="nav-link" [routerLink]="['/search', getSearchParams(link.SearchQuery)]"
-                [class.active]="isSearchActive(link.SearchQuery)">{{ link.name }}</a>
+                <a class="nav-link" [routerLink]="['/search', getSearchParams(link.SearchQuery!)]"
+                [class.active]="isSearchActive(link.SearchQuery!)">{{ link.name }}</a>
               </li>
             }
           }
@@ -71,7 +71,7 @@
             @if (hasSession) {
               <li class="nav-item me-2 ms-2 navbar-text d-xl-block d-none">
                 <span style="white-space: nowrap;">
-                  <ng-icon name="ionPersonOutline" class="me-1"></ng-icon><span>{{ user.value.name }}</span>
+                  <ng-icon name="ionPersonOutline" class="me-1"></ng-icon><span>{{ user.value?.name }}</span>
                 </span>
               </li>
               <li class="nav-item divider-vertical  d-xl-block d-none">
@@ -92,7 +92,7 @@
                   (keydown.enter)="$event.preventDefault(); dropdown.toggle(true)"
                   aria-controls="dropdown-frame-menu" aria-label="Menu" i18n-aria-label>
                   <ng-icon class="align-text-top" size="1.2em" name="ionMenuOutline"></ng-icon>
-                  @if (isAdmin() && notificationCount > 0) {
+                  @if (isAdmin() && (notificationCount ?? 0) > 0) {
                     <span
                     class="navbar-badge badge text-bg-warning">{{ notificationCount }}</span>
                   }
@@ -105,7 +105,7 @@
                     <div style="white-space: nowrap;" class="dropdown-item">
                       @if (hasSession) {
                         <ng-icon name="ionPersonOutline"></ng-icon>
-                        <span>{{ user.value.name }}</span>
+                        <span>{{ user.value?.name }}</span>
                       }
                       <app-language class="navbar-btn d-inline-block float-end"></app-language>
                     </div>
@@ -186,8 +186,8 @@
                     }
                     @if (link.type === NavigationLinkTypes.search  && isCustomLinksAvailable()) {
                       <li class="nav-item d-md-none">
-                        <a class="dropdown-item" [routerLink]="['/search', getSearchParams(link.SearchQuery)]"
-                          [class.active]="isSearchActive(link.SearchQuery)">
+                        <a class="dropdown-item" [routerLink]="['/search', getSearchParams(link.SearchQuery!)]"
+                          [class.active]="isSearchActive(link.SearchQuery!)">
                           <ng-icon name="ionSearchOutline"></ng-icon>
                           <span>{{ link.name }}</span>
                         </a>
@@ -267,7 +267,7 @@
                     <li role="menuitem">
                       <a class="dropdown-item" [routerLink]="['/admin']">
                         <ng-icon name="ionSettingsOutline"></ng-icon>
-                        @if (notificationCount > 0) {
+                        @if ((notificationCount ?? 0) > 0) {
                           <span
                           class="badge rounded-pill position-absolute p-0 text-bg-warning">{{ notificationCount }}</span>
                         }

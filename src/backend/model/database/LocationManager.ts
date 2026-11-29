@@ -3,14 +3,13 @@ import NodeGeocoder from 'node-geocoder';
 import {LocationLookupException} from '../../exceptions/LocationLookupException';
 import {LRU} from '../../../common/Utils';
 import {IObjectManager} from './IObjectManager';
-import {ParentDirectoryDTO} from '../../../common/entities/DirectoryDTO';
 import {Logger} from '../../Logger';
 
 const LOG_TAG = '[LocationManager]';
 
 export class LocationManager implements IObjectManager {
-  // onNewDataVersion only need for TypeScript, otherwise the interface is not implemented.
-  readonly onNewDataVersion: (changedDir?: ParentDirectoryDTO) => Promise<void>;
+  // Only declared so TypeScript sees that the class implements the (otherwise all optional) interface.
+  readonly onNewDataVersion?: IObjectManager['onNewDataVersion'];
   readonly geocoder: NodeGeocoder.Geocoder;
   cache = new LRU<GPSMetadata>(100);
 
@@ -19,7 +18,8 @@ export class LocationManager implements IObjectManager {
   }
 
   async getGPSData(text: string): Promise<GPSMetadata> {
-    if (!this.cache.get(text)) {
+    let gps = this.cache.get(text);
+    if (!gps) {
       let ret: NodeGeocoder.Entry[];
       try {
         ret = await this.geocoder.geocode(text);
@@ -31,12 +31,13 @@ export class LocationManager implements IObjectManager {
       if (ret.length < 1) {
         throw new LocationLookupException('Cannot find location:' + text, text);
       }
-      this.cache.set(text, {
+      gps = {
         latitude: ret[0].latitude,
         longitude: ret[0].longitude,
-      });
+      };
+      this.cache.set(text, gps);
     }
 
-    return this.cache.get(text);
+    return gps;
   }
 }

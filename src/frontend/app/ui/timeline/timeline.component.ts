@@ -75,13 +75,13 @@ export class TimelineComponent implements OnInit, OnDestroy {
   private static readonly LOAD_DELAY_MS = 120;
   private static readonly LOAD_MAX_WAIT_MS = 400;
 
-  @ViewChild(GalleryGridComponent, {static: false}) grid: GalleryGridComponent;
+  @ViewChild(GalleryGridComponent, {static: false}) grid!: GalleryGridComponent;
 
   mediaGroups: MediaGroup[] = [];
   ready = false;
   readonly mediaIdFn = getTimelineMediaId;
   readonly headerMethod = GroupByTypes.Date;
-  currentMonthKey: string = null;
+  currentMonthKey: string | null = null;
   // a photo link has the month of the photo: a reload of it knows where to load it
   readonly photoQueryParams = (media: MediaDTO): Params => ({
     [TimelineComponent.AT_PARAM]: formatTimelineMonth(getTimelineMonth(media, Config.Gallery.ignoreTimestampOffset))
@@ -94,14 +94,14 @@ export class TimelineComponent implements OnInit, OnDestroy {
   // the day of each group (a partly loaded day has two: its media and its grey tiles)
   private groupDays = new Map<MediaGroup, number>();
   private readonly dayNames = new Map<number, string>();
-  private loadTimer: number = null;
-  private loadDeadline: number = null;
-  private scrollFrame: number = null;
+  private loadTimer: number | null = null;
+  private loadDeadline: number | null = null;
+  private scrollFrame: number | null = null;
   private scrubberDragged = false;
   // a month of the URL to scroll to, once its group is laid out
-  private pendingMonth: string = null;
+  private pendingMonth: string | null = null;
   // the month of a photo of the URL that is not loaded yet (from the `at` param)
-  private photoMonth: string = null;
+  private photoMonth: string | null = null;
 
   private readonly run = computed((): TimelineRun | null => {
     this.storeTick();
@@ -212,7 +212,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
       return;
     }
     this.currentMonthKey = key;
-    this.grid.scrollToGroup(group.key);
+    this.grid.scrollToGroup(group.key!); // the timeline keys its groups by day
     this.scheduleLoad();
   }
 
@@ -251,11 +251,12 @@ export class TimelineComponent implements OnInit, OnDestroy {
     if (this.store.error) {
       return false;
     }
-    if (!this.store.days || this.store.loading) {
+    const days = this.store.days;
+    if (!days || this.store.loading) {
       return true;
     }
     return this.photoMonth !== null && this.monthDays(this.photoMonth).some(
-      (day): boolean => this.store.days[this.store.indexOfDay(day)].state !== 'complete'
+      (day): boolean => days[this.store.indexOfDay(day)].state !== 'complete'
     );
   }
 
@@ -267,7 +268,8 @@ export class TimelineComponent implements OnInit, OnDestroy {
 
   private firstGroupOfMonth(key: string): MediaGroup | null {
     for (const group of this.mediaGroups) {
-      if (TimelineComponent.monthOfDay(this.groupDays.get(group)) === key) {
+      const day = this.groupDays.get(group);
+      if (day !== undefined && TimelineComponent.monthOfDay(day) === key) {
         return group;
       }
     }
@@ -358,7 +360,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
     if (group) {
       this.currentMonthKey = this.pendingMonth;
       this.pendingMonth = null;
-      this.grid.scrollToGroup(group.key);
+      this.grid.scrollToGroup(group.key!); // the timeline keys its groups by day
     } else if (this.store.days) {
       this.pendingMonth = null; // not in the timeline (anymore)
     }
@@ -393,8 +395,8 @@ export class TimelineComponent implements OnInit, OnDestroy {
     const days = this.grid
       .groupsNear(TimelineComponent.LOAD_SCREENS_ABOVE, TimelineComponent.LOAD_SCREENS_BELOW)
       .filter((g): boolean => !!g.placeholderCount)
-      .map((g): number => this.groupDays.get(g))
-      .filter((d): boolean => d !== undefined);
+      .map((g): number | undefined => this.groupDays.get(g))
+      .filter((d): d is number => d !== undefined);
     // the photo of the URL is somewhere in its month
     if (days.length === 0 && this.photoMonth !== null && !this.run()) {
       days.push(...this.monthDays(this.photoMonth));

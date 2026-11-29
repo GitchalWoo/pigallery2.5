@@ -10,7 +10,7 @@ export class StringifySearchQuery implements PipeTransform {
   constructor(private searchQueryParserService: SearchQueryParserService) {
   }
 
-  transform(query: SearchQueryDTO): string {
+  transform(query: SearchQueryDTO | null | undefined): string {
     return query ? this.searchQueryParserService.stringify(query) : '';
   }
 }

@@ -7,12 +7,12 @@ import {Config} from '../../../common/config/public/Config';
     standalone: true,
 })
 export class GPXFilesFilterPipe implements PipeTransform {
-  transform(metaFiles: FileDTO[]): FileDTO[] | null {
+  transform(metaFiles: FileDTO[] | null | undefined): FileDTO[] {
     if (!Config.MetaFile.gpx) {
       return [];
     }
     if (!metaFiles) {
-      return null;
+      return [];
     }
     return metaFiles.filter((f: FileDTO): boolean =>
         f.name.toLocaleLowerCase().endsWith('.gpx')

@@ -1,5 +1,7 @@
+import type {GenericConfigType} from 'typeconfig/src/GenericConfigType';
 import {PrivateConfigClass} from '../../../common/config/private/PrivateConfigClass';
-import * as fs from 'fs';
+import {errorMessage} from '../../../common/entities/Error';
+import * as fs from 'node:fs';
 import {ExtensionPath} from './ExtensionPath';
 import {ServerExtensionsEntryConfig} from '../../../common/config/private/subconfigs/ServerExtensionsConfig';
 import {ProjectPath} from '../../ProjectPath';
@@ -89,7 +91,7 @@ export class ExtensionConfigTemplateLoader {
             this.extensionTemplates.push(template);
           }
         } catch (err) {
-          Logger.warn('[ExtensionConfigTemplateLoader]', `Skipping invalid extension template: ${extFolder}`, err.message);
+          Logger.warn('[ExtensionConfigTemplateLoader]', `Skipping invalid extension template: ${extFolder}`, errorMessage(err));
         }
       }
     }
@@ -119,7 +121,7 @@ export class ExtensionConfigTemplateLoader {
     let template: { folder: string, template?: new() => unknown } = {folder: extFolder};
 
     if (configExtPath) {
-      const extCfg = require(configExtPath);
+      const extCfg = require(configExtPath) as Partial<import('./IExtension').IServerExtensionConfig<unknown>>;
       if (typeof extCfg?.initConfig === 'function') {
         extCfg?.initConfig({
           setConfigTemplate: (templateClass: new() => unknown): void => {
@@ -141,7 +143,7 @@ export class ExtensionConfigTemplateLoader {
           ExtensionPath.folder(entry.name);
           return true;
         } catch (err) {
-          Logger.warn('[ExtensionConfigTemplateLoader]', `Skipping unsafe extension folder: ${entry.name}`, err.message);
+          Logger.warn('[ExtensionConfigTemplateLoader]', `Skipping unsafe extension folder: ${entry.name}`, errorMessage(err));
           return false;
         }
       })
@@ -175,7 +177,7 @@ export class ExtensionConfigTemplateLoader {
       if (!c) {
         c = new ServerExtensionsEntryConfig(ext.folder);
         if (ext.template) {
-          c.configs = new ext.template();
+          c.configs = new ext.template() as GenericConfigType;
         }
         config.Extensions.extensions.addProperty(ext.folder, {type: ServerExtensionsEntryConfig}, c);
       }

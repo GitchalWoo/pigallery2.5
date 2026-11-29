@@ -1,8 +1,8 @@
 import {expect} from 'chai';
-import * as path from 'path';
-import fs from 'fs';
-import * as os from 'os';
-import assert from 'assert/strict';
+import * as path from 'node:path';
+import fs from 'node:fs';
+import * as os from 'node:os';
+import assert from 'node:assert/strict';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {GalleryMWs} from '../../../../src/backend/middlewares/GalleryMWs';
 import {SafePath} from '../../../../src/backend/model/fileaccess/SafePath';

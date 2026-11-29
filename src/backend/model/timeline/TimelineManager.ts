@@ -1,4 +1,4 @@
-import * as path from 'path';
+import * as path from 'node:path';
 import {Brackets} from 'typeorm';
 import {Config} from '../../../common/config/private/Config';
 import {MediaDTO, MediaDTOUtils} from '../../../common/entities/MediaDTO';
@@ -164,7 +164,7 @@ export class TimelineManager implements IObjectManager {
       .orderBy('media.metadata.creationDate', 'DESC')
       .addOrderBy('media.id', 'DESC')
       .limit(limit)
-      .getMany() as Promise<MediaEntity[]>;
+      .getMany();
   }
 
   private async buildSummary(session: SessionContext): Promise<TimelineSummaryDTO> {
@@ -341,7 +341,7 @@ export class TimelineManager implements IObjectManager {
         continue;
       }
       const directory = companion.directory;
-      const video = companion as VideoEntity;
+      const video = companion;
       photo.liveVideoPath = path.join(
         directory.path,
         directory.name,

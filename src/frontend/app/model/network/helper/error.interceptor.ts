@@ -11,7 +11,7 @@ import {ShareService} from '../../../ui/gallery/share.service';
 
 @Injectable()
 export class ErrorInterceptor implements HttpInterceptor {
-  private shareRecovery: Promise<void> = null;
+  private shareRecovery: Promise<void> | null = null;
 
   constructor(private authenticationService: AuthenticationService,
               private navigationService: NavigationService,
@@ -32,9 +32,9 @@ export class ErrorInterceptor implements HttpInterceptor {
   }
 
   intercept(
-    request: HttpRequest<any>,
+    request: HttpRequest<unknown>,
     next: HttpHandler
-  ): Observable<HttpEvent<any>> {
+  ): Observable<HttpEvent<unknown>> {
     return next.handle(request).pipe(
       catchError((err) => {
         // err.error is not an object when the response body is not JSON (e.g. a proxy error page)

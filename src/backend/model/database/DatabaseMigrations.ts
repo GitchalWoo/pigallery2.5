@@ -1,6 +1,6 @@
 import {DataSource} from 'typeorm';
-import * as fs from 'fs';
-import * as crypto from 'crypto';
+import * as fs from 'node:fs';
+import * as crypto from 'node:crypto';
 import {UserEntity} from './enitites/UserEntity';
 import {SharingEntity} from './enitites/SharingEntity';
 import {VersionEntity} from './enitites/VersionEntity';
@@ -148,8 +148,8 @@ export class DatabaseMigrations {
       await addColumns(sharingTable, ['directoryQuery']);
 
       const table = await runner.getTable(sharingTable);
-      const searchQuery = table.findColumnByName('searchQuery');
-      if (!searchQuery) {
+      const searchQuery = table?.findColumnByName('searchQuery');
+      if (!table || !searchQuery) {
         throw new Error(`Cannot migrate directory access: missing column ${sharingTable}.searchQuery`);
       }
       if (!searchQuery.isNullable) {
@@ -162,7 +162,7 @@ export class DatabaseMigrations {
         }
       }
       if (sqlite) {
-        const violations = await runner.query('PRAGMA foreign_key_check');
+        const violations = await runner.query('PRAGMA foreign_key_check') as unknown[];
         if (violations.length > 0) {
           throw new Error('Cannot migrate directory access: foreign key check failed: ' + JSON.stringify(violations));
         }

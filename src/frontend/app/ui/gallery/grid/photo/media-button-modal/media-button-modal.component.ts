@@ -3,6 +3,8 @@ import {type MediaButtonModalData, MediaButtonModalService} from './media-button
 import {Subscription} from 'rxjs';
 
 import {FormsModule} from '@angular/forms';
+import type {PhotoMetadata} from '../../../../../../../common/entities/PhotoDTO';
+import type {VideoMetadata} from '../../../../../../../common/entities/VideoDTO';
 import {type IClientMediaFields, type IMediaRequestBodyData} from '../../../../../../../common/entities/extension/IClientUIConfig';
 
 @Component({
@@ -16,7 +18,16 @@ import {type IClientMediaFields, type IMediaRequestBodyData} from '../../../../.
 export class MediaButtonModalComponent implements OnInit, OnDestroy {
   modalData: MediaButtonModalData | null = null;
   formData: IMediaRequestBodyData = {};
-  private subscription: Subscription;
+
+  // the template shows the fields of the popup: initFormData() created these for them
+  get formFields(): NonNullable<IMediaRequestBodyData['fields']> {
+    return this.formData.fields!;
+  }
+
+  get formCustomFields(): NonNullable<IMediaRequestBodyData['customFields']> {
+    return this.formData.customFields!;
+  }
+  private subscription: Subscription | null = null;
 
   constructor(private modalService: MediaButtonModalService) {
   }
@@ -55,13 +66,14 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
     return labels[field] || field;
   }
 
-  getFieldValue(field: IClientMediaFields): any {
+  getFieldValue<Field extends IClientMediaFields>(field: Field): NonNullable<IMediaRequestBodyData['fields']>[Field];
+  getFieldValue(field: IClientMediaFields): string | number {
     if (!this.modalData) {
       return '';
     }
 
     const media = this.modalData.media;
-    const metadata = media.media.metadata;
+    const metadata = media.media.metadata as PhotoMetadata & VideoMetadata;
 
     switch (field) {
       case 'title':
@@ -72,14 +84,14 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
       case 'duration':
       case 'fileSize':
       case 'fps':
-        return (metadata as any)[field] || '';
+        return metadata[field] || '';
       case 'cameraData':
       case 'positionData':
       case 'size':
-        return JSON.stringify((metadata as any)[field] || {});
+        return JSON.stringify(metadata[field] || {});
       case 'faces':
       case 'keywords':
-        return JSON.stringify((metadata as any)[field] || []);
+        return JSON.stringify(metadata[field] || []);
       default:
         return '';
     }
@@ -102,7 +114,7 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
       if (this.modalData?.button?.popup?.customFields) {
         this.modalData.button.popup.customFields.forEach(field => {
           if (field.keepValue) {
-            this.modalService.setValue(field.id, this.formData.customFields[field.id]);
+            this.modalService.setValue(field.id, this.formData.customFields?.[field.id]);
           }
         });
       }
@@ -122,7 +134,7 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
     // Check if all required custom fields are properly filled
     for (const field of this.modalData.button.popup.customFields) {
       if (field.required) {
-        const value = this.formData.customFields[field.id];
+        const value = this.formData.customFields?.[field.id];
 
         // For boolean fields, required means it must be checked (true)
         if (field.type === 'boolean' && !value) {
@@ -130,7 +142,7 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
         }
 
         // For string fields, required means not empty
-        if (field.type === 'string' && (!value || value.trim() === '')) {
+        if (field.type === 'string' && (typeof value !== 'string' || value.trim() === '')) {
           return false;
         }
 
@@ -147,25 +159,28 @@ export class MediaButtonModalComponent implements OnInit, OnDestroy {
   private initFormData(): void {
     this.formData = {};
     if (this.modalData?.button?.popup?.fields) {
-      this.formData.fields = {};
-      this.modalData.button.popup.fields.forEach(field => {
-        this.formData.fields[field] = this.getFieldValue(field);
+      const fields: NonNullable<IMediaRequestBodyData['fields']> = {};
+      this.formData.fields = fields;
+      this.modalData.button.popup.fields.forEach(<Field extends IClientMediaFields>(field: Field) => {
+        fields[field] = this.getFieldValue(field);
       });
     }
     if (this.modalData?.button?.popup?.customFields) {
-      this.formData.customFields = {};
+      const customFields: NonNullable<IMediaRequestBodyData['customFields']> = {};
+      this.formData.customFields = customFields;
       this.modalData.button.popup.customFields.forEach(field => {
         // load last value if we should keep it
-        if (field.keepValue && this.modalService.getValue(field.id) !== undefined) {
-          this.formData.customFields[field.id] = this.modalService.getValue(field.id);
+        const saved = this.modalService.getValue(field.id);
+        if (field.keepValue && saved !== undefined) {
+          customFields[field.id] = saved;
           return;
         }
-        this.formData.customFields[field.id] = field.defaultValue ?? this.getDefaultValueForType(field.type);
+        customFields[field.id] = field.defaultValue ?? this.getDefaultValueForType(field.type);
       });
     }
   }
 
-  private getDefaultValueForType(type: 'string' | 'number' | 'boolean'): any {
+  private getDefaultValueForType(type: 'string' | 'number' | 'boolean'): string | number | boolean {
     switch (type) {
       case 'string':
         return '';

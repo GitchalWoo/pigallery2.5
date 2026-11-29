@@ -36,14 +36,14 @@ import {SpinnerComponent} from '../utils/spinner/spinner.component';
 ]
 })
 export class AlbumsComponent implements OnInit {
-  @ViewChild('container', {static: true}) container: ElementRef;
-  public size: number;
+  @ViewChild('container', {static: true}) container!: ElementRef;
+  public size!: number; // set by updateSize(), which ngOnInit() calls
   loadError = false;
   public savedSearch = {
     name: '',
     searchQuery: {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
   };
-  private modalRef: BsModalRef;
+  private modalRef: BsModalRef | null = null;
 
   constructor(
     public albumsService: AlbumsService,
@@ -66,7 +66,7 @@ export class AlbumsComponent implements OnInit {
   }
 
   get CanCreateAlbum(): boolean {
-    return this.authenticationService.user.getValue().role >= UserRoles.Admin;
+    return (this.authenticationService.user.getValue()?.role ?? 0) >= UserRoles.Admin;
   }
 
   get IsSearchQueryEmpty(): boolean {
@@ -81,15 +81,16 @@ export class AlbumsComponent implements OnInit {
     }
     this.piTitleService.setTitle($localize`Albums`);
     this.updateSize();
+    return undefined;
   }
 
-  public async openModal(template: TemplateRef<any>): Promise<void> {
+  public async openModal(template: TemplateRef<unknown>): Promise<void> {
     this.modalRef = this.modalService.show(template, {class: 'modal-lg'});
     document.body.style.paddingRight = '0px';
   }
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
   }
 

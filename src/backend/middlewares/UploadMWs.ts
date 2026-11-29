@@ -1,11 +1,11 @@
 import {NextFunction, Request, Response} from 'express';
-import * as fs from 'fs';
-import * as path from 'path';
-import {randomUUID} from 'crypto';
-import {Transform} from 'stream';
-import {pipeline} from 'stream/promises';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {Transform} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {ObjectManagers} from '../model/ObjectManagers';
-import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, errorMessage, getErrorCode} from '../../common/entities/Error';
 import {Config} from '../../common/config/private/Config';
 import {UploadUtils} from '../../common/UploadUtils';
 import {UploadedFile, UploadManager} from '../model/UploadManager';
@@ -28,7 +28,7 @@ class TempFolderStorage implements multer.StorageEngine {
       return cb(null, {});
     }
     const maxBytes = Config.Upload.maxFileSizeMB * 1024 * 1024;
-    let tempPath: string = null;
+    let tempPath: string | null = null;
     let size = 0;
     const limit = new Transform({
       transform(chunk: Buffer, encoding, done): void {
@@ -40,15 +40,16 @@ class TempFolderStorage implements multer.StorageEngine {
     UploadManager.getTempFolder()
       .then((tempFolder) => {
         // the name comes from the server, never from the client
-        tempPath = path.join(tempFolder, randomUUID());
-        return pipeline(file.stream, limit, fs.createWriteStream(tempPath, {flags: 'wx'}));
+        const target = path.join(tempFolder, randomUUID());
+        tempPath = target;
+        return pipeline(file.stream, limit, fs.createWriteStream(target, {flags: 'wx'})).then(() => target);
       })
-      .then(async (): Promise<Partial<UploadedFile>> => {
+      .then(async (target): Promise<Partial<UploadedFile>> => {
         if (size > maxBytes) {
-          await fs.promises.rm(tempPath, {force: true});
+          await fs.promises.rm(target, {force: true});
           return {size, tooLarge: true};
         }
-        return {path: tempPath, size};
+        return {path: target, size};
       })
       .then(
         (info) => cb(null, info),
@@ -106,15 +107,17 @@ export class UploadMWs {
       activeUploads = Math.max(0, activeUploads - 1);
     };
 
-    upload(req, res, async (err: any) => {
-      let error: ErrorDTO;
+    // multer calls back without awaiting: an error of the async part goes to next()
+    upload(req, res, (err: unknown) => void (async (): Promise<void> => {
+      let error: ErrorDTO | undefined;
       let tooLarge = false;
       try {
         if (err) {
-          if (err.code?.startsWith('LIMIT_')) {
+          const code = getErrorCode(err);
+          if (typeof code === 'string' && code.startsWith('LIMIT_')) {
             tooLarge = true;
           } else {
-            error = new ErrorDTO(ErrorCodes.UPLOAD_ERROR, err.message);
+            error = new ErrorDTO(ErrorCodes.UPLOAD_ERROR, errorMessage(err));
           }
         } else {
           const files = req.files as UploadedFile[];
@@ -133,7 +136,7 @@ export class UploadMWs {
                 res.status(404);
                 error = new ErrorDTO(ErrorCodes.DIRECTORY_NOT_FOUND, 'Directory not found');
               } else {
-                error = new ErrorDTO(ErrorCodes.UPLOAD_ERROR, e.message || e);
+                error = new ErrorDTO(ErrorCodes.UPLOAD_ERROR, errorMessage(e));
               }
             }
           }
@@ -148,7 +151,7 @@ export class UploadMWs {
         return;
       }
       return next(error);
-    });
+    })().catch(next));
   }
 
   private static async removeTempFiles(files: UploadedFile[]): Promise<void> {

@@ -16,7 +16,7 @@ import {errorMessage} from '../../../../../common/entities/Error';
     imports: [NgIconComponent, ModalDirective]
 })
 export class ExtensionInstallerComponent {
-  @ViewChild('extensionsModal', { static: false }) public extensionsModal: ModalDirective;
+  @ViewChild('extensionsModal', { static: false }) public extensionsModal!: ModalDirective;
 
   public extensions: ExtensionListItem[] = [];
   public loading = false;

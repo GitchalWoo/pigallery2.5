@@ -24,54 +24,50 @@ export class Utils {
     });
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static removeNullOrEmptyObj<T extends Record<string, any>>(obj: T): T {
+  static removeNullOrEmptyObj<T extends object>(obj: T): T {
     if (typeof obj !== 'object' || obj == null) {
       return obj;
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((obj as any)._____removeNullOrEmptyObjvisiting) {
+    const o = obj as Record<string, unknown>;
+    if (o['_____removeNullOrEmptyObjvisiting']) {
       throw new Error('Recursive call detected');
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (obj as any)._____removeNullOrEmptyObjvisiting = true;
-    const keys = Object.keys(obj);
+    o['_____removeNullOrEmptyObjvisiting'] = true;
+    const keys = Object.keys(o);
     for (const key of keys) {
-      if (obj[key] !== null && typeof obj[key] === 'object') {
-        if (Utils.removeNullOrEmptyObj(obj[key])) {
-          if (Object.keys(obj[key]).length === 0) {
-            delete obj[key];
+      const value = o[key];
+      if (value !== null && typeof value === 'object') {
+        if (Utils.removeNullOrEmptyObj(value)) {
+          if (Object.keys(value).length === 0) {
+            delete o[key];
           }
         }
-      } else if (obj[key] === null || obj[key] === undefined) {
-        delete obj[key];
+      } else if (value === null || value === undefined) {
+        delete o[key];
       }
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    delete (obj as any)._____removeNullOrEmptyObjvisiting;
+    delete o['_____removeNullOrEmptyObjvisiting'];
     return obj;
   }
 
   static clone<T>(object: T): T {
-    return JSON.parse(JSON.stringify(object));
+    return JSON.parse(JSON.stringify(object)) as T;
   }
 
   static shallowClone<T>(object: T): T {
     const c: T = {} as T;
-    for (const e of Object.entries(object)) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (c as Record<string, any>)[e[0]] = e[1];
+    for (const e of Object.entries(object as object)) {
+      (c as Record<string, unknown>)[e[0]] = e[1];
     }
     return c;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static zeroPrefix(number: any, length: number): string {
-    if (!isNaN(number)) {
+  static zeroPrefix(number: number | string, length: number): string {
+    if (!isNaN(Number(number))) {
       const zerosToAdd = Math.max(length - String(number).length, 0);
       return '0'.repeat(zerosToAdd) + number;
     } else {
-      return '0'.repeat(number);
+      return '0'.repeat(Number(number));
     }
   }
 
@@ -79,8 +75,7 @@ export class Utils {
   /**
    * Checks if the two input (let them be objects or arrays or just primitives) are equal
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static equalsFilter(object: any, filter: any, skipProp: string[] = []): boolean {
+  static equalsFilter(object: unknown, filter: unknown, skipProp: string[] = []): boolean {
     if (typeof filter !== 'object' || filter == null) {
       return object === filter;
     }
@@ -88,19 +83,21 @@ export class Utils {
       return false;
     }
 
-    if (Array.isArray(object) && object.length !== filter.length) {
+    const o = object as Record<string, unknown>;
+    const f = filter as Record<string, unknown>;
+    if (Array.isArray(object) && object.length !== f['length']) {
       return false;
     }
-    const keys = Object.keys(filter);
+    const keys = Object.keys(f);
     for (const key of keys) {
       if (skipProp.includes(key)) {
         continue;
       }
-      if (typeof filter[key] === 'object') {
-        if (Utils.equalsFilter(object[key], filter[key], skipProp) === false) {
+      if (typeof f[key] === 'object') {
+        if (Utils.equalsFilter(o[key], f[key], skipProp) === false) {
           return false;
         }
-      } else if (object[key] !== filter[key]) {
+      } else if (o[key] !== f[key]) {
         return false;
       }
     }
@@ -115,26 +112,22 @@ export class Utils {
     return d.getUTCFullYear() + '-' + d.getUTCMonth() + '-' + d.getUTCDate();
   }
 
-  static toIsoTimestampString(YYYYMMDD: string, hhmmss: string): string {
-    if (YYYYMMDD && hhmmss) {
-      // Regular expression to match YYYYMMDD format
-      const dateRegex = /^(\d{4})(\d{2})(\d{2})$/;
-      // Regular expression to match hhmmss+/-ohom format
-      const timeRegex = /^(\d{2})(\d{2})(\d{2})([+-]\d{2})?(\d{2})?$/;
-      const [, year, month, day] = YYYYMMDD.match(dateRegex);
-      const [, hour, minute, second, offsetHour, offsetMinute] = hhmmss.match(timeRegex);
-      const isoTimestamp = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
-      if (offsetHour && offsetMinute) {
-        return isoTimestamp + `${offsetHour}:${offsetMinute}`;
-      } else {
-        return isoTimestamp;
-      }
-    } else {
+  static toIsoTimestampString(YYYYMMDD: string, hhmmss: string): string | undefined {
+    if (!YYYYMMDD || !hhmmss) {
       return undefined;
     }
+    const date = YYYYMMDD.match(/^(\d{4})(\d{2})(\d{2})$/);
+    const time = hhmmss.match(/^(\d{2})(\d{2})(\d{2})([+-]\d{2})?(\d{2})?$/);
+    if (!date || !time) {
+      return undefined;
+    }
+    const [, year, month, day] = date;
+    const [, hour, minute, second, offsetHour, offsetMinute] = time;
+    const isoTimestamp = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
+    return offsetHour && offsetMinute ? isoTimestamp + `${offsetHour}:${offsetMinute}` : isoTimestamp;
   }
 
-  static makeUTCMidnight(d: number | Date, offset: string) {
+  static makeUTCMidnight(d: number | Date, offset?: string) {
     if (!(d instanceof Date)) {
       d = new Date(d);
     }
@@ -147,14 +140,14 @@ export class Utils {
     return d;
   }
 
-  static getUTCFullYear(d: number | Date, offset: string) {
+  static getUTCFullYear(d: number | Date, offset?: string) {
     if (!(d instanceof Date)) {
       d = new Date(d);
     }
     return new Date(new Date(d).toISOString().substring(0, 19) + (offset ? offset : '+00:00')).getUTCFullYear();
   }
 
-  static getFullYear(d: number | Date, offset: string) {
+  static getFullYear(d: number | Date, offset?: string) {
     if (!(d instanceof Date)) {
       d = new Date(d);
     }
@@ -162,7 +155,7 @@ export class Utils {
   }
 
   //function to convert timestamp into milliseconds taking offset into account
-  static timestampToMS(timestamp: string, offset: string): number {
+  static timestampToMS(timestamp?: string | null, offset?: string | null): number | undefined {
     if (!timestamp) {
       return undefined;
     }
@@ -178,7 +171,7 @@ export class Utils {
     return Date.parse(formattedTimestamp);
   }
 
-  static splitTimestampAndOffset(timestamp: string): [string | undefined, string | undefined] {
+  static splitTimestampAndOffset(timestamp: string | undefined): [string | undefined, string | undefined] {
     if (!timestamp) {
       return [undefined, undefined];
     }
@@ -195,21 +188,24 @@ export class Utils {
 
 
   //function to calculate offset from exif.exif.gpsTimeStamp or exif.gps.GPSDateStamp + exif.gps.GPSTimestamp
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static getTimeOffsetByGPSStamp(timestamp: string, gpsTimeStamp: string, gps: any) {
+  static getTimeOffsetByGPSStamp(timestamp: string, gpsTimeStamp: string | undefined, gps?: { GPSDateStamp?: string, GPSTimeStamp?: (number | string)[] }) {
     let UTCTimestamp = gpsTimeStamp;
     if (!UTCTimestamp &&
       gps &&
       gps.GPSDateStamp &&
       gps.GPSTimeStamp) { //else use exif.gps.GPS*Stamp if available
       //GPS timestamp is always UTC (+00:00)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      UTCTimestamp = gps.GPSDateStamp.replaceAll(':', '-') + ' ' + gps.GPSTimeStamp.map((num: any) => Utils.zeroPrefix(num, 2)).join(':');
+      UTCTimestamp = gps.GPSDateStamp.replaceAll(':', '-') + ' ' + gps.GPSTimeStamp.map((num) => Utils.zeroPrefix(num, 2)).join(':');
     }
     if (UTCTimestamp && timestamp) {
       //offset in minutes is the difference between gps timestamp, and given timestamp
       //to calculate this correctly, we have to work with the same offset
-      const offsetMinutes: number = Math.round((Utils.timestampToMS(timestamp, '+00:00') - Utils.timestampToMS(UTCTimestamp, '+00:00')) / 1000 / 60);
+      const local = Utils.timestampToMS(timestamp, '+00:00');
+      const utc = Utils.timestampToMS(UTCTimestamp, '+00:00');
+      if (local === undefined || utc === undefined) {
+        return undefined;
+      }
+      const offsetMinutes = Math.round((local - utc) / 1000 / 60);
       return Utils.getOffsetString(offsetMinutes);
     } else {
       return undefined;
@@ -227,10 +223,10 @@ export class Utils {
     }
   }
 
-  static getOffsetMinutes(offsetString: string) { //Convert offset string (+HH:MM or -HH:MM) into a minute value
+  static getOffsetMinutes(offsetString?: string): number | undefined { //Convert offset string (+HH:MM or -HH:MM) into a minute value
     const regex = /^([+-](0[0-9]|1[0-4]):[0-5][0-9])$/;  //checks if offset is between -14:00 and +14:00.
                                                          //-12:00 is the lowest valid UTC-offset, but we allow down to -14 for efficiency
-    if (regex.test(offsetString)) {
+    if (offsetString !== undefined && regex.test(offsetString)) {
       const hhmm = offsetString.split(':');
       const sign = offsetString[0] === '-' ? -1 : 1;
       return sign * (parseInt(hhmm[0].slice(1), 10) * 60 + parseInt(hhmm[1], 10));
@@ -241,13 +237,13 @@ export class Utils {
 
   //Get the MS of the creationDate, adjusted for  the offset. Effectively getting the MS value as if the photo did not contain an offset.
   //One can consider this "Local" time of the photo. Starting point is UTC, as MetadataLoader loads timestamps with unknown timestamps as UTC.
-  static getLocalTimeMS(creationDate: number, creationDateOffset: string) {
+  static getLocalTimeMS(creationDate: number, creationDateOffset?: string) {
     const offsetMinutes = Utils.getOffsetMinutes(creationDateOffset);
     return creationDate + (offsetMinutes ? (offsetMinutes * 60000) : 0);
   }
 
   //Like getLocalTimeMS, but only if localTime is true, otherwise just returns creationDate (global time)
-  static getTimeMS(creationDate: number, creationDateOffset: string, localTime: boolean) {
+  static getTimeMS(creationDate: number, creationDateOffset: string | undefined, localTime: boolean) {
     if (localTime) {
       return Utils.getLocalTimeMS(creationDate, creationDateOffset);
     } else {
@@ -298,13 +294,12 @@ export class Utils {
     return size.toFixed(2) + postFixes[index];
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  static getUnique(arr: any[]) {
+  static getUnique<T>(arr: T[]): T[] {
     return arr.filter((value, index, arr) => arr.indexOf(value) === index);
   }
 
   static createRange(from: number, to: number): number[] {
-    const arr = new Array(to - from + 1);
+    const arr = new Array<number>(to - from + 1);
     let c = to - from + 1;
     while (c--) {
       arr[c] = to--;
@@ -357,7 +352,7 @@ export class Utils {
     return curr;
   }
 
-  public static findClosestinSorted(num: number, arr: number[]): number {
+  public static findClosestinSorted(num: number, arr: number[] | null | undefined): number | undefined {
     if (!arr || arr.length === 0) {
       return undefined;
     }
@@ -381,7 +376,7 @@ export class Utils {
    * This is the "ceiling" behavior, useful for selecting thumbnail/preview sizes
    * where you want the next available size up (e.g., for lightbox full-screen display).
    */
-  public static findCeilinginSorted(num: number, arr: number[]): number {
+  public static findCeilinginSorted(num: number, arr: number[] | null | undefined): number | undefined {
     if (!arr || arr.length === 0) {
       return undefined;
     }
@@ -393,7 +388,7 @@ export class Utils {
     return arr[arr.length - 1];
   }
 
-  public static asciiToUTF8(text: string): string {
+  public static asciiToUTF8(text: string | undefined): string | undefined {
     if (text) {
       // Check for corrupted IPTC data - very long strings with binary content indicate corruption
       // The specific corruption we observed: 25k+ chars with mix of high-ASCII and control chars
@@ -415,9 +410,11 @@ export class Utils {
   }
 
 
-  public static decodeHTMLChars(text: string): string {
+  public static decodeHTMLChars(text: string): string;
+  public static decodeHTMLChars(text: string | undefined): string | undefined;
+  public static decodeHTMLChars(text: string | undefined): string | undefined {
     if (text) {
-      const newtext = text.replace(/&#([0-9]{1,3});/gi, function(match, numStr) {
+      const newtext = text.replace(/&#([0-9]{1,3});/gi, function(match, numStr: string) {
         return String.fromCharCode(parseInt(numStr, 10));
       });
       return newtext.replace(/&[^;]+;/g, function(match) {
@@ -430,17 +427,20 @@ export class Utils {
   }
 
 
-  public static isUInt32(value: number, max = 4294967295): boolean {
-    value = parseInt('' + value, 10);
-    return !isNaN(value) && value >= 0 && value <= max;
+  public static isUInt32(value: number | null | undefined, max = 4294967295): value is number {
+    const parsed = parseInt('' + value, 10);
+    return !isNaN(parsed) && parsed >= 0 && parsed <= max;
   }
 
-  public static isInt32(value: number): boolean {
-    value = parseFloat('' + value);
-    return !isNaN(value) && value >= -2147483648 && value <= 2147483647;
+  public static isInt32(value: number | null | undefined): value is number {
+    const parsed = parseFloat('' + value);
+    return !isNaN(parsed) && parsed >= -2147483648 && parsed <= 2147483647;
   }
 
-  public static isFloat32(value: number): boolean {
+  public static isFloat32(value: number | null | undefined): value is number {
+    if (value === null || value === undefined) {
+      return false;
+    }
     const E = Math.pow(10, 38);
     const nE = Math.pow(10, -38);
     return (
@@ -450,20 +450,17 @@ export class Utils {
     );
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  public static getAnyX(num: number, arr: any[], start = 0): any[][] {
+  public static getAnyX<T>(num: number, arr: T[], start = 0): T[][] {
     if (num <= 0 || num > arr.length || start >= arr.length) {
       return [];
     }
     if (num <= 1) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return arr.slice(start).map((e): any[] => [e]);
+      return arr.slice(start).map((e): T[] => [e]);
     }
     if (num === arr.length - start) {
       return [arr.slice(start)];
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const ret: any[][] = [];
+    const ret: T[][] = [];
     for (let i = start; i < arr.length; ++i) {
       Utils.getAnyX(num - 1, arr, i + 1).forEach((a): void => {
         a.push(arr[i]);
@@ -473,15 +470,19 @@ export class Utils {
     return ret;
   }
 
-  public static xmpExifGpsCoordinateToDecimalDegrees(text: string): number {
-    if (!text) {
+  public static xmpExifGpsCoordinateToDecimalDegrees(text: unknown): number | undefined {
+    if (typeof text !== 'string') {
       return undefined;
     }
     const parts = text.match(/^([0-9]+),([0-9.]+)([EWNS])$/);
+    if (!parts) {
+      return undefined;
+    }
     const degrees: number = parseInt(parts[1], 10);
     const minutes: number = parseFloat(parts[2]);
     const sign = (parts[3] === 'N' || parts[3] === 'E') ? 1 : -1;
-    return (sign * (degrees + (minutes / 60.0)));
+    const coordinate = sign * (degrees + minutes / 60);
+    return Number.isFinite(coordinate) ? coordinate : undefined;
   }
 
 
@@ -496,8 +497,7 @@ export class Utils {
     // Fallback to the full name
     return filename;
   }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  public static enumToArray(EnumType: any): { key: number; value: string }[] {
+  public static enumToArray(EnumType: Record<string, string | number>): { key: number; value: string }[] {
     const arr: { key: number; value: string }[] = [];
     for (const enumMember in EnumType) {
       // eslint-disable-next-line no-prototype-builtins
@@ -506,14 +506,13 @@ export class Utils {
       }
       const key = parseInt(enumMember, 10);
       if (key >= 0) {
-        arr.push({key, value: EnumType[enumMember]});
+        arr.push({key, value: EnumType[enumMember] as string});
       }
     }
     return arr;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  public static isValidEnumInt(EnumType: any, value: number) {
+  public static isValidEnumInt(EnumType: Record<number, string | number>, value: number) {
     return typeof EnumType[value] === 'string';
   }
 
@@ -530,7 +529,7 @@ export class Utils {
       }
       const trimmed = raw.trim();
       // try by name (case-insensitive)
-      const key: string = Object.keys(enumType).find(k => isNaN(Number(k)) && k.toLowerCase() === trimmed.toLowerCase());
+      const key = Object.keys(enumType).find(k => isNaN(Number(k)) && k.toLowerCase() === trimmed.toLowerCase());
       if (key) {
         const val: number = enumType[key];
         if (typeof val === 'number') {
@@ -550,7 +549,7 @@ export class Utils {
       const name = enumType[v];
       return typeof name === 'string' ? name.toLowerCase() : '';
     };
-    return (values as number[])
+    return (values)
       .map(v => toName(v))
       .filter(s => s && s.length > 0)
       .join(',');
@@ -568,7 +567,7 @@ export class Utils {
       return;
     }
     seen.add(obj);
-    for (const key of Object.keys(obj as Record<string, unknown>)) {
+    for (const key of Object.keys(obj)) {
       const val = (obj as Record<string, unknown>)[key];
       if (typeof val === 'number' && !Number.isFinite(val)) {
         (obj as Record<string, unknown>)[key] = null;
@@ -601,10 +600,7 @@ export class LRU<V> {
     }
   }
 
-  get(key: string): V {
-    if (!this.data[key]) {
-      return;
-    }
-    return this.data[key].value;
+  get(key: string): V | undefined {
+    return this.data[key]?.value;
   }
 }

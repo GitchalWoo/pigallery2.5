@@ -1,6 +1,5 @@
 import {Component, EventEmitter, Input, Output, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {JobProgressStates, type OnTimerJobProgressDTO,} from '../../../../../../common/entities/job/JobProgressDTO';
-import {ErrorDTO} from '../../../../../../common/entities/Error';
 import {ScheduledJobsService} from '../../scheduled-jobs.service';
 import {NotificationService} from '../../../../model/notification.service';
 import {JobDTOUtils} from '../../../../../../common/entities/job/JobDTO';
@@ -18,8 +17,8 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [NgIconComponent]
 })
 export class JobButtonComponent {
-  @Input() jobName: string;
-  @Input() config: any;
+  @Input() jobName!: string;
+  @Input() config!: Record<string, unknown>;
   @Input() shortName = false;
   @Input() disabled = false;
   @Input() soloRun = false;
@@ -27,7 +26,7 @@ export class JobButtonComponent {
   @Input() danger = false;
   JobProgressStates = JobProgressStates;
   @Output() jobError = new EventEmitter<string>();
-  private modalRef: BsModalRef;
+  private modalRef: BsModalRef | null = null;
 
   constructor(
     private notification: NotificationService,
@@ -64,7 +63,7 @@ export class JobButtonComponent {
 
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
   }
 
@@ -102,8 +101,8 @@ export class JobButtonComponent {
       return true;
     } catch (err) {
       console.log(err);
-      if (err.message) {
-        this.jobError.emit((err as ErrorDTO).message);
+      if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message) {
+        this.jobError.emit(err.message);
       }
     }
 
@@ -122,8 +121,8 @@ export class JobButtonComponent {
       return true;
     } catch (err) {
       console.error(err);
-      if (err.message) {
-        this.jobError.emit((err as ErrorDTO).message);
+      if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message) {
+        this.jobError.emit(err.message);
       }
     }
     return false;

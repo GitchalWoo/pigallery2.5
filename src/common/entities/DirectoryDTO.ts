@@ -14,9 +14,9 @@ export interface DirectoryCacheDTO {
   directory?: DirectoryBaseDTO;
   mediaCount: number;
   recursiveMediaCount?: number;
-  youngestMedia?: number;
-  oldestMedia?: number;
-  cover?: CoverPhotoDTO;
+  youngestMedia?: number | null;
+  oldestMedia?: number | null;
+  cover?: CoverPhotoDTO | null;
   valid?: boolean; // does not go to the client side
 }
 
@@ -26,7 +26,7 @@ export interface DirectoryBaseDTO<S extends FileDTO = MediaDTO>
   name: string;
   path: string;
   lastModified: number;
-  lastScanned?: number;
+  lastScanned?: number | null;
   isPartial?: boolean;
   parent: DirectoryBaseDTO<S>;
   directories?: DirectoryBaseDTO<S>[];
@@ -41,7 +41,7 @@ export interface ParentDirectoryDTO<S extends FileDTO = MediaDTO>
   name: string;
   path: string;
   lastModified: number;
-  lastScanned?: number;
+  lastScanned?: number | null;
   isPartial?: boolean;
   parent: ParentDirectoryDTO<S>;
   directories: SubDirectoryDTO<S>[];
@@ -61,7 +61,7 @@ export interface SubDirectoryDTO<S extends FileDTO = MediaDTO>
   name: string;
   path: string;
   lastModified: number;
-  lastScanned: number;
+  lastScanned?: number | null;
   isPartial?: boolean;
   parent: ParentDirectoryDTO<S>;
   cache?: DirectoryCacheDTO;
@@ -69,7 +69,7 @@ export interface SubDirectoryDTO<S extends FileDTO = MediaDTO>
 
 export const DirectoryDTOUtils = {
   addReferences: (dir: DirectoryBaseDTO): void => {
-    dir.media.forEach((media: MediaDTO) => {
+    dir.media?.forEach((media: MediaDTO) => {
       media.directory = dir;
     });
 
@@ -92,32 +92,34 @@ export const DirectoryDTOUtils = {
       dir.cache.cover.directory = {
         path: dir.cache.cover.directory.path,
         name: dir.cache.cover.directory.name,
-      } as DirectoryPathDTO;
+      };
 
       // make sure that it is not a same object as one of the photo in the media[]
       // as the next foreach would remove the directory
       dir.cache.cover = Utils.clone(dir.cache.cover);
     }
 
+    // Serialization clears circular references. addReferences restores them after transport.
+    const noReference = null as unknown as ParentDirectoryDTO;
     if (dir.media) {
       dir.media.forEach((media: MediaDTO) => {
-        media.directory = null;
+        media.directory = noReference;
       });
     }
 
     if (dir.metaFile) {
       dir.metaFile.forEach((file: FileDTO) => {
-        file.directory = null;
+        file.directory = noReference;
       });
     }
     if (dir.directories) {
       dir.directories.forEach((directory) => {
         DirectoryDTOUtils.removeReferences(directory);
-        directory.parent = null;
+        directory.parent = noReference;
       });
     }
 
-    delete dir.cache.valid; // should not go to the client side;
+    delete dir.cache?.valid; // should not go to the client side
 
     return dir;
   },

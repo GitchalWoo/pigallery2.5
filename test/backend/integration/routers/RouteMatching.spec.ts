@@ -1,6 +1,6 @@
 import {Config} from '../../../../src/common/config/private/Config';
 import {Server} from '../../../../src/backend/server';
-import * as path from 'path';
+import * as path from 'node:path';
 import * as chai from 'chai';
 import {expect} from 'chai';
 import {SuperAgentStatic} from 'superagent';
@@ -11,7 +11,7 @@ import {default as chaiHttp, request} from 'chai-http';
 import {SearchQueryTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {UserRoles} from '../../../../src/common/entities/UserDTO';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 chai.should();
 chai.use(chaiHttp);
 

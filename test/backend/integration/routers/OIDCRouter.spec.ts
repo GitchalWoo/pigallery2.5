@@ -12,7 +12,7 @@ import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
 import {CustomHeaders} from '../../../../src/common/CustomHeaders';
 import {RouteTestingHelper} from './RouteTestingHelper';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 const should = chai.should();
 chai.use(chaiHttp);
 
@@ -96,7 +96,7 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
 
       res.should.have.status(302);
       res.headers.should.have.property('location');
-      const location = res.headers.location;
+      const location = res.headers['location'];
       location.should.contain('/auth?');
       location.should.contain('client_id=test-client-id');
       location.should.contain('code_challenge=');
@@ -117,7 +117,7 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
           .get(Config.Server.apiPath + '/auth/oidc/login')
           .redirects(0);
         if (visitorBeforeLogin) {
-          visitorToken.should.not.be.empty;
+          visitorToken!.should.not.be.empty;
           login.set('Cookie', visitorBeforeLogin.headers['set-cookie']);
         }
         const loginRes = await login;
@@ -126,7 +126,7 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
         const sessionCookie = loginRes.headers['set-cookie'];
         sessionCookie.should.be.an('array').and.not.empty;
 
-        const location = new URL(loginRes.headers.location);
+        const location = new URL(loginRes.headers['location']);
         const state = location.searchParams.get('state');
         should.exist(state);
 
@@ -139,7 +139,7 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
 
         cbRes.should.have.status(302);
         cbRes.headers.should.have.property('location');
-        cbRes.headers.location.should.equal(redirect);
+        cbRes.headers['location'].should.equal(redirect);
 
         // 3. Verify that the updated session cookie authenticates requests to /user/me
         const updatedCookie = cbRes.headers['set-cookie'] || sessionCookie;
@@ -164,7 +164,7 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
           const rejected = await request.execute(server.Server)
             .post(Config.Server.apiPath + '/user/logout')
             .set('Cookie', updatedCookie)
-            .set(CustomHeaders.csrfToken, visitorToken);
+            .set(CustomHeaders.csrfToken, visitorToken as string);
           rejected.should.have.status(403);
           const logout = await request.execute(server.Server)
             .post(Config.Server.apiPath + '/user/logout')

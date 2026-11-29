@@ -39,15 +39,15 @@ interface GroupedDuplicate {
 ]
 })
 export class DuplicateComponent implements OnDestroy, OnInit {
-  directoryGroups: GroupedDuplicate[] = null;
-  renderedDirGroups: GroupedDuplicate[] = null;
+  directoryGroups: GroupedDuplicate[] | null = null;
+  renderedDirGroups: GroupedDuplicate[] | null = null;
   loadError = false;
   renderedIndex = {
     group: -1,
     pairs: 0,
   };
-  subscription: Subscription;
-  renderTimer: number = null;
+  subscription: Subscription | null;
+  renderTimer: number | null = null;
   duplicateCount = {
     pairs: 0,
     photos: 0,
@@ -60,7 +60,7 @@ export class DuplicateComponent implements OnDestroy, OnInit {
   ) {
     this.loadDuplicates();
     this.subscription = this.duplicateService.duplicates.subscribe(
-        (duplicates: DuplicatesDTO[]): void => {
+        (duplicates: DuplicatesDTO[] | null): void => {
           if (duplicates === null) {
             return;
           }
@@ -94,7 +94,7 @@ export class DuplicateComponent implements OnDestroy, OnInit {
                   dirFrequency[k].count++;
                 })
             );
-            let max: { count: number; dir: DirectoryPathDTO } = {
+            let max: { count: number; dir: DirectoryPathDTO | null } = {
               count: -1,
               dir: null,
             };
@@ -107,9 +107,9 @@ export class DuplicateComponent implements OnDestroy, OnInit {
           };
 
           while (duplicates.length > 0) {
-            const dir = getMostFrequentDir(duplicates);
+            const dir = getMostFrequentDir(duplicates)!; // the loop checks that there are duplicates
             const group = duplicates.filter(
-                (d): MediaDTO =>
+                (d): MediaDTO | undefined =>
                     d.media.find(
                         (m): boolean =>
                             m.directory.name === dir.name && m.directory.path === dir.path
@@ -144,7 +144,7 @@ export class DuplicateComponent implements OnDestroy, OnInit {
   }
 
   ngOnDestroy(): void {
-    clearTimeout(this.renderTimer);
+    clearTimeout(this.renderTimer ?? undefined);
     if (this.subscription) {
       this.subscription.unsubscribe();
       this.subscription = null;
@@ -161,7 +161,8 @@ export class DuplicateComponent implements OnDestroy, OnInit {
       this.renderTimer = null;
     }
 
-    if (!this.directoryGroups?.length) {
+    const renderedDirGroups = this.renderedDirGroups;
+    if (!this.directoryGroups?.length || !renderedDirGroups) {
       return;
     }
 
@@ -174,17 +175,17 @@ export class DuplicateComponent implements OnDestroy, OnInit {
     }
     if (this.shouldRenderMore()) {
       if (
-          this.renderedDirGroups.length === 0 ||
+          renderedDirGroups.length === 0 ||
           this.renderedIndex.pairs >=
           this.directoryGroups[this.renderedIndex.group].duplicates.length
       ) {
-        this.renderedDirGroups.push({
+        renderedDirGroups.push({
           name: this.directoryGroups[++this.renderedIndex.group].name,
           duplicates: [],
         });
         this.renderedIndex.pairs = 0;
       }
-      this.renderedDirGroups[this.renderedDirGroups.length - 1].duplicates.push(
+      renderedDirGroups[renderedDirGroups.length - 1].duplicates.push(
           this.directoryGroups[this.renderedIndex.group].duplicates[
               this.renderedIndex.pairs++
               ]

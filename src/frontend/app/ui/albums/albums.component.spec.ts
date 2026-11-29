@@ -9,7 +9,7 @@ describe('AlbumsComponent - IsSearchQueryEmpty', () => {
   beforeEach(() => {
     const albumsService = {getAlbums: () => Promise.resolve()} as unknown as AlbumsService;
     component = new AlbumsComponent(
-      albumsService, null, null, null, null, null, null,
+      albumsService, null!, null!, null!, null!, null!, null!,
       new SearchQueryParserService()
     );
   });

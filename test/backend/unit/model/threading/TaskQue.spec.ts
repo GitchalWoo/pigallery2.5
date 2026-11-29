@@ -8,20 +8,27 @@ describe('TaskQue', () => {
     expect(tq.isEmpty()).to.be.equal(true);
     tq.add(2);
     expect(tq.isEmpty()).to.be.equal(false);
-    tq.ready(tq.get());
+    const task = tq.get();
+    if (!task) {
+      throw new Error('Expected a queued task');
+    }
+    tq.ready(task);
     expect(tq.isEmpty()).to.be.equal(true);
   });
 
   it('should get', () => {
     const tq = new TaskQue<number, number>();
     tq.add(2);
-    expect(tq.get().data).to.be.equal(2);
-    expect(tq.get).to.throw();
+    expect(tq.get()?.data).to.be.equal(2);
+    expect(tq.get()).to.be.undefined;
   });
   it('should set ready', () => {
     const tq = new TaskQue<number, number>();
     tq.add(2);
     const task = tq.get();
+    if (!task) {
+      throw new Error('Expected a queued task');
+    }
     tq.ready(task);
     expect(tq.isEmpty()).to.be.equal(true);
     expect(tq.ready.bind(tq, task)).to.be.throw('Task does not exist');

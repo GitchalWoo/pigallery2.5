@@ -7,7 +7,7 @@ import {Router} from '@angular/router';
 import {Config} from '../../../../../common/config/public/Config';
 import {NotificationService} from '../../../model/notification.service';
 import {Utils} from '../../../../../common/Utils';
-import {ErrorCodes, ErrorDTO} from '../../../../../common/entities/Error';
+import {ErrorCodes, ErrorDTO, isErrorDTO, errorMessage} from '../../../../../common/entities/Error';
 import {UsersSettingsService} from './users.service';
 import { NgClass } from '@angular/common';
 import {FormsModule} from '@angular/forms';
@@ -28,18 +28,18 @@ import {DirectorySearchListSettingsComponent} from '../directory-search-list/dir
 })
 export class UsersComponent implements OnInit {
 
-  @ViewChild('userModal', {static: false}) public childModal: ModalDirective;
-  @ViewChild('editUserModal', {static: false}) public editModal: ModalDirective;
+  @ViewChild('userModal', {static: false}) public childModal!: ModalDirective;
+  @ViewChild('editUserModal', {static: false}) public editModal!: ModalDirective;
   public newUser = {} as UserDTO;
   public userRoles: { key: number; value: string }[] = [];
   public users: UserDTO[] = [];
-  public error: string = null;
+  public error: string | null = null;
   public inProgress = false;
 
-  public editUser: UserDTO = null;
+  public editUser: UserDTO | null = null;
   public editSettings: UserSettingsDTO = {};
   public newPassword = '';
-  public editOriginalUser: UserDTO = null;
+  public editOriginalUser: UserDTO | null = null;
 
   // Confirm password fields for validation
   public newUserPasswordConfirm = '';
@@ -72,7 +72,7 @@ export class UsersComponent implements OnInit {
     }
     this.userRoles = Utils.enumToArray(UserRoles)
       .filter((r) => r.key !== UserRoles.LimitedGuest)
-      .filter((r) => r.key <= this.authService.user.value.role)
+      .filter((r) => r.key <= (this.authService.user.value?.role ?? 0))
       .sort((a, b) => a.key - b.key);
 
     this.getUsersList();
@@ -96,9 +96,9 @@ export class UsersComponent implements OnInit {
     return currentUser.name !== user.name && currentUser.role >= user.role;
   }
 
-  canModifyRole(user: UserDTO): boolean {
+  canModifyRole(user: UserDTO | null): boolean {
     const currentUser = this.authService.user.value;
-    if (!currentUser) {
+    if (!currentUser || !user) {
       return false;
     }
 
@@ -152,9 +152,9 @@ export class UsersComponent implements OnInit {
       await this.getUsersList();
       this.childModal.hide();
     } catch (e) {
-      const err: ErrorDTO = e;
+      const err = isErrorDTO(e) ? e : undefined;
       this.notification.error(
-        err.message + ', ' + err.details,
+        err ? err.message + ', ' + err.details : errorMessage(e),
         $localize`User creation error!`
       );
     }
@@ -192,15 +192,21 @@ export class UsersComponent implements OnInit {
 
 
   async saveEditUser(): Promise<void> {
+    // set together by the edit dialog that calls this
+    const editUser = this.editUser;
+    const editOriginalUser = this.editOriginalUser;
+    if (!editUser || !editOriginalUser) {
+      return;
+    }
     try {
 
       // Save role if changed
-      if (this.editUser.role !== this.editOriginalUser?.role) {
-        if (!this.canModifyRole(this.editOriginalUser)) {
+      if (editUser.role !== editOriginalUser.role) {
+        if (!this.canModifyRole(editOriginalUser)) {
           this.notification.error($localize`Can't modify user role`);
           return;
         }
-        await this.userSettings.updateRole(this.editUser);
+        await this.userSettings.updateRole(editUser);
       }
 
       // Check password confirmation for edit
@@ -214,21 +220,21 @@ export class UsersComponent implements OnInit {
         allowQuery: this.editSettings.overrideAllowBlockList ? this.editSettings.allowQuery : null,
         blockQuery: this.editSettings.overrideAllowBlockList ? this.editSettings.blockQuery : null,
         allowDirectoryList: this.editSettings.overrideAllowBlockList
-          ? this.editSettings.allowDirectoryList.filter(rule => rule.value.trim()) : null,
+          ? (this.editSettings.allowDirectoryList ?? []).filter(rule => rule.value.trim()) : null,
         blockDirectoryList: this.editSettings.overrideAllowBlockList
-          ? this.editSettings.blockDirectoryList.filter(rule => rule.value.trim()) : null,
+          ? (this.editSettings.blockDirectoryList ?? []).filter(rule => rule.value.trim()) : null,
       } as UserSettingsDTO;
       if (this.newPassword && this.newPassword.length > 0) {
         settings.newPassword = this.newPassword;
       }
-      await this.userSettings.updateSettings(this.editUser.id, settings);
+      await this.userSettings.updateSettings(editUser.id, settings);
       this.notification.success($localize`User settings saved successfully`);
       await this.getUsersList();
       this.editModal.hide();
     } catch (e) {
-      const err: ErrorDTO = e;
+      const err = isErrorDTO(e) ? e : undefined;
       this.notification.error(
-        (err?.message || '') + (err?.details ? ', ' + err.details : ''),
+        (err?.message ?? errorMessage(e)) + (err?.details ? ', ' + err.details : ''),
         $localize`Could not save user settings`
       );
     }

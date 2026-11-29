@@ -29,8 +29,8 @@ import {SpinnerComponent} from '../utils/spinner/spinner.component';
 ]
 })
 export class FacesComponent implements OnInit {
-  @ViewChild('container', {static: true}) container: ElementRef;
-  public size: number;
+  @ViewChild('container', {static: true}) container!: ElementRef;
+  public size!: number; // set by updateSize(), which ngOnInit() calls
   loadError = false;
   favourites: Observable<PersonDTO[]>;
   nonFavourites: Observable<PersonDTO[]>;

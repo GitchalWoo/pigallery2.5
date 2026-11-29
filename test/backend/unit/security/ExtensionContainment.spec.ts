@@ -1,7 +1,7 @@
-import assert from 'assert/strict';
-import fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import AdmZip from 'adm-zip';
 import {Config} from '../../../../src/common/config/private/Config';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
@@ -85,7 +85,7 @@ describe('Extension filesystem containment', () => {
       fs.symlinkSync(path.join(root, 'outside/code.js'), serverEntry);
       await assert.rejects(manager.reloadExtension('sample'), /symlink escapes/);
       assert.equal(fs.readFileSync(path.join(ext, 'cleaned'), 'utf8'), 'original');
-      assert.equal(manager.extObjects.sample, undefined);
+      assert.equal(manager.extObjects['sample'], undefined);
     } finally {
       Config.Extensions.extensions.removeProperty('sample');
       delete require.cache[serverEntry];
@@ -182,7 +182,7 @@ describe('Extension filesystem containment', () => {
         if (fail && phase === 'init') {
           const partial = new ExtensionObject('partial', 'sample', 'sample', manager.events);
           partial.messengers.cleanUp = () => { released = true; };
-          manager.extObjects.partial = partial;
+          manager.extObjects['partial'] = partial;
           throw new Error('init failure');
         }
       };

@@ -32,9 +32,9 @@ describe('ThemeService phone metadata', () => {
     Config.Gallery.Themes.enabled = oldEnabled;
     for (const [attribute, value] of [['data-gallery-design', oldDesign], ['data-bs-theme', oldMode]]) {
       if (value === null) {
-        document.documentElement.removeAttribute(attribute);
+        document.documentElement.removeAttribute(attribute!);
       } else {
-        document.documentElement.setAttribute(attribute, value);
+        document.documentElement.setAttribute(attribute!, value);
       }
     }
   });

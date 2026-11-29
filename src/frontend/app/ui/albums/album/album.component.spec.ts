@@ -43,7 +43,7 @@ describe('AlbumComponent', () => {
     name: 'Summer 2026',
     locked: false,
     searchQuery: {type: SearchQueryTypes.any_text, value: 'beach'} as any,
-    cache: {id: 1, itemCount: 12, valid: true, cover: null},
+    cache: {id: 1, itemCount: 12, valid: true, cover: null!},
   };
 
   beforeEach(async () => {

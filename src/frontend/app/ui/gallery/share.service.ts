@@ -8,7 +8,7 @@ import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
 import {Config} from '../../../../common/config/public/Config';
 import {type DirectorySearch, type SearchQueryDTO, TextSearchQueryMatchTypes} from '../../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
-import {ErrorCodes} from '../../../../common/entities/Error';
+import {ErrorCodes, getErrorCode} from '../../../../common/entities/Error';
 
 
 @Injectable()
@@ -16,20 +16,20 @@ export class ShareService {
   public readonly UnknownSharingKey = {
     sharingKey: 'UnknownSharingKey'
   } as ResponseSharingDTO;
-  param: string = null;
-  queryParam: string = null;
-  sharingKey: string = null;
+  param: string | null = null;
+  queryParam: string | null = null;
+  sharingKey: string | null = null;
   inited = false;
   public ReadyPR: Promise<void>;
-  public sharingSubject = new BehaviorSubject<ResponseSharingDTO>(
+  public sharingSubject = new BehaviorSubject<ResponseSharingDTO | null>(
     null
   );
-  public sharingIsValid = new BehaviorSubject<boolean>(
+  public sharingIsValid = new BehaviorSubject<boolean | null>(
     null
   );
-  private resolve: () => void;
-  private publicSharingRequest: {key: string; promise: Promise<void>} = null;
-  public publicSharingSubject = new BehaviorSubject<PublicSharingDTO>(
+  private resolve: (() => void) | null = null;
+  private publicSharingRequest: {key: string; promise: Promise<void>} | null = null;
+  public publicSharingSubject = new BehaviorSubject<PublicSharingDTO | null>(
     null
   );
 
@@ -55,7 +55,7 @@ export class ShareService {
         const key = this.param || this.queryParam;
         if (key && key !== this.sharingKey) {
           this.setSharingKey(key);
-          await this.checkSharing();
+          await this.checkSharing(key);
         }
         if (this.resolve) {
           this.resolve();
@@ -71,16 +71,16 @@ export class ShareService {
   }
 
 
-  onNewUser = async (user: UserDTO) => {
+  onNewUser = async (user: UserDTO | null) => {
     // if this is a sharing user or a logged-in user, get sharing key
-    if (user?.usedSharingKey || user?.role > UserRoles.LimitedGuest) {
+    if (user && (user.usedSharingKey || user.role > UserRoles.LimitedGuest)) {
       const key = this.param || this.queryParam || user.usedSharingKey || this.getSharingKey();
       if (key !== this.sharingKey || this.sharingSubject.value == null) {
         this.setSharingKey(key);
         if (!this.sharingKey) { //no key to fetch
           return;
         }
-        await this.getSharing();
+        await this.getSharing(this.sharingKey);
       }
       if (this.resolve) {
         this.resolve();
@@ -109,7 +109,7 @@ export class ShareService {
 
   public createSharing(
     dir: string,
-    password: string,
+    password: string | null,
     valid: number,
     defaultDirectoryView?: string,
     defaultSearchView?: SearchQueryDTO
@@ -126,7 +126,7 @@ export class ShareService {
 
   public createSharingByQuery(
     searchQuery: SearchQueryDTO,
-    password: string,
+    password: string | null,
     valid: number,
     defaultDirectoryView?: string,
     defaultSearchView?: SearchQueryDTO,
@@ -146,7 +146,7 @@ export class ShareService {
   public updateSharing(
     dir: string,
     sharingId: number,
-    password: string,
+    password: string | null,
     valid: number,
     defaultDirectoryView?: string,
     defaultSearchView?: SearchQueryDTO
@@ -165,7 +165,7 @@ export class ShareService {
   public updateSharingByQuery(
     sharingId: number,
     searchQuery: SearchQueryDTO,
-    password: string,
+    password: string | null,
     valid: number,
     defaultDirectoryView?: string,
     defaultSearchView?: SearchQueryDTO,
@@ -183,12 +183,12 @@ export class ShareService {
     });
   }
 
-  public getSharingKey(): string {
+  public getSharingKey(): string | null {
     return this.sharingKey;
   }
 
   public createSharingByDirectory(
-    directoryQuery: DirectorySearch, password: string, valid: number, defaultDirectoryView: string, preventDownload?: boolean
+    directoryQuery: DirectorySearch, password: string | null, valid: number, defaultDirectoryView: string, preventDownload?: boolean
   ): Promise<ResponseSharingDTO> {
     return this.networkService.postJson('/share/', {
       createSharing: {directoryQuery, searchQuery: null, ...(password && {password}), valid, defaultDirectoryView,
@@ -197,7 +197,7 @@ export class ShareService {
   }
 
   public updateSharingByDirectory(
-    id: number, directoryQuery: DirectorySearch, password: string, valid: number, defaultDirectoryView: string, preventDownload?: boolean
+    id: number, directoryQuery: DirectorySearch, password: string | null, valid: number, defaultDirectoryView: string, preventDownload?: boolean
   ): Promise<ResponseSharingDTO> {
     return this.networkService.putJson('/share/', {
       updateSharing: {id, directoryQuery, password, valid, defaultDirectoryView,
@@ -205,7 +205,7 @@ export class ShareService {
     });
   }
 
-  public getDefaultRoute(sharing: ResponseSharingDTO): string[] | null {
+  public getDefaultRoute(sharing: ResponseSharingDTO | null): string[] | null {
     if (sharing?.defaultDirectoryView) {
       return ['/gallery', SearchQueryUtils.normalizeDirectoryPath(sharing.defaultDirectoryView)];
     }
@@ -236,7 +236,7 @@ export class ShareService {
       return null;
     }
     if (this.sharingIsValid.value === null) {
-      await this.checkSharing();
+      await this.checkSharing(key);
     }
     return this.getSharingKey() === key ? this.publicSharingSubject.value : null;
   }
@@ -244,7 +244,7 @@ export class ShareService {
   public async reloadPublicSharing(): Promise<PublicSharingDTO | null> {
     const key = this.getSharingKey();
     if (key) {
-      await this.checkSharing();
+      await this.checkSharing(key);
     }
     return key && this.getSharingKey() === key ? this.publicSharingSubject.value : null;
   }
@@ -255,12 +255,12 @@ export class ShareService {
       return null;
     }
     if (this.sharingSubject.value?.sharingKey !== key) {
-      await this.getSharing();
+      await this.getSharing(key);
     }
     return this.getSharingKey() === key ? this.sharingSubject.value : null;
   }
 
-  private setSharingKey(key: string): void {
+  private setSharingKey(key: string | null): void {
     if (key === this.sharingKey) {
       return;
     }
@@ -291,8 +291,7 @@ export class ShareService {
     return this.networkService.deleteJson('/share/' + encodeURIComponent(sharing.sharingKey));
   }
 
-  private async getSharing(): Promise<void> {
-    const key = this.getSharingKey();
+  private async getSharing(key: string): Promise<void> {
     try {
       this.sharingSubject.next(null);
       const sharing = await this.networkService.getJson<ResponseSharingDTO>(
@@ -309,8 +308,7 @@ export class ShareService {
     }
   }
 
-  private checkSharing(): Promise<void> {
-    const key = this.getSharingKey();
+  private checkSharing(key: string): Promise<void> {
     if (this.publicSharingRequest?.key === key) {
       return this.publicSharingRequest.promise;
     }
@@ -336,7 +334,7 @@ export class ShareService {
     } catch (e) {
       if (this.getSharingKey() === key) {
         this.publicSharingSubject.next(null);
-        this.sharingIsValid.next(e?.code === ErrorCodes.SHARING_NOT_FOUND ? false : null);
+        this.sharingIsValid.next(getErrorCode(e) === ErrorCodes.SHARING_NOT_FOUND ? false : null);
       }
     }
   }

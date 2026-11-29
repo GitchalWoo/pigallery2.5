@@ -29,7 +29,7 @@ describe('ShareGuard', () => {
       ...{getSharingKey: () => 'key'},
     };
     authentication = {
-      user: new BehaviorSubject(null),
+      user: new BehaviorSubject<null>(null) as never,
       hasSession: vi.fn().mockReturnValue(false),
       getSessionUser: vi.fn().mockResolvedValue(null),
     };
@@ -55,7 +55,7 @@ describe('ShareGuard', () => {
   });
 
   it('offers a retry after a transient failure', async () => {
-    sharing.sharingIsValid.next(null);
+    sharing.sharingIsValid.next(null!);
     await RouterTestingHarness.create('/share/key');
     expect(TestBed.inject(Router).url).toBe('/invalidSharing?retry=1');
     expect(TestBed.inject(Location).path()).toBe('/share/key');

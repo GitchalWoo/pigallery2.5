@@ -3,8 +3,8 @@ import {Config} from '../../common/config/private/Config';
 
 export class ServerTimeEntry {
   public name: string;
-  startHR: [number, number];
-  public endTime: number = null;
+  startHR!: [number, number]; // set by start()
+  public endTime: number | null = null;
 
   constructor(name: string) {
     this.name = name;
@@ -14,24 +14,28 @@ export class ServerTimeEntry {
     this.startHR = process.hrtime();
   }
 
-  public end(): void {
+  public end(): number {
     const duration = process.hrtime(this.startHR);
     this.endTime = duration[0] * 1e3 + duration[1] * 1e-6;
+    return this.endTime;
   }
 }
 
 export const FunctionTime = (id: string, name: string) => {
-  return (
+  return <Args extends unknown[], Result>(
     target: unknown,
     propertyName: string,
-    descriptor: TypedPropertyDescriptor<(...args: any[]) => any>
+    descriptor: TypedPropertyDescriptor<(...args: Args) => Result>
   ): void => {
     if (Config.Server.Log.logServerTiming === false) {
       return;
     }
     const originalMethod = descriptor.value;
+    if (!originalMethod) {
+      return;
+    }
 
-    descriptor.value = function (...args: any[]): any {
+    descriptor.value = function (this: unknown, ...args: Args): Result {
       const timer = new ServerTimeEntry(name);
       timer.start();
 
@@ -39,51 +43,54 @@ export const FunctionTime = (id: string, name: string) => {
         const result = originalMethod.apply(this, args);
 
         // Handle both sync and async functions
-        if (result && typeof result.then === 'function') {
+        if (result && typeof (result as {then?: unknown}).then === 'function') {
           // Async function - return a promise that logs timing when resolved
-          return result
-            .then((value: any) => {
-              timer.end();
-              console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms`);
+          return (result as unknown as Promise<unknown>)
+            .then(value => {
+              const ms = timer.end();
+              console.log(`[${id}] ${name}: ${ms.toFixed(2)}ms`);
               return value;
             })
-            .catch((error: any) => {
-              timer.end();
-              console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms (error)`);
+            .catch((error: unknown) => {
+              const ms = timer.end();
+              console.log(`[${id}] ${name}: ${ms.toFixed(2)}ms (error)`);
               throw error;
-            });
+            }) as Result;
         } else {
           // Sync function - log timing immediately
-          timer.end();
-          console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms`);
+          const ms = timer.end();
+          console.log(`[${id}] ${name}: ${ms.toFixed(2)}ms`);
           return result;
         }
       } catch (error) {
-        timer.end();
-        console.log(`[${id}] ${name}: ${timer.endTime.toFixed(2)}ms (error)`);
+        const ms = timer.end();
+        console.log(`[${id}] ${name}: ${ms.toFixed(2)}ms (error)`);
         throw error;
       }
-    } as any;
+    };
   };
 };
 
 export const ServerTime = (id: string, name: string) => {
-  return (
+  return <Result extends void | Promise<void>>(
       target: unknown,
       propertyName: string,
-      descriptor: TypedPropertyDescriptor<(req: unknown, res: unknown, next: () => void) => void>
+      descriptor: TypedPropertyDescriptor<(req: Request, res: Response, next: NextFunction) => Result>
   ): void => {
     if (Config.Server.Log.logServerTiming === false) {
       return;
     }
     const m = descriptor.value;
+    if (!m) {
+      return;
+    }
     const customAction = (req: Request, res: Response, next: NextFunction) => {
-      req.timing = req.timing || {};
-      req.timing[id] = new ServerTimeEntry(name);
-      req.timing[id].start();
+      const timing = req.timing = req.timing || {};
+      timing[id] = new ServerTimeEntry(name);
+      timing[id].start();
       // return the promise of an async middleware, so Express catches its rejection
-      return m(req, res, (err?: Error) => {
-        req.timing[id].end();
+      return m(req, res, (err?: unknown) => {
+        timing[id].end();
         next(err);
       });
     };

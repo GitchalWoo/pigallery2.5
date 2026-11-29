@@ -2,8 +2,8 @@ import {Config} from '../src/common/config/private/Config';
 import {ObjectManagers} from '../src/backend/model/ObjectManagers';
 import {DiskManager} from '../src/backend/model/fileaccess/DiskManager';
 import {IndexingManager} from '../src/backend/model/database/IndexingManager';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {Utils} from '../src/common/Utils';
 import {DatabaseType, ReIndexingSensitivity} from '../src/common/config/private/PrivateConfig';
 import {ProjectPath} from '../src/backend/ProjectPath';
@@ -44,35 +44,36 @@ export interface BenchmarkResult {
 
 export class BMIndexingManager extends IndexingManager {
 
-  public async saveToDB(scannedDirectory: ParentDirectoryDTO): Promise<void> {
+  public override async saveToDB(scannedDirectory: ParentDirectoryDTO): Promise<void> {
     return super.saveToDB(scannedDirectory);
   }
 }
 
 
 class BMGalleryRouter extends GalleryRouter {
-  public static addDirectoryList(app: Express): void {
+  public static override addDirectoryList(app: Express): void {
     GalleryRouter.addDirectoryList(app);
   }
 
-  public static addSearch(app: Express): void {
+  public static override addSearch(app: Express): void {
     GalleryRouter.addSearch(app);
   }
 
-  public static addAutoComplete(app: Express): void {
+  public static override addAutoComplete(app: Express): void {
     GalleryRouter.addAutoComplete(app);
   }
 }
 
 class BMPersonRouter extends PersonRouter {
-  public static addGetPersons(app: Express): void {
+  public static override addGetPersons(app: Express): void {
     PersonRouter.addGetPersons(app);
   }
 }
 
 export class BenchmarkRunner {
   inited = false;
-  private biggestDirPath: string = null;
+  // set by init(), which runs before the benchmarks that read it
+  private biggestDirPath: string | null = null;
   private readonly requestTemplate: any = {
     requestPipe: null,
     params: {},
@@ -91,7 +92,7 @@ export class BenchmarkRunner {
   }
 
   async bmSaveDirectory(): Promise<BenchmarkResult[]> {
-    const dir = await DiskManager.scanDirectory(this.biggestDirPath);
+    const dir = await DiskManager.scanDirectory(this.biggestDirPath!);
     const bm = new Benchmark('Saving directory to DB', null,
       (): Promise<void> => this.resetDB(), null,
       async (): Promise<void> => {
@@ -117,7 +118,7 @@ export class BenchmarkRunner {
       });
     bm.addAStep({
       name: 'Scanning directory',
-      fn: async (): Promise<ContentWrapper> => ContentWrapperUtils.build(await DiskManager.scanDirectory(this.biggestDirPath))
+      fn: async (): Promise<ContentWrapper> => ContentWrapperUtils.build(await DiskManager.scanDirectory(this.biggestDirPath!))
     });
     return await bm.run(this.RUNS);
   }
@@ -275,8 +276,11 @@ export class BenchmarkRunner {
       let biggestPath = '/';
       const queue = ['/'];
       while (queue.length > 0) {
-        const dirPath = queue.shift();
+        const dirPath = queue.shift()!; // the loop checks the length
         const dir = await gm.listDirectory(session, dirPath);
+        if (!dir) {
+          continue;
+        }
         dir.directories.forEach((d): number => queue.push(path.join(d.path + d.name)));
         if (biggest < dir.media.length) {
           biggestPath = path.join(dir.path + dir.name);
@@ -287,7 +291,7 @@ export class BenchmarkRunner {
       console.log('updating path of biggest dir to: ' + this.biggestDirPath);
       this.inited = true;
     }
-    return this.biggestDirPath;
+    return this.biggestDirPath!;
 
   }
 

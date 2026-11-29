@@ -1,5 +1,5 @@
 import {Logger} from '../../Logger';
-import {promises as fsp} from 'fs';
+import {promises as fsp} from 'node:fs';
 import {FFmpegCommand, FFmpegFactory} from '../FFmpegFactory';
 import {FFmpegPresets, videoCodecType, videoFormatType, videoResolutionType,} from '../../../common/config/private/PrivateConfig';
 import {ExtensionDecorator} from '../extension/ExtensionDecorator';
@@ -60,8 +60,8 @@ export class VideoConverterWorker {
           .on('end', () => {
             resolve();
           })
-          .on('error', (e: any) => {
-            reject('[FFmpeg] ' + e.toString() + ' executed: ' + executedCmd);
+          .on('error', (e: unknown) => {
+            reject(new Error('[FFmpeg] ' + String(e) + ' executed: ' + executedCmd, {cause: e}));
           })
           .on('stderr', function(line: string) {
             // Although this is under `stderr` event, all of ffmpeg output come here.

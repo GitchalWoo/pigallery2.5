@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import * as path from 'path';
+import * as path from 'node:path';
 import {Brackets} from 'typeorm';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {DatabaseType} from '../../../../../src/common/config/private/PrivateConfig';
@@ -192,7 +192,7 @@ describe('TimelineManager', (sqlHelper: DBTestHelper) => {
     expect(live.liveVideoPath).to.equal(
       path.join(live.directory.path, live.directory.name, 'companion.mp4')
     );
-    expect(live.liveVideoInfo.name).to.equal('companion.mp4');
+    expect(live.liveVideoInfo!.name).to.equal('companion.mp4');
     expect(items.every(item => !item.metadata.contentIdentifier)).to.be.true;
   });
 

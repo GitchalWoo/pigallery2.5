@@ -76,7 +76,7 @@ export class GalleryGridComponent
   private readonly linesContainer = viewChild.required<ElementRef<HTMLElement>>('linesContainer');
   // only read imperatively (revealMedia, onScroll), never in a template, computed or effect
   private readonly photoComponents = viewChildren(GalleryPhotoComponent);
-  readonly mediaGroups = input.required<MediaGroup[]>();
+  readonly mediaGroups = input.required<MediaGroup[] | undefined>();
   readonly groupHeaderMethod = input<GroupingMethod['method'] | null>(null);
   readonly showInlineBlog = input(true);
   readonly showScrollLabel = input(true);
@@ -98,7 +98,7 @@ export class GalleryGridComponent
 
   readonly headerMethod = computed((): GroupingMethod['method'] => this.groupHeaderMethod() ?? this.groupingSignal().method);
   // all media in grid order, also the ones that are not rendered; null while the content loads
-  readonly media = computed((): MediaDTO[] => this.mediaGroups()?.flatMap(g => g.media) ?? null);
+  readonly media = computed((): MediaDTO[] | null => this.mediaGroups()?.flatMap(g => g.media) ?? null);
 
   // the width of the rows and the height of the screen they are sized to
   readonly containerWidth = signal(0);
@@ -444,7 +444,10 @@ export class GalleryGridComponent
     this.scroller.scrollToAfterRender(() => {
       const layout = this.layout();
       const group = layout?.groupByKey(key);
-      return group ? layout.groupTop(group) - navbarBottom : null;
+      if (!layout || !group) {
+        return null;
+      }
+      return layout.groupTop(group)! - navbarBottom; // the group is in this layout
     });
   }
 
@@ -646,7 +649,10 @@ export class GalleryGridComponent
     // the page still shows the previous layout
     const y = this.scroller.screenTopIn(previous.totalHeight);
     const resolve = GalleryGridComponent.anchorAt(previous, y);
-    const target = resolve?.(layout) ?? null;
+    if (!resolve) {
+      return;
+    }
+    const target = resolve(layout);
     if (target === null || Math.abs(target - y) < 0.5) {
       return;
     }
@@ -671,21 +677,23 @@ export class GalleryGridComponent
       };
     }
     const group = layout.groupAt(y);
-    if (group?.key === undefined) {
+    const key = group?.key;
+    if (!group || key === undefined) {
       return null;
     }
-    const top = layout.groupTop(group);
-    const bottom = layout.groupBottom(group);
+    // the groups below are found in the layout they are measured in
+    const top = layout.groupTop(group)!;
+    const bottom = layout.groupBottom(group)!;
     const fromTop = y - top <= bottom - y;
     const next = layout.groupAfter(group);
-    const nextOffset = next ? y - layout.groupTop(next) : 0;
+    const nextOffset = next ? y - layout.groupTop(next)! : 0;
     return other => {
-      const same = other.groupByKey(group.key);
+      const same = other.groupByKey(key);
       if (same) {
-        return fromTop ? other.groupTop(same) + (y - top) : other.groupBottom(same) - (bottom - y);
+        return fromTop ? other.groupTop(same)! + (y - top) : other.groupBottom(same)! - (bottom - y);
       }
       const after = next?.key !== undefined ? other.groupByKey(next.key) : null;
-      return after ? other.groupTop(after) + nextOffset : null;
+      return after ? other.groupTop(after)! + nextOffset : null;
     };
   }
 

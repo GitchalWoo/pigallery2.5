@@ -28,7 +28,7 @@ export class UserManager {
     }
   }
 
-  public async findOne(filter: FindOptionsWhere<UserEntity>): Promise<UserEntity> {
+  public async findOne(filter: FindOptionsWhere<UserEntity>): Promise<UserEntity | null> {
     const connection = await SQLConnection.getConnection();
     const verifyPassword = typeof filter.password == 'string';
     const pass = filter.password as string;
@@ -39,7 +39,7 @@ export class UserManager {
     }
     const user = await connection.getRepository(UserEntity).findOneBy(filter);
 
-    if (verifyPassword && !await PasswordHelper.comparePasswordAsync(pass, user.password)) {
+    if (verifyPassword && (!user || !await PasswordHelper.comparePasswordAsync(pass, user.password))) {
       throw new Error('No entry found');
     }
     return user;
@@ -51,7 +51,7 @@ export class UserManager {
     return await connection.getRepository(UserEntity).findBy(filter);
   }
 
-  public async createUser(user: UserDTO): Promise<UserEntity> {
+  public async createUser(user: Omit<UserDTO, 'id'> & {id?: number}): Promise<UserEntity> {
     const connection = await SQLConnection.getConnection();
     // Validate search queries if provided
     if (user.allowQuery) {
@@ -62,13 +62,16 @@ export class UserManager {
     }
     SearchQueryUtils.validateDirectoryList(user.allowDirectoryList, 'User allowDirectoryList');
     SearchQueryUtils.validateDirectoryList(user.blockDirectoryList, 'User blockDirectoryList');
+    if (!user.password) {
+      throw new Error('Password is required');
+    }
     user.password = await PasswordHelper.cryptPasswordAsync(user.password);
     const ret = await connection.getRepository(UserEntity).save(user);
     ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
     return ret;
   }
 
-  public async deleteUser(id: number, maxRole = UserRoles.Developer): Promise<UserEntity> {
+  public async deleteUser(id: number, maxRole = UserRoles.Developer): Promise<UserEntity | null> {
     UserManager.validateId(id);
     const connection = await SQLConnection.getConnection();
     const user = await connection.getRepository(UserEntity).findOneBy({id});

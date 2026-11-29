@@ -24,12 +24,12 @@ export class SettingsService {
   public configStyle = ConfigStyle.full;
   public settings: BehaviorSubject<IWebConfigClassPrivate<TAGS> & WebConfig>;
   private fetchingSettings = false;
-  public statistic: BehaviorSubject<StatisticDTO>;
+  public statistic: BehaviorSubject<StatisticDTO | null>;
 
   constructor(private networkService: NetworkService,
               private jobsService: ScheduledJobsService,
               private cookieService: CookieService) {
-    this.statistic = new BehaviorSubject(null);
+    this.statistic = new BehaviorSubject<StatisticDTO | null>(null);
     this.settings = new BehaviorSubject<IWebConfigClassPrivate<TAGS> & WebConfig>(WebConfigClassBuilder.attachPrivateInterface(new WebConfig()));
     this.getSettings().catch(console.error);
 
@@ -63,7 +63,7 @@ export class SettingsService {
     }
     this.fetchingSettings = true;
     try {
-      const wcg = WebConfigClassBuilder.attachPrivateInterface(new WebConfig());
+      const wcg = WebConfigClassBuilder.attachPrivateInterface<WebConfig, TAGS>(new WebConfig());
       wcg.load(
           await this.networkService.getJson<Promise<WebConfig>>('/settings')
       );
@@ -75,7 +75,7 @@ export class SettingsService {
   }
 
 
-  public updateSettings(settings: Record<string, any>, settingsPath: string): Promise<void> {
+  public updateSettings(settings: Record<string, unknown>, settingsPath: string): Promise<void> {
     return this.networkService.putJson('/settings', {settings, settingsPath});
   }
 

@@ -1,8 +1,8 @@
 import {Config} from '../../../../src/common/config/private/Config';
 import {Server} from '../../../../src/backend/server';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {Utils} from '../../../../src/common/Utils';
@@ -15,7 +15,7 @@ import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import * as chai from "chai";
 import {default as chaiHttp, request} from "chai-http";
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 const should = chai.should();
 chai.use(chaiHttp);
 
@@ -66,14 +66,14 @@ describe('SharingRouter', () => {
     it('should login with passworded share when password required', async () => {
       Config.Sharing.passwordRequired = true;
       const sharing = await RouteTestingHelper.createSharing(testUser, 'secret_pass');
-      const res = await shareLogin(server, sharing.sharingKey, sharing.password);
+      const res = await shareLogin(server, sharing.sharingKey, sharing.password!);
       RouteTestingHelper.shouldBeValidUIUser(res, RouteTestingHelper.getExpectedSharingUserForUI(sharing));
     });
 
     it('should login with passworded share when password not required', async () => {
       Config.Sharing.passwordRequired = false;
       const sharing = await RouteTestingHelper.createSharing(testUser, 'secret_pass');
-      const res = await shareLogin(server, sharing.sharingKey, sharing.password);
+      const res = await shareLogin(server, sharing.sharingKey, sharing.password!);
       RouteTestingHelper.shouldBeValidUIUser(res, RouteTestingHelper.getExpectedSharingUserForUI(sharing));
     });
 
@@ -81,7 +81,7 @@ describe('SharingRouter', () => {
     it('should login without passworded share when password not required', async () => {
       Config.Sharing.passwordRequired = false;
       const sharing = await RouteTestingHelper.createSharing(testUser );
-      const res = await shareLogin(server, sharing.sharingKey, sharing.password);
+      const res = await shareLogin(server, sharing.sharingKey, sharing.password!);
       RouteTestingHelper.shouldBeValidUIUser(res, RouteTestingHelper.getExpectedSharingUserForUI(sharing));
     });
 

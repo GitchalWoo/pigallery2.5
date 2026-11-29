@@ -10,14 +10,13 @@ import {
   MapPathGroupThemeConfig,
   NavigationLinkConfig,
   NavigationLinkTypes,
-  type TAGS,
+  SVGIconConfig,
   ThemeConfig
 } from '../../../../../../common/config/public/ClientConfig';
 import {ConfigStyle, SettingsService} from '../../settings.service';
-import {WebConfig} from '../../../../../../common/config/private/WebConfig';
 import {JobScheduleConfig, UserConfig} from '../../../../../../common/config/private/PrivateConfig';
 import {enumToTranslatedArray} from '../../../EnumTranslations';
-import {BsModalService} from 'ngx-bootstrap/modal';
+import {BsModalService, type BsModalRef} from 'ngx-bootstrap/modal';
 import {CustomSettingsEntries} from '../CustomSettingsEntries';
 import {DirectoryGroupByTypes, DirectorySortByTypes, GroupByTypes, SortByTypes} from '../../../../../../common/entities/SortingMethods';
 import { ServerExtensionsEntryConfig } from '../../../../../../common/config/private/subconfigs/ServerExtensionsConfig';
@@ -34,24 +33,14 @@ import {AuthenticationService} from '../../../../model/network/authentication.se
 import {DirectorySearchListSettingsComponent} from '../../directory-search-list/directory-search-list.settings.component';
 import {errorMessage} from '../../../../../../common/entities/Error';
 
-interface IState {
-  shouldHide(): boolean;
+import type {DirectorySearch, SearchQueryDTO} from '../../../../../../common/entities/SearchQueryDTO';
+import type {RecursiveState, StatefulConfig} from '../RecursiveState';
 
-  isEnumArrayType: boolean;
-  isEnumType: boolean;
-  isConfigType: boolean;
-  isConfigArrayType: boolean;
-  default: any;
-  value: any;
-  min?: number;
-  max?: number;
-  type: propertyTypes;
-  arrayType: any;
-  original: any;
-  rootConfig: WebConfig;
-  readonly?: boolean;
-  description?: string;
-  tags: TAGS;
+interface ThemeState extends StatefulConfig {
+  __state: StatefulConfig['__state'] & {
+    availableThemes: RecursiveState & {value: ThemeConfig[]; arrayType: typeof ThemeConfig};
+    selectedTheme: RecursiveState & {value: string};
+  };
 }
 
 @Component({
@@ -85,29 +74,30 @@ interface IState {
 })
 export class SettingsEntryComponent
     implements ControlValueAccessor, Validator, OnChanges {
-  name: string;
-  required: boolean;
-  dockerWarning: boolean;
-  experimental: boolean;
-  placeholder: string;
+  name?: string;
+  required!: boolean; // set by ngOnChanges()
+  dockerWarning?: boolean;
+  experimental?: boolean;
+  placeholder!: string; // set by ngOnChanges()
   allowSpaces = false;
-  description: string;
-  state: IState;
+  description?: string;
+  state!: RecursiveState; // set by writeValue(), before the template renders
   isNumberArray = false;
   isNumber = false;
   // the limits of a number setting, shown on the field when the value is out of them (#1315)
   rangeError: string | null = null;
   HTMLInputType = 'text';
-  title: string;
-  idName: string;
+  title!: string; // set by ngOnChanges()
+  idName!: string; // set by ngOnChanges()
   private readonly GUID = Utils.GUID();
   NavigationLinkTypes = NavigationLinkTypes;
-  public type: string | object;
-  public arrayType: string;
-  public uiType: string;
-  newThemeModalRef: any;
-  iconModal: {
-    ref?: any,
+  public type?: string | object;
+  // a UI entry name (e.g. `MapLayers`) or the raw typeconfig type
+  public arrayType: string | propertyTypes | null | undefined;
+  public uiType: string | propertyTypes | null | undefined;
+  newThemeModalRef: BsModalRef | null = null;
+  iconModal?: {
+    ref?: BsModalRef,
     error?: string
   };
   @Input() noChangeDetection = false;
@@ -125,17 +115,52 @@ export class SettingsEntryComponent
   ) {
   }
 
+  get arrayValue(): unknown[] {
+    return (this.state.value || []) as unknown[];
+  }
+
+  get mapLayers(): MapLayers[] {
+    return this.arrayValue as MapLayers[];
+  }
+
+  get mapPathGroups(): (MapPathGroupConfig & StatefulConfig)[] {
+    return this.arrayValue as (MapPathGroupConfig & StatefulConfig)[];
+  }
+
+  get mapPathThemes(): (MapPathGroupThemeConfig & StatefulConfig & {theme: StatefulConfig})[] {
+    return this.arrayValue as (MapPathGroupThemeConfig & StatefulConfig & {theme: StatefulConfig})[];
+  }
+
+  get navigationLinks(): (NavigationLinkConfig & StatefulConfig)[] {
+    return this.arrayValue as (NavigationLinkConfig & StatefulConfig)[];
+  }
+
+  get configuredUsers(): (UserConfig & StatefulConfig)[] {
+    return this.arrayValue as (UserConfig & StatefulConfig)[];
+  }
+
+  get directorySearches(): DirectorySearch[] {
+    return this.arrayValue as DirectorySearch[];
+  }
+
+  get svgValue(): SVGIconConfig & StatefulConfig {
+    return this.state.value as SVGIconConfig & StatefulConfig;
+  }
+
   get changed(): boolean {
     if (this.Disabled || this.noChangeDetection) {
       return false;
     }
 
     if (this.state.isConfigArrayType) {
-      for (let i = 0; i < this.state.value?.length; ++i) {
-        for (const k of Object.keys(this.state.value[i].__state)) {
+      const values = this.state.value as StatefulConfig[] | undefined;
+      const defaults = this.state.default as Record<string, unknown>[] | undefined;
+      const list = values ?? [];
+      for (let i = 0; i < list.length; ++i) {
+        for (const k of Object.keys(list[i].__state)) {
           if (!Utils.equalsFilter(
-              this.state.value[i]?.__state[k]?.value,
-              this.state.default[i] ? this.state.default[i][k] : undefined,
+              list[i]?.__state[k]?.value,
+              defaults?.[i]?.[k],
               ['default', '__propPath', '__created', '__prototype', '__rootConfig'])) {
 
             return true;
@@ -156,34 +181,34 @@ export class SettingsEntryComponent
   }
 
   get shouldHide(): boolean {
-    return this.state.shouldHide && this.state.shouldHide();
+    return this.state.shouldHide?.() ?? false;
   }
 
   get defaultStr(): string {
     if (this.type === 'SearchQuery') {
       return (
-          '\'' + this.searchQueryParserService.stringify(this.state.default) + '\''
+          '\'' + this.searchQueryParserService.stringify(this.state.default as SearchQueryDTO) + '\''
       );
     }
 
     if (this.state.type === 'array' && this.state.arrayType === 'string') {
-      return (this.state.default || []).join(';');
+      return ((this.state.default || []) as unknown[]).join(';');
     }
 
-    return this.state.default;
+    return String(this.state.default);
   }
 
 
-  get StringValue(): string {
+  get StringValue(): unknown {
     if (
         this.state.type === 'array' &&
         (this.state.arrayType === 'string' || this.isNumberArray)
     ) {
-      return (this.state.value || []).join(';');
+      return this.arrayValue.join(';');
     }
 
     if (this.state.isConfigType) {
-      return JSON.stringify(this.state.value.toJSON());
+      return JSON.stringify((this.state.value as StatefulConfig).toJSON());
     }
 
     if (typeof this.state.value === 'object') {
@@ -202,12 +227,8 @@ export class SettingsEntryComponent
       if (!this.allowSpaces) {
         value = value.replace(new RegExp(' ', 'g'), ';');
       }
-      this.state.value = value.split(';').filter((v: string) => v !== '');
-      if (this.isNumberArray) {
-        this.state.value = this.state.value
-            .map((v: string) => parseFloat(v))
-            .filter((v: number) => !isNaN(v));
-      }
+      const values = value.split(';').filter(part => part !== '');
+      this.state.value = this.isNumberArray ? values.map(part => parseFloat(part)).filter(part => !Number.isNaN(part)) : values;
       return;
     }
     if (typeof this.state.value === 'object') {
@@ -225,7 +246,7 @@ export class SettingsEntryComponent
   selectTheme(name: string): void {
     // Older saved configurations have their own theme list. Install the palette
     // only when selected, preserving every existing/custom theme definition.
-    const themes = (this.state?.rootConfig as any)?.__state?.availableThemes;
+    const themes = (this.state?.rootConfig as ThemeState | undefined)?.__state?.['availableThemes'];
     if (!themes) {
       return;
     }
@@ -237,7 +258,7 @@ export class SettingsEntryComponent
   }
 
   get AvailableThemes() {
-    const themes: ThemeConfig[] = (this.state?.rootConfig as any)?.__state?.availableThemes?.value ?? [];
+    const themes: ThemeConfig[] = (this.state?.rootConfig as ThemeState | undefined)?.__state?.['availableThemes']?.value ?? [];
     return [{
       key: 'default',
       value: $localize`default`
@@ -246,10 +267,10 @@ export class SettingsEntryComponent
   }
 
 
-  get SelectedThemeSettings(): {
+  get SelectedThemeSettings(): ThemeConfig | {
     theme: string
   } {
-    const selectedTheme = (this.state?.rootConfig as any)?.__state?.selectedTheme?.value;
+    const selectedTheme = (this.state?.rootConfig as ThemeState | undefined)?.__state?.['selectedTheme']?.value;
     return ((this.state?.value ?? []) as ThemeConfig[]).find(th => th.name === selectedTheme) || {theme: 'N/A'};
   }
 
@@ -321,7 +342,7 @@ export class SettingsEntryComponent
       this.uiType = 'EnumArray';
     }
 
-    this.placeholder = this.state.tags?.hint || this.state.default;
+    this.placeholder = this.state.tags?.hint || String(this.state.default ?? '');
 
     this.title = '';
     if (this.state.readonly) {
@@ -358,7 +379,7 @@ export class SettingsEntryComponent
         this.dockerWarning = this.state.tags.dockerSensitive && this.settingsService.settings.value.Environment.isDocker;
       }
       this.name = this.name || this.state.tags.name;
-      this.allowSpaces = this.allowSpaces || this.state.tags.uiAllowSpaces;
+      this.allowSpaces = this.allowSpaces || this.state.tags.uiAllowSpaces === true;
       this.required = this.required || !this.state.tags.uiOptional;
       this.experimental = this.state.tags.experimental;
     }
@@ -398,7 +419,7 @@ export class SettingsEntryComponent
     return null;
   }
 
-  getOptionsView(state: IState & {
+  getOptionsView(state: RecursiveState & {
     optionsView?: {
       key: number | string;
       value: string | number
@@ -408,17 +429,18 @@ export class SettingsEntryComponent
       const eClass = state.isEnumType
           ? state.type
           : state.arrayType;
-      if (state.tags?.uiOptions && typeof eClass === 'object') {
+      const uiOptions = state.tags?.uiOptions;
+      if (uiOptions && typeof eClass === 'object') {
         // enum with a restricted set of options
         state.optionsView = enumToTranslatedArray(eClass)
-          .filter(o => state.tags.uiOptions.includes(o.key));
+          .filter(o => uiOptions.includes(o.key));
       } else if (state.tags?.uiOptions) {
         state.optionsView = state.tags?.uiOptions.map(o => ({
           key: o,
           value: o + (state.tags?.unit ? state.tags?.unit : '')
         }));
       } else {
-        state.optionsView = enumToTranslatedArray(eClass);
+        state.optionsView = enumToTranslatedArray(eClass as Record<number, string>);
       }
     }
     if ((state.isEnumType ? state.type : state.arrayType) === UserRoles) {
@@ -427,7 +449,7 @@ export class SettingsEntryComponent
     return state.optionsView;
   }
 
-  validate(): ValidationErrors {
+  validate(): ValidationErrors | null {
     const value = this.state ? this.state.value : undefined;
     if (typeof value === 'undefined' || value === null || value === '') {
       return this.required ? {required: true} : null;
@@ -442,15 +464,15 @@ export class SettingsEntryComponent
   public onTouched = (): void => {
     // empty
   };
-  newThemeName: string;
-  readonly newDirectorySearch = () => new this.state.arrayType();
+  newThemeName = '';
+  readonly newDirectorySearch = () => new (this.state.arrayType as new () => DirectorySearch)();
 
-  public writeValue(obj: IState): void {
+  public writeValue(obj: RecursiveState): void {
     this.state = obj;
     this.ngOnChanges();
   }
 
-  public registerOnChange(fn: (v: never) => void): void {
+  public registerOnChange(fn: (value: unknown) => void): void {
     this.onChange = fn;
   }
 
@@ -462,10 +484,10 @@ export class SettingsEntryComponent
     this.state.value = this.state.value || [];
     if (this.state.type === 'array') {
       if (this.state.isConfigArrayType && this.state.arrayType) {
-        this.state.value.push(new this.state.arrayType());
+        this.arrayValue.push(new (this.state.arrayType as new () => unknown)());
         return;
       }
-      this.state.value.push(this.state.value[this.state.value.length - 1]);
+      this.arrayValue.push(this.arrayValue[this.arrayValue.length - 1]);
     }
   }
 
@@ -478,22 +500,22 @@ export class SettingsEntryComponent
    * MapLayer function
    */
   addNewLayer(): void {
-    this.state.value.push({
-      name: 'Layer-' + this.state.value.length,
+    this.arrayValue.push({
+      name: 'Layer-' + this.arrayValue.length,
       url: '',
     });
   }
 
   removeLayer(layer: MapLayers): void {
-    this.state.value.splice(
-        this.state.value.indexOf(layer),
+    this.arrayValue.splice(
+        this.arrayValue.indexOf(layer),
         1
     );
   }
 
 
   addNewTheme(): void {
-    const availableThemes = (this.state.rootConfig as any).__state.availableThemes;
+    const availableThemes = (this.state.rootConfig as ThemeState).__state['availableThemes'];
     if (!this.newThemeName ||
         (availableThemes.value as ThemeConfig[]).find(th => th.name === this.newThemeName)) {
       return;
@@ -507,7 +529,7 @@ export class SettingsEntryComponent
 
 
   removeTheme(): void {
-    const availableThemes = (this.state.rootConfig as any).__state.availableThemes;
+    const availableThemes = (this.state.rootConfig as ThemeState).__state['availableThemes'];
     const i = (availableThemes.value as ThemeConfig[]).findIndex(th => th.name === this.state.value);
     if (i >= 0) {
       this.state.value = 'default';
@@ -517,7 +539,7 @@ export class SettingsEntryComponent
 
   }
 
-  showNewThemeModal(template: TemplateRef<any>): void {
+  showNewThemeModal(template: TemplateRef<unknown>): void {
     this.newThemeModalRef = this.modalService.show(template, {
       class: 'modal-lg',
     });
@@ -525,7 +547,7 @@ export class SettingsEntryComponent
   }
 
 
-  showIconModal(template: TemplateRef<any>): void {
+  showIconModal(template: TemplateRef<unknown>): void {
     this.iconModal = {};
     this.iconModal.ref = this.modalService.show(template, {
       class: 'modal-lg',
@@ -535,7 +557,7 @@ export class SettingsEntryComponent
 
 
   public hideNewThemeModal(): void {
-    this.newThemeModalRef.hide();
+    this.newThemeModalRef?.hide();
     this.newThemeModalRef = null;
   }
 
@@ -543,13 +565,16 @@ export class SettingsEntryComponent
     if (!this.iconModal) {
       return;
     }
-    this.iconModal.ref.hide();
+    this.iconModal.ref?.hide();
     delete this.iconModal;
   }
 
   newSvgFile(event: Event): void {
 
-    const file: File = (event.target as HTMLInputElement).files[0];
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) {
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = () => {
@@ -558,8 +583,8 @@ export class SettingsEntryComponent
       try {
         const wb = doc.documentElement.getAttribute('viewBox');
         const items = doc.documentElement.innerHTML;
-        this.state.value.items = items;
-        this.state.value.viewBox = wb;
+        this.svgValue.items = items;
+        this.svgValue.viewBox = wb ?? ''; // the renderer falls back to the default for both
       } catch (e) {
         console.error(e);
         if (this.iconModal) {

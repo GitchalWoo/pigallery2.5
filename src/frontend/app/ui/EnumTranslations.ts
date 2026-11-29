@@ -14,12 +14,12 @@ import {GroupByTypes, SortByTypes} from '../../../common/entities/SortingMethods
 import {GridSizes} from '../../../common/entities/GridSizes';
 
 export const EnumTranslations: Record<string, string> = {};
-export const enumToTranslatedArray = (EnumType: any): { key: number; value: string }[] => {
+export const enumToTranslatedArray = (EnumType: Record<number, string>): { key: number; value: string }[] => {
   const arr: { key: number; value: string }[] = [];
   for (const enumMember in EnumType) {
     const key = parseInt(enumMember, 10);
     if (key >= 0) {
-      arr.push({key, value: EnumTranslations[EnumType[enumMember]] || EnumType[enumMember]});
+      arr.push({key, value: EnumTranslations[EnumType[key]] || EnumType[key]});
     }
   }
   return arr;

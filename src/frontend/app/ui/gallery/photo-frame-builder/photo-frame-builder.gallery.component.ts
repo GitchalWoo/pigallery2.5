@@ -45,11 +45,11 @@ import {Utils} from '../../../../../common/Utils';
     // Enum option names for selects
     readonly LightBoxTitleTextsArr = Utils.enumToArray(LightBoxTitleTexts).map(v=>v.value);
 
-  contentSubscription: Subscription = null;
+  contentSubscription: Subscription | null = null;
 
-  modalRef: BsModalRef;
+  modalRef: BsModalRef | null = null;
 
-  private readonly subscription: Subscription = null;
+  private readonly subscription: Subscription | null = null;
 
   constructor(
       public contentLoaderService: ContentLoaderService,
@@ -76,7 +76,7 @@ import {Utils} from '../../../../../common/Utils';
     // Auto polling toggle
     if (typeof this.autoPollInterval != 'undefined') {
       u.searchParams.set(QueryParams.gallery.autoPollInterval,
-        String(parseInt(this.autoPollInterval as unknown as any, 10)));
+        String(parseInt(String(this.autoPollInterval), 10)));
     } else {
       u.searchParams.delete(QueryParams.gallery.autoPollInterval);
     }
@@ -102,7 +102,7 @@ import {Utils} from '../../../../../common/Utils';
     if (this.slideshowSpeed && this.slideshowSpeed > 0) {
       u.searchParams.set(
         QueryParams.gallery.lightbox.slideshowSpeed,
-        String(parseInt(this.slideshowSpeed as unknown as any, 10))
+        String(parseInt(String(this.slideshowSpeed), 10))
       );
     } else {
       u.searchParams.delete(QueryParams.gallery.lightbox.slideshowSpeed);
@@ -168,9 +168,9 @@ import {Utils} from '../../../../../common/Utils';
     }
   }
 
-  openModal(template: TemplateRef<unknown>): boolean {
+  openModal(template: TemplateRef<unknown>): boolean | undefined {
     if (!this.enabled) {
-      return;
+      return undefined;
     }
     if (this.modalRef) {
       this.modalRef.hide();
@@ -193,7 +193,7 @@ import {Utils} from '../../../../../common/Utils';
   }
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
   }
 }

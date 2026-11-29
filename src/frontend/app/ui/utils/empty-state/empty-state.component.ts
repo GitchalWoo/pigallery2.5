@@ -45,5 +45,5 @@ import {NgIconComponent} from '@ng-icons/core';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class EmptyStateComponent {
-  @Input({required: true}) icon: string;
+  @Input({required: true}) icon!: string;
 }

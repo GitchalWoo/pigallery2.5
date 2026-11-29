@@ -39,10 +39,10 @@ export class GallerySearchFieldComponent
   implements ControlValueAccessor, Validator {
   // not 'search': that is also a native DOM event of the host element
   @Output() searchSubmit = new EventEmitter<void>();
-  @Input() placeholder: string;
+  @Input() placeholder!: string;
   public rawSearchText = '';
-  public searchQueryDTO: SearchQueryDTO;
-  private searchModalRef: BsModalRef;
+  public searchQueryDTO!: SearchQueryDTO; // set by writeValue()
+  private searchModalRef: BsModalRef | null = null;
 
   constructor(
     private autoCompleteService: AutoCompleteService,
@@ -60,7 +60,7 @@ export class GallerySearchFieldComponent
   }
 
   public hideSearchModal(): void {
-    this.searchModalRef.hide();
+    this.searchModalRef?.hide();
     this.searchModalRef = null;
   }
 

@@ -1,7 +1,7 @@
 import {Component, ElementRef, type OnInit, ChangeDetectionStrategy, ViewChild} from '@angular/core';
 import {LoginCredential} from '../../../../common/entities/LoginCredential';
 import {AuthenticationService} from '../../model/network/authentication.service';
-import {ErrorCodes} from '../../../../common/entities/Error';
+import {ErrorCodes, getErrorCode} from '../../../../common/entities/Error';
 import {Config} from '../../../../common/config/public/Config';
 import {NavigationService} from '../../model/navigation.service';
 import {LanguageComponent} from '../language/language.component';
@@ -24,7 +24,7 @@ import {ActivatedRoute} from '@angular/router';
 ]
 })
 export class LoginComponent implements OnInit {
-  @ViewChild('passwordInput') passwordInput: ElementRef<HTMLInputElement>;
+  @ViewChild('passwordInput') passwordInput!: ElementRef<HTMLInputElement>;
   loginCredential: LoginCredential;
   loginError = false;
   title: string;
@@ -64,7 +64,7 @@ export class LoginComponent implements OnInit {
     try {
       await this.authService.login(this.loginCredential);
     } catch (error) {
-      if (error && error.code === ErrorCodes.CREDENTIAL_NOT_FOUND) {
+      if (getErrorCode(error) === ErrorCodes.CREDENTIAL_NOT_FOUND) {
         this.loginError = true;
         // a fresh start for the next try
         this.loginCredential.password = '';

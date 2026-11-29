@@ -1,6 +1,6 @@
 import {Config} from '../../src/common/config/private/Config';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {SQLConnection} from '../../src/backend/model/database/SQLConnection';
 import {DatabaseType} from '../../src/common/config/private/PrivateConfig';
 import {ProjectPath} from '../../src/backend/ProjectPath';
@@ -14,7 +14,7 @@ import {TestHelper} from '../TestHelper';
 import {VideoDTO} from '../../src/common/entities/VideoDTO';
 import {PhotoDTO} from '../../src/common/entities/PhotoDTO';
 import {Logger} from '../../src/backend/Logger';
-import {SessionUser, SessionContext} from '../../src/backend/model/SessionContext';
+import {ContextUser, SessionContext} from '../../src/backend/model/SessionContext';
 import {SessionManager} from '../../src/backend/model/database/SessionManager';
 import {DirectoryEntity} from '../../src/backend/model/database/enitites/DirectoryEntity';
 import {MediaEntity} from '../../src/backend/model/database/enitites/MediaEntity';
@@ -27,11 +27,11 @@ const savedDescribe = describe;
 
 class GalleryManagerTest extends GalleryManager {
 
-  public async getDirIdAndTime(connection: DataSource, directoryName: string, directoryParent: string) {
+  public override async getDirIdAndTime(connection: DataSource, directoryName: string, directoryParent: string) {
     return super.getDirIdAndTime(connection, directoryName, directoryParent);
   }
 
-  public async getParentDirFromId(connection: DataSource, session: SessionContext, dir: number): Promise<ParentDirectoryDTO> {
+  public override async getParentDirFromId(connection: DataSource, session: SessionContext, dir: number): Promise<ParentDirectoryDTO> {
     return super.getParentDirFromId(connection, session, dir);
   }
 
@@ -45,11 +45,11 @@ export class DBTestHelper {
    * Columns, indexes and foreign keys of the freshly built MySQL test schema.
    * Fast resets only empty the tables while the schema still matches it.
    */
-  private static mysqlSchemaFingerprint: string = null;
+  private static mysqlSchemaFingerprint: string = null!;
   private static mysqlSchemaJustBuilt = false;
   static enable = {
-    sqlite: process.env.TEST_SQLITE !== 'false',
-    mysql: process.env.TEST_MYSQL !== 'false'
+    sqlite: process.env['TEST_SQLITE'] !== 'false',
+    mysql: process.env['TEST_MYSQL'] !== 'false'
   };
   public static readonly savedDescribe = savedDescribe;
   public readonly testGalleyEntities: {
@@ -73,18 +73,18 @@ export class DBTestHelper {
      *     |- p4
      */
 
-    dir: null,
-    subDir: null,
-    subDir2: null,
-    v: null,
-    p: null,
-    p2: null,
-    p3: null,
-    p4: null
+    dir: null!,
+    subDir: null!,
+    subDir2: null!,
+    v: null!,
+    p: null!,
+    p2: null!,
+    p3: null!,
+    p4: null!
   };
   public static get defaultSession(): SessionContext {
     const session = new SessionContext();
-    session.user = {projectionKey: SessionManager.NO_PROJECTION_KEY} as SessionUser;
+    session.user = {projectionKey: SessionManager.NO_PROJECTION_KEY} as ContextUser;
     return session;
   }
 
@@ -94,12 +94,12 @@ export class DBTestHelper {
   static describe(settingsOverride: {
     sqlite?: boolean;
     mysql?: boolean;
-  } = {}): (name: string, tests: (helper?: DBTestHelper) => void) => void {
+  } = {}): (name: string, tests: (helper: DBTestHelper) => void) => void {
     const settings = Utils.clone(DBTestHelper.enable);
     for (const key of Object.keys(settingsOverride)) {
       (settings as any)[key] = (settingsOverride as any)[key];
     }
-    return (name: string, tests: (helper?: DBTestHelper) => void) => {
+    return (name: string, tests: (helper: DBTestHelper) => void) => {
       savedDescribe(name, async () => {
         if (settings.sqlite) {
           const helper = new DBTestHelper(DatabaseType.sqlite);
@@ -109,7 +109,7 @@ export class DBTestHelper {
         }
         if (settings.mysql) {
           const helper = new DBTestHelper(DatabaseType.mysql);
-          savedDescribe('mysql', function(): void {
+          savedDescribe('mysql', function(this: Mocha.Suite): void {
             this.timeout(99999999); // hint for the test environment
             return tests(helper);
           });
@@ -128,7 +128,7 @@ export class DBTestHelper {
     const indexingManager = ObjectManagers.getInstance().IndexingManager;
     const hadOwnIndexDirectory = Object.prototype.hasOwnProperty.call(indexingManager, 'indexDirectory');
     const indexDirectory = indexingManager.indexDirectory;
-    indexingManager.indexDirectory = () => Promise.resolve(null);
+    indexingManager.indexDirectory = () => Promise.resolve(null!);
 
 
     await ObjectManagers.getInstance().IndexingManager.saveToDB(directory as ParentDirectoryDTO);
@@ -144,14 +144,14 @@ export class DBTestHelper {
     const gm = new GalleryManagerTest();
 
     const dir = await gm.getParentDirFromId(connection, this.defaultSession,
-      (await gm.getDirIdAndTime(connection, directory.name, path.join(directory.path, path.sep))).id);
+      (await gm.getDirIdAndTime(connection, directory.name, path.join(directory.path, path.sep)))!.id);
 
     const populateDir = async (d: DirectoryBaseDTO) => {
-      for (let i = 0; i < d.directories.length; i++) {
-        d.directories[i] = await gm.getParentDirFromId(connection, this.defaultSession,
-          (await gm.getDirIdAndTime(connection, d.directories[i].name,
-            path.join(DiskManager.pathFromParent(d), path.sep))).id);
-        await populateDir(d.directories[i]);
+      for (let i = 0; i < d.directories!.length; i++) {
+        d.directories![i] = await gm.getParentDirFromId(connection, this.defaultSession,
+          (await gm.getDirIdAndTime(connection, d.directories![i].name,
+            path.join(DiskManager.pathFromParent(d), path.sep)))!.id);
+        await populateDir(d.directories![i]);
       }
     };
     await populateDir(dir);
@@ -161,7 +161,7 @@ export class DBTestHelper {
     } else if (hadOwnIndexDirectory) {
       indexingManager.indexDirectory = indexDirectory;
     } else {
-      delete indexingManager.indexDirectory;
+      delete (indexingManager as {indexDirectory?: unknown}).indexDirectory;
     }
     return dir;
   }
@@ -208,9 +208,9 @@ export class DBTestHelper {
     this.testGalleyEntities.p2.directory = this.testGalleyEntities.dir;
     this.testGalleyEntities.v = (this.testGalleyEntities.dir.media.filter(m => m.name === this.testGalleyEntities.v.name)[0] as any);
     this.testGalleyEntities.v.directory = this.testGalleyEntities.dir;
-    this.testGalleyEntities.p3 = (this.testGalleyEntities.dir.directories[0].media[0] as any);
+    this.testGalleyEntities.p3 = (this.testGalleyEntities.dir.directories![0].media![0] as any);
     this.testGalleyEntities.p3.directory = this.testGalleyEntities.dir.directories[0];
-    this.testGalleyEntities.p4 = (this.testGalleyEntities.dir.directories[1].media[0] as any);
+    this.testGalleyEntities.p4 = (this.testGalleyEntities.dir.directories![1].media![0] as any);
     this.testGalleyEntities.p2.directory = this.testGalleyEntities.dir.directories[1];
   };
 
@@ -273,13 +273,13 @@ export class DBTestHelper {
     // Reset first: it stops schedules and waits for background saves that would otherwise hit the emptied tables.
     await ObjectManagers.reset();
     Config.Database.type = DatabaseType.mysql;
-    Config.Database.mysql.database = 'pigallery2_test';
+    Config.Database.mysql!.database = 'pigallery2_test';
     await fs.promises.rm(TestHelper.TMP_DIR, {recursive: true, force: true});
     // Rebuilding the schema is slow on MySQL: empty the tables instead, as long as no test changed the schema.
     if (!(await DBTestHelper.emptyMysqlTables())) {
       const conn = await SQLConnection.getConnection();
       await conn.query('DROP DATABASE IF EXISTS ' + conn.options.database);
-      DBTestHelper.mysqlSchemaFingerprint = null;
+      DBTestHelper.mysqlSchemaFingerprint = null!;
       DBTestHelper.mysqlSchemaJustBuilt = true;
     }
     await SQLConnection.close();

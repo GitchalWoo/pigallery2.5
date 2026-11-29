@@ -1,6 +1,6 @@
 import {expect} from 'chai';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import {DatabaseMigrations} from '../../../../../src/backend/model/database/DatabaseMigrations';
@@ -22,7 +22,7 @@ import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import {TestHelper} from '../../../../TestHelper';
 import {Column, DataSource, Entity, PrimaryGeneratedColumn} from 'typeorm';
 import {DataStructureVersion} from '../../../../../src/common/DataStructureVersion';
-import {rejects} from 'assert';
+import {rejects} from 'node:assert';
 import {request} from 'chai-http';
 import {Server} from '../../../../../src/backend/server';
 
@@ -59,7 +59,7 @@ describe('Typeorm integration', () => {
     d.path = '.';
     d.lastModified = Date.now();
     d.lastScanned = null;
-    d.parent = null;
+    d.parent = null!;
     d.media = [];
     d.directories = [];
     return d;
@@ -97,7 +97,7 @@ describe('Typeorm integration', () => {
 
     const d = new PhotoEntity();
     d.name = 'test media.jpg';
-    d.directory = null;
+    d.directory = null!;
     d.metadata = m;
     return d;
   };
@@ -147,16 +147,16 @@ describe('Typeorm integration', () => {
       const [migrated, concurrent] = await Promise.all([SQLConnection.getConnection(), SQLConnection.getConnection()]);
       expect(concurrent).to.equal(migrated);
       const after = await snapshot(migrated);
-      expect(after.version_entity[0].version).to.equal(DataStructureVersion);
-      after.version_entity[0].version = 43;
-      for (const row of after.user_entity) {
+      expect(after['version_entity'][0]['version']).to.equal(DataStructureVersion);
+      after['version_entity'][0]['version'] = 43;
+      for (const row of after['user_entity']) {
         for (const column of missingColumns) {
           expect(row[column]).to.equal(null);
           delete row[column];
         }
       }
       expect(after).to.deep.equal(before);
-      expect((await migrated.getRepository(UserEntity).findOneBy({id: user.id})).password).to.equal(user.password);
+      expect((await migrated.getRepository(UserEntity).findOneBy({id: user.id}))!.password).to.equal(user.password);
       expect(await migrated.query('PRAGMA integrity_check')).to.deep.equal([{integrity_check: 'ok'}]);
       expect(await migrated.query('PRAGMA foreign_key_check')).to.deep.equal([]);
 
@@ -345,10 +345,10 @@ describe('Typeorm integration', () => {
     @Entity('test_ext_entry')
     class TestExtEntity {
       @PrimaryGeneratedColumn()
-      id: number;
+      id!: number;
 
       @Column()
-      label: string;
+      label!: string;
     }
 
     const conn = await SQLConnection.getConnection();
@@ -387,11 +387,11 @@ describe('Typeorm integration', () => {
   });
 
   it('AUD8: should generate random admin bootstrap credentials when not in test mode', async () => {
-    const originalEnv = process.env.NODE_ENV;
+    const originalEnv = process.env['NODE_ENV'];
     const originalWarn = Config.Users.suppressDefUserWarn;
     const originalAuth = Config.Users.authenticationRequired;
     try {
-      process.env.NODE_ENV = 'production';
+      process.env['NODE_ENV'] = 'production';
       Config.Users.suppressDefUserWarn = false;
       Config.Users.authenticationRequired = true;
 
@@ -400,7 +400,7 @@ describe('Typeorm integration', () => {
       const admin = await conn.getRepository(UserEntity).findOneBy({name: 'admin'});
       expect(admin).to.exist;
       // Should NOT be the default 'admin' password
-      expect(PasswordHelper.comparePassword('admin', admin.password)).to.be.false;
+      expect(PasswordHelper.comparePassword('admin', admin!.password)).to.be.false;
 
       // Bootstrap file should exist and contain the temporary password
       const bootstrapFile = path.join(ProjectPath.getAbsolutePath(Config.Database.dbFolder), 'admin-bootstrap.txt');
@@ -419,7 +419,7 @@ describe('Typeorm integration', () => {
       expect(login.body.error).to.equal(null);
       expect(login.body.result).to.include({name: 'admin', role: UserRoles.Admin});
     } finally {
-      process.env.NODE_ENV = originalEnv;
+      process.env['NODE_ENV'] = originalEnv;
       Config.Users.suppressDefUserWarn = originalWarn;
       Config.Users.authenticationRequired = originalAuth;
     }
@@ -510,7 +510,7 @@ describe('Typeorm integration', () => {
     const photo = getPhoto();
     photo.directory = dir;
     const city = photo.metadata.positionData.city;
-    photo.metadata.positionData = null;
+    photo.metadata.positionData = null!;
     await pr.save(photo);
     const photos = await pr
       .createQueryBuilder('media')

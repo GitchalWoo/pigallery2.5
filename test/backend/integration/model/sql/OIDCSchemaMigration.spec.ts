@@ -42,9 +42,9 @@ DBTestHelper.describe()('OIDC schema migration', (helper: DBTestHelper) => {
       const restoredShare = await migrated.getRepository(SharingEntity).findOne({
         where: {id: share.id}, relations: {creator: true}
       });
-      expect(restoredShare.sharingKey).to.equal(share.sharingKey);
-      expect(restoredShare.searchQuery).to.deep.equal(share.searchQuery);
-      expect(restoredShare.creator.id).to.equal(user.id);
+      expect(restoredShare!.sharingKey).to.equal(share.sharingKey);
+      expect(restoredShare!.searchQuery).to.deep.equal(share.searchQuery);
+      expect(restoredShare!.creator.id).to.equal(user.id);
       expect((await migrated.getRepository(VersionEntity).find())[0].version).to.equal(DataStructureVersion);
       await SQLConnection.close();
       const reopened = await SQLConnection.getConnection();

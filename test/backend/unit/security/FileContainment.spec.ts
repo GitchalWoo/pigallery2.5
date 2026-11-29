@@ -1,7 +1,7 @@
-import assert from 'assert/strict';
-import fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import {Config} from '../../../../src/common/config/private/Config';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {DiskManager} from '../../../../src/backend/model/fileaccess/DiskManager';
@@ -58,7 +58,7 @@ describe('Filesystem containment at resource boundaries', () => {
     for (const [file, expectedStatus] of [['icon.svg', 200], ['escape.svg', 403], ['missing.svg', 404]] as const) {
       const req: any = {params: {file}, localePath: 'en'};
       let status = 200;
-      let sent: string;
+      let sent!: string;
       const res: any = {sendStatus: (code: number) => {status = code;}, sendFile: (name: string) => {sent = name;}};
       // Exercise the shared normalizer and actual static-file handler without a TCP listener.
       assetRoute.handlers[1](req, res, (err: unknown) => assert.equal(err, undefined));

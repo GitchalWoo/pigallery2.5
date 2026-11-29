@@ -69,7 +69,7 @@ describe('ConfigDiagnostics', () => {
     it('should reject an unknown link type', () => {
       expect(() => ConfigDiagnostics.testNavigationLink({type: 99} as unknown as NavigationLinkConfig))
         .to.throw(/unknown type/);
-      expect(() => ConfigDiagnostics.testNavigationLink(null)).to.throw(/unknown type/);
+      expect(() => ConfigDiagnostics.testNavigationLink(null!)).to.throw(/unknown type/);
     });
   });
 
@@ -84,14 +84,14 @@ describe('ConfigDiagnostics', () => {
         new NavigationLinkConfig(NavigationLinkTypes.gallery),
         new NavigationLinkConfig(NavigationLinkTypes.search),
       ]);
-      let error: Error = null;
+      let error: unknown = null;
       try {
         await ConfigDiagnostics.testNavBarConfig(nb);
       } catch (e) {
         error = e;
       }
       expect(error).to.not.equal(null);
-      expect(error.message).to.contain('NavBar link #2');
+      expect(error).to.have.property('message').that.contain('NavBar link #2');
     });
   });
 
@@ -143,14 +143,14 @@ describe('ConfigDiagnostics', () => {
     it('should reject a path escaping the data folder', async () => {
       const cfg = new ServerLogConfig();
       cfg.file = '../outside.log';
-      let error: Error = null;
+      let error: unknown = null;
       try {
         await ConfigDiagnostics.testLogConfig(cfg);
       } catch (e) {
         error = e;
       }
       expect(error).to.not.equal(null);
-      expect(error.message).to.match(/escape|inside/i);
+      expect(error).to.have.property('message').that.match(/escape|inside/i);
     });
 
     it('should reject a path pointing to an existing directory', async () => {
@@ -158,14 +158,14 @@ describe('ConfigDiagnostics', () => {
       fs.mkdirSync(subDir, {recursive: true});
       const cfg = new ServerLogConfig();
       cfg.file = 'existing-dir';
-      let error: Error = null;
+      let error: unknown = null;
       try {
         await ConfigDiagnostics.testLogConfig(cfg);
       } catch (e) {
         error = e;
       }
       expect(error).to.not.equal(null);
-      expect(error.message).to.contain('directory');
+      expect(error).to.have.property('message').that.contain('directory');
     });
   });
 
@@ -235,9 +235,9 @@ describe('ConfigDiagnostics', () => {
       expect(SupportedFormats.WithDots.Photos).to.not.include('.heic');
     });
 
-    it('keeps JPEG XL exactly when the installed libvips can decode it (real probe)', async function() {
+    it('keeps JPEG XL exactly when the installed libvips can decode it (real probe)', async function(this: Mocha.Context) {
       this.timeout(60000);
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
+
       const sharp = require('sharp') as {format: Record<string, {input: {file: boolean}}>};
       const canDecode = sharp.format['jxl']?.input?.file === true;
       Config.Media.Photo.supportedFormats = ['jpg', 'jxl'];
@@ -282,7 +282,7 @@ describe('ConfigDiagnostics', () => {
       expect((err as Error).message).to.contain('Images folder not exists');
     });
 
-    it('waits for the read access check', async function() {
+    it('waits for the read access check', async function(this: Mocha.Context) {
       if (process.getuid?.() === 0) {
         this.skip(); // root can read anything
       }

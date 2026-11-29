@@ -1,5 +1,6 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {getErrorCode} from '../../../common/entities/Error';
 import {ProjectPath} from '../../ProjectPath';
 import {SafePath} from '../fileaccess/SafePath';
 
@@ -25,7 +26,7 @@ export class ExtensionPath {
       }
       if (!stat.isDirectory()) throw new Error('Extension folder must be a directory');
     } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
+      if (getErrorCode(err) !== 'ENOENT') throw err;
       // The root must exist, even for a new extension folder.
       fs.realpathSync(ProjectPath.ExtensionFolder);
       return target;
@@ -39,7 +40,7 @@ export class ExtensionPath {
     try {
       fs.lstatSync(target);
     } catch (err) {
-      if (err.code === 'ENOENT') return undefined;
+      if (getErrorCode(err) === 'ENOENT') return undefined;
       throw err;
     }
     const safe = SafePath.resolveExistingSync(folder, path.relative(folder, target));

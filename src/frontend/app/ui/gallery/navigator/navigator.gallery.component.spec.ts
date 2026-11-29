@@ -87,7 +87,7 @@ describe('GalleryNavigatorComponent - zip download link', () => {
     queryService = TestBed.inject(QueryService) as unknown as MockQueryService;
   });
 
-  const zipUrl = (): URL => new URL(component.getDownloadZipLink(), 'http://localhost');
+  const zipUrl = (): URL => new URL(component.getDownloadZipLink()!, 'http://localhost');
 
   it('should omit the query string when there are no query params', () => {
     queryService.params = {};
@@ -135,7 +135,7 @@ describe('GalleryNavigatorComponent directory parents', () => {
     const router = {navigate: vi.fn().mockResolvedValue(true)};
     const component = new GalleryNavigatorComponent(
       {user: {value: {role: UserRoles.LimitedGuest}}} as any, {getParams: () => ({sk: 'share'})} as any,
-      {content} as any, null, null, null, router as any, null
+      {content} as any, null!, null!, null!, router as any, null!
     );
 
     expect((await firstValueFrom(component.routes)).map(crumb => crumb.route))
@@ -143,7 +143,7 @@ describe('GalleryNavigatorComponent directory parents', () => {
     component.navigateToParentDirectory();
     expect(router.navigate).toHaveBeenCalledWith(['/gallery', 'one/two'], {queryParams: {sk: 'share'}});
 
-    content.next({...content.value, directory: {...content.value.directory, availableParents: [true, true, false]}});
+    content.next({...content.value, directory: {...content.value.directory!, availableParents: [true, true, false]}});
     // '' and not '/': the folder is one URL segment, so '/' would become /gallery/%2F
     expect((await firstValueFrom(component.routes)).map(crumb => crumb.route)).toEqual(['', 'one', null, null]);
     component.navigateToParentDirectory();
@@ -158,7 +158,7 @@ describe('GalleryNavigatorComponent directory parents', () => {
     const router = {navigate: vi.fn().mockResolvedValue(true)};
     const component = new GalleryNavigatorComponent(
       {user: {value: {role: UserRoles.Admin}}} as never, {getParams: () => ({})} as never,
-      {content} as never, null, null, null, router as never, null
+      {content} as never, null!, null!, null!, router as never, null!
     );
 
     const routes = await firstValueFrom(component.routes);
@@ -171,9 +171,9 @@ describe('GalleryNavigatorComponent directory parents', () => {
 
 // all media of a folder are in the same folder: sorting or grouping it by directory is meaningless
 describe('GalleryNavigatorComponent sorting by directory', () => {
-  const content = new BehaviorSubject<ContentWrapperWithError>(null);
+  const content = new BehaviorSubject<ContentWrapperWithError>(null!);
   const component = new GalleryNavigatorComponent(
-    null, {getParams: () => ({})} as never, {content} as never, null, null, null, null, null
+    null!, {getParams: () => ({})} as never, {content} as never, null!, null!, null!, null!, null!
   );
   const offered = (): boolean[] => [
     component.visibleSortingByTypes.some((t) => t.key === SortByTypes.Directory),
@@ -209,9 +209,9 @@ describe('GalleryNavigatorComponent sorting by directory', () => {
 });
 
 describe('GalleryNavigatorComponent flatten folder', () => {
-  const content = new BehaviorSubject<ContentWrapperWithError>(null);
+  const content = new BehaviorSubject<ContentWrapperWithError>(null!);
   const component = new GalleryNavigatorComponent(
-    null, {getParams: () => ({})} as never, {content} as never, null, null, null, null, null
+    null!, {getParams: () => ({})} as never, {content} as never, null!, null!, null!, null!, null!
   );
   const flattenQuery = () => SearchQueryUtils.parseURLifiedQuery(component.getDirectoryFlattenSearchQuery());
 
@@ -235,7 +235,7 @@ describe('GalleryNavigatorComponent flatten folder', () => {
 // long (e.g. Hungarian) labels on a phone: the menu opens leftwards from its button and would run off the screen
 describe('GalleryNavigatorComponent sorting menu on a phone', () => {
   const component = new GalleryNavigatorComponent(
-    null, null, {content: new BehaviorSubject<ContentWrapperWithError>(null)} as never, null, null, null, null, null
+    null!, null!, {content: new BehaviorSubject<ContentWrapperWithError>(null!)} as never, null!, null!, null!, null!, null!
   );
   // the menu as the browser lays it out without a shift, moved by its margin
   const menu = (left: number, width: number): HTMLElement => {

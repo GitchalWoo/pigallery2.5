@@ -1,5 +1,5 @@
 import {NextFunction, Request, Response} from 'express';
-import * as crypto from 'crypto';
+import * as crypto from 'node:crypto';
 import {CookieNames} from '../../common/CookieNames';
 import {CustomHeaders} from '../../common/CustomHeaders';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
@@ -38,7 +38,7 @@ export class CSRFProtection {
    * Validates CSRF token on mutating requests (POST, PUT, DELETE, PATCH).
    * Token can be provided via header (PI-GALLERY2-CSRF-TOKEN or X-CSRF-TOKEN) or body (_csrf).
    */
-  public static validateToken(req: Request, res: Response, next: NextFunction): void {
+  public static validateToken(this: void, req: Request, res: Response, next: NextFunction): void {
     const method = req.method.toUpperCase();
     if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
       return next();
@@ -58,7 +58,7 @@ export class CSRFProtection {
     const submittedToken =
       (req.headers[CustomHeaders.csrfToken.toLowerCase()] as string) ||
       (req.headers['x-csrf-token'] as string) ||
-      (req.body && req.body._csrf);
+      (req.body as { _csrf?: unknown } | undefined)?._csrf;
 
     if (!submittedToken || typeof submittedToken !== 'string') {
       return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED, 'CSRF validation failed: missing CSRF token'));

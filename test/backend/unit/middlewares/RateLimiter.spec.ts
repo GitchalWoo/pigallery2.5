@@ -52,8 +52,8 @@ describe('RateLimiter - S2 throttling', () => {
   let prevAuthRequired: boolean;
 
   beforeEach(() => {
-    prevDisableEnv = process.env.DISABLE_RATE_LIMITING;
-    delete process.env.DISABLE_RATE_LIMITING;
+    prevDisableEnv = process.env['DISABLE_RATE_LIMITING'];
+    delete process.env['DISABLE_RATE_LIMITING'];
     prevAuthRequired = Config.Users.authenticationRequired;
     Config.Users.authenticationRequired = true;
     RateLimiter.reset();
@@ -61,9 +61,9 @@ describe('RateLimiter - S2 throttling', () => {
 
   afterEach(() => {
     if (prevDisableEnv === undefined) {
-      delete process.env.DISABLE_RATE_LIMITING;
+      delete process.env['DISABLE_RATE_LIMITING'];
     } else {
-      process.env.DISABLE_RATE_LIMITING = prevDisableEnv;
+      process.env['DISABLE_RATE_LIMITING'] = prevDisableEnv;
     }
     Config.Users.authenticationRequired = prevAuthRequired;
     RateLimiter.reset();
@@ -138,7 +138,7 @@ describe('RateLimiter - S2 throttling', () => {
   });
 
   it('should bypass rate limiting when DISABLE_RATE_LIMITING is true', async () => {
-    process.env.DISABLE_RATE_LIMITING = 'true';
+    process.env['DISABLE_RATE_LIMITING'] = 'true';
     const limiter = RateLimiter.createLimiter({
       windowMs: 5000,
       maxAttempts: 1

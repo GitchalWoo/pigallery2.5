@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {VideoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/VideoProcessing';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {ProjectPath} from '../../../../../src/backend/ProjectPath';
-import * as path from 'path';
+import * as path from 'node:path';
 
 
 describe('VideoProcessing', () => {
@@ -46,7 +46,7 @@ describe('VideoProcessing', () => {
   });
 
   it('should convert video and detect existing converted video', async () => {
-    const fs = require('fs');
+    const fs = require('node:fs');
     ProjectPath.ImageFolder = path.join(__dirname, './../../../assets');
     const originalTemp = ProjectPath.TempFolder;
     const originalTranscoded = ProjectPath.TranscodedFolder;

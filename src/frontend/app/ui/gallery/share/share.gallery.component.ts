@@ -43,22 +43,22 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
       amount: 30,
       type: ValidityTypes.Days as ValidityTypes,
     },
-    password: null as string,
+    password: null as string | null,
     recursive: false,
     preventDownload: false,
   };
   currentDir: string | null = null;
-  currentQuery: SearchQueryDTO = null;
+  currentQuery: SearchQueryDTO | null = null;
   sharingTarget = '';
   currentMediaCount = 0;
   currentRecursiveMediaCount = 0;
   currentMediaCountIsLowerBound = false;
-  sharing: ResponseSharingDTO = null;
-  contentSubscription: Subscription = null;
+  sharing: ResponseSharingDTO | null = null;
+  contentSubscription: Subscription | null = null;
   readonly passwordRequired = Config.Sharing.passwordRequired;
   readonly ValidityTypes = ValidityTypes;
 
-  modalRef: BsModalRef;
+  modalRef: BsModalRef | null = null;
   invalidSettings = $localize`Invalid settings`;
 
   activeShares: ResponseSharingDTO[] = [];
@@ -82,7 +82,7 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
   }
 
   public get IsAdmin() {
-    return this.authService.user.value.role > UserRoles.Admin;
+    return (this.authService.user.value?.role ?? 0) > UserRoles.Admin;
   }
 
   ngOnInit(): void {
@@ -166,7 +166,7 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
   }
 
   get canShareSubfolders(): boolean {
-    return this.isDirectorySharing && !/[*?]/.test(this.currentDir);
+    return this.currentDir !== null && !/[*?]/.test(this.currentDir);
   }
 
   get sharedMediaCount(): number {
@@ -175,9 +175,10 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
 
   private buildDirectoryQuery(recursive: boolean): DirectorySearch {
     recursive = recursive && this.canShareSubfolders;
+    const dir = this.currentDir!; // only called for a directory sharing
     return {
       type: SearchQueryTypes.directory,
-      value: recursive ? Utils.concatUrls(this.currentDir, '*') : this.currentDir,
+      value: recursive ? Utils.concatUrls(dir, '*') : dir,
       matchType: recursive ? TextSearchQueryMatchTypes.globMatch : TextSearchQueryMatchTypes.exact_match
     };
   }
@@ -213,10 +214,11 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
     this.url = $localize`loading..`;
     this.shareRequestPending = true;
     try {
+      // isDirectorySharing: currentDir is set, otherwise currentQuery
       this.sharing = this.isDirectorySharing
         ? await this.sharingService.updateSharingByDirectory(
-          id, this.buildDirectoryQuery(this.input.recursive), this.input.password, valid, this.currentDir, this.input.preventDownload)
-        : await this.sharingService.updateSharingByQuery(id, this.currentQuery, this.input.password, valid,
+          id, this.buildDirectoryQuery(this.input.recursive), this.input.password, valid, this.currentDir!, this.input.preventDownload)
+        : await this.sharingService.updateSharingByQuery(id, this.currentQuery!, this.input.password, valid,
           undefined, undefined, this.input.preventDownload);
       this.urlValid = true;
       this.url = this.sharingService.getUrl(this.sharing);
@@ -243,10 +245,11 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
     this.url = $localize`loading..`;
     this.shareRequestPending = true;
     try {
+      // isDirectorySharing: currentDir is set, otherwise currentQuery
       this.sharing = this.isDirectorySharing
         ? await this.sharingService.createSharingByDirectory(
-          this.buildDirectoryQuery(this.input.recursive), this.input.password, valid, this.currentDir, this.input.preventDownload)
-        : await this.sharingService.createSharingByQuery(this.currentQuery, this.input.password, valid,
+          this.buildDirectoryQuery(this.input.recursive), this.input.password, valid, this.currentDir!, this.input.preventDownload)
+        : await this.sharingService.createSharingByQuery(this.currentQuery!, this.input.password, valid,
           undefined, undefined, this.input.preventDownload);
       this.url = this.sharingService.getUrl(this.sharing);
       this.urlValid = true;
@@ -280,7 +283,7 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
   }
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
     this.sharing = null;
   }

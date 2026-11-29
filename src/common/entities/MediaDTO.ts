@@ -1,5 +1,5 @@
 import {DirectoryPathDTO} from './DirectoryDTO';
-import {PhotoDTO} from './PhotoDTO';
+import type {PhotoMetadata} from './PhotoDTO';
 import {FileDTO} from './FileDTO';
 import {SupportedFormats} from '../SupportedFormats';
 import {Utils} from '../Utils';
@@ -8,8 +8,8 @@ export interface VideoProperties {
   size: MediaDimension;
   fileSize: number;
   duration: number;
-  fps: number;
-  bitRate: number;
+  fps: number | null;
+  bitRate: number | null;
 }
 
 export interface LiveVideoInfo extends VideoProperties {
@@ -47,15 +47,14 @@ export interface MediaDimension {
 
 export const MediaDTOUtils = {
   hasPositionData: (media: MediaDTO): boolean => {
+    const position = (media.metadata as PhotoMetadata).positionData;
     return (
-        !!(media as PhotoDTO).metadata.positionData &&
+        !!position &&
         !!(
-            (media as PhotoDTO).metadata.positionData.city ||
-            (media as PhotoDTO).metadata.positionData.state ||
-            (media as PhotoDTO).metadata.positionData.country ||
-            ((media as PhotoDTO).metadata.positionData.GPSData &&
-                (media as PhotoDTO).metadata.positionData.GPSData.latitude &&
-                (media as PhotoDTO).metadata.positionData.GPSData.longitude)
+            position.city ||
+            position.state ||
+            position.country ||
+            (position.GPSData?.latitude && position.GPSData.longitude)
         )
     );
   },

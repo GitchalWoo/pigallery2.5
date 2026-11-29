@@ -36,7 +36,7 @@ describe('FullScreenService', () => {
   });
 
   it('should trigger OnFullScreenChange when native fullscreenchange fires', () => {
-    let firedWith: boolean | null = null;
+    let firedWith: boolean | null | undefined = null;
     service.OnFullScreenChange.on((val) => {
       firedWith = val;
     });

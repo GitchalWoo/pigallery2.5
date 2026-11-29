@@ -20,7 +20,7 @@ describe('RandomQueryBuilderGalleryComponent.getShownQuery', () => {
   });
 
   it('is disabled without a folder or a search', () => {
-    expect(RandomQueryBuilderGalleryComponent.getShownQuery(null)).toBeNull();
+    expect(RandomQueryBuilderGalleryComponent.getShownQuery(null!)).toBeNull();
     expect(RandomQueryBuilderGalleryComponent.getShownQuery({} as ContentWrapper)).toBeNull();
   });
 });

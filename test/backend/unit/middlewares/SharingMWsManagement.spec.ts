@@ -109,6 +109,14 @@ describe('SharingMWs management', () => {
     }
   });
 
+  it('rejects a regular user deleting a sharing that does not exist', async () => {
+    const req: any = {params: {sharingKey: 'missing'}, session: {context: {user: {id: 2, role: UserRoles.User}}}};
+    await invoke(SharingMWs.deleteSharing, req);
+    expect(error).to.be.instanceOf(ErrorDTO);
+    expect(error.code).to.equal(ErrorCodes.NOT_AUTHORISED);
+    expect(calls.some(c => c.name === 'deleteSharing')).to.equal(false);
+  });
+
   it('scopes query listings for regular users and lists all for admins', async () => {
     const query = {type: 'directory'};
     for (const [role, expectedArgs] of [[UserRoles.User, 2], [UserRoles.Admin, 1]] as const) {

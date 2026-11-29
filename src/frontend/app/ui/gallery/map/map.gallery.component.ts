@@ -21,14 +21,14 @@ import {Router} from '@angular/router';
   imports: [GalleryMapLightboxComponent, LeafletModule]
 })
 export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
-  @Input() photos: PhotoDTO[];
-  @Input() gpxFiles: FileDTO[];
+  @Input() photos!: PhotoDTO[];
+  @Input() gpxFiles!: FileDTO[];
   @ViewChild(GalleryMapLightboxComponent, {static: false})
-  mapLightbox: GalleryMapLightboxComponent;
-  @ViewChild('map', {static: false}) mapElement: ElementRef;
+  mapLightbox!: GalleryMapLightboxComponent;
+  @ViewChild('map', {static: false}) mapElement!: ElementRef;
 
-  leafletMap: Map;
-  layers: { light: TileLayer, dark: TileLayer };
+  leafletMap!: Map; // set by onMapReady(), before the map shows
+  layers!: { light: TileLayer, dark: TileLayer }; // set by initThemeModes(), which the constructor calls
 
   options: MapOptions = {
     zoomControl: false,
@@ -41,7 +41,7 @@ export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
     center: [0, 0],
   };
   markerLayer: Marker[] = [];
-  darkModeSubscription: Subscription;
+  darkModeSubscription: Subscription | null = null;
 
   constructor(public mapService: MapService,
               private queryService: QueryService,
@@ -51,7 +51,7 @@ export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.darkModeSubscription.unsubscribe();
+    this.darkModeSubscription?.unsubscribe();
   }
 
   initThemeModes() {
@@ -120,8 +120,9 @@ export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
       .slice(0, Config.Map.maxPreviewMarkers)
       .map((p): Marker => {
         return marker({
-          lat: p.metadata.positionData.GPSData.latitude,
-          lng: p.metadata.positionData.GPSData.longitude,
+          // filtered above: only photos with coordinates
+          lat: p.metadata.positionData!.GPSData!.latitude,
+          lng: p.metadata.positionData!.GPSData!.longitude,
         } as LatLngLiteral).setIcon(MarkerFactory.defIconSmall);
       });
 

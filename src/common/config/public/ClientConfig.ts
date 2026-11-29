@@ -13,7 +13,7 @@ declare let $localize: (s: TemplateStringsArray) => string;
 if (typeof $localize === 'undefined') {
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
   // @ts-ignore
-  global.$localize = (s) => s[0];
+  global.$localize = (s: TemplateStringsArray) => s[0];
 }
 
 
@@ -73,7 +73,8 @@ export interface TAGS {
   client?: true,
   priority?: ConfigPriority,
   name?: string,
-  relevant?: (c: any) => boolean,
+  // method syntax, so a callback can type c as the config class it is declared in
+  relevant?(c: unknown): boolean,
   dockerSensitive?: boolean,
   hint?: string, // UI hint
   githubIssue?: number,
@@ -85,13 +86,13 @@ export interface TAGS {
   uiOptions?: (string | number)[], //Hint for the UI about the recommended options
   uiAllowSpaces?: boolean
   uiOptional?: boolean; //makes the tag not "required"
-  uiDisabled?: (subConfig: any, config: ClientConfig) => boolean
+  uiDisabled?(subConfig: unknown, config: ClientConfig): boolean
   uiWarning?: (value: unknown) => string | undefined
   uiJob?: {
     job: string,
-    hideProgress: boolean,
+    hideProgress?: boolean,
     relevant?: (c: ClientConfig) => boolean,
-    description: string
+    description?: string
   }[],
   uiResetNeeded?: {
     server?: boolean,
@@ -450,7 +451,7 @@ export class PathThemeConfig {
       name: $localize`Svg Icon`,
       uiType: 'SVGIconConfig',
       priority: ConfigPriority.advanced
-    } as TAGS,
+    },
     description: $localize`Set the icon of the map marker pin.`,
   })
   svgIcon: SVGIconConfig = new SVGIconConfig('', '');
@@ -523,7 +524,7 @@ export class MapPathGroupConfig {
 export class ClientMapConfig {
   @ConfigProperty<boolean, ClientConfig, TAGS>({
     onNewValue: (value, config) => {
-      if (value === false) {
+      if (value === false && config) {
         config.MetaFile.gpx = false;
       }
     },
@@ -553,7 +554,7 @@ export class ClientMapConfig {
     tags:
       {
         name: $localize`Mapbox access token`,
-        relevant: (c: any) => c.mapProvider === MapProviders.Mapbox,
+        relevant: (c: ClientMapConfig) => c.mapProvider === MapProviders.Mapbox,
         priority: ConfigPriority.advanced
       },
     description: $localize`MapBox needs an access token to work, create one at https://www.mapbox.com.`,
@@ -563,7 +564,7 @@ export class ClientMapConfig {
     arrayType: MapLayers,
     description: $localize`The map module will use these urls to fetch the map tiles.`,
     tags: {
-      relevant: (c: any) => c.mapProvider === MapProviders.Custom,
+      relevant: (c: ClientMapConfig) => c.mapProvider === MapProviders.Custom,
       name: $localize`Custom Layers`,
       priority: ConfigPriority.advanced
     }
@@ -576,7 +577,7 @@ export class ClientMapConfig {
     tags: {
       name: $localize`Max Preview Markers`,
       priority: ConfigPriority.underTheHood
-    } as TAGS,
+    },
     description: $localize`Maximum number of markers to be shown on the map preview on the gallery page.`,
   })
   maxPreviewMarkers: number = 50;
@@ -588,7 +589,7 @@ export class ClientMapConfig {
       name: $localize`Path theme groups`,
       githubIssue: 647,
       priority: ConfigPriority.underTheHood
-    } as TAGS,
+    },
     description: $localize`Markers are grouped and themed by these settings`,
   })
   MapPathGroupConfig: MapPathGroupConfig[] = [
@@ -655,7 +656,7 @@ export class ClientMapConfig {
     tags: {
       name: $localize`Bend long path trigger`,
       priority: ConfigPriority.underTheHood
-    } as TAGS,
+    },
     description: $localize`Map will bend the path if two points are this far apart on latitude axes. This intended to bend flight if only the end and the start points are given.`,
   })
   bendLongPathsTrigger: number = 0.5;
@@ -672,7 +673,7 @@ export class NavigationLinkConfig {
     tags: {
       name: $localize`Type`,
       priority: ConfigPriority.advanced
-    } as TAGS
+    }
   })
   type: NavigationLinkTypes = NavigationLinkTypes.gallery;
   @ConfigProperty({
@@ -861,7 +862,7 @@ export class NavBarSortingAndGroupingConfig {
       name: $localize`Default grouping`,
       githubIssue: 706,
       priority: ConfigPriority.advanced,
-    } as TAGS,
+    },
     description: $localize`Default grouping method for photo and video in a directory results.`
   })
   defaultPhotoGroupingMethod: ClientDirectoryGroupingConfig = new ClientDirectoryGroupingConfig(GroupByTypes.Date, true);
@@ -1124,7 +1125,7 @@ export class ClientLightboxConfig {
       name: $localize`Titles`,
       priority: ConfigPriority.advanced,
       githubIssue: 801,
-    } as TAGS,
+    },
     description: $localize`Set these to customize the text (caption, location, etc.) in the lightbox that are always visible over the photo (not in the info panel).`
   })
   Titles: ClientLightboxTitleConfig = new ClientLightboxTitleConfig();
@@ -1134,19 +1135,21 @@ export class ClientLightboxConfig {
 export class ThemeConfig {
 
   @ConfigProperty({
+    type: 'string',
     tags: {
       name: $localize`Name`,
-    } as TAGS,
+    },
     description: $localize`Name of the theme`
   })
-  name: string;
+  name: string | undefined;
   @ConfigProperty({
+    type: 'string',
     tags: {
       name: $localize`Theme`,
-    } as TAGS,
+    },
     description: $localize`Adds these css settings as it is to the end of the body tag of the page.`
   })
-  theme: string;
+  theme: string | undefined;
 
   constructor(name?: string, theme?: string) {
     this.name = name;
@@ -1161,7 +1164,7 @@ export class ThemesConfig {
     tags: {
       name: $localize`Enable`,
       githubIssue: 642
-    } as TAGS,
+    },
     description: $localize`Enable themes and color modes.`
   })
   enabled: boolean = true;
@@ -1171,7 +1174,7 @@ export class ThemesConfig {
     tags: {
       name: $localize`Default theme mode`,
       uiDisabled: (sb: ThemesConfig) => !sb.enabled,
-    } as TAGS,
+    },
     description: $localize`Sets the default theme mode that is used for the application.`
   })
   defaultMode: ThemeModes = ThemeModes.auto;
@@ -1182,10 +1185,10 @@ export class ThemesConfig {
       name: $localize`Selected theme`,
       uiDisabled: (sb: ThemesConfig) => !sb.enabled,
       uiType: 'ThemeSelector'
-    } as TAGS,
+    },
     description: $localize`Selected theme to use on the site.`
   })
-  selectedTheme: 'default' | string = 'classic';
+  selectedTheme: string = 'classic'; // 'default' or the name of a theme
 
   @ConfigProperty({
     arrayType: ThemeConfig,
@@ -1193,7 +1196,7 @@ export class ThemesConfig {
       name: $localize`Selected theme CSS`, //this is a 'hack' to the UI settings. UI will only show the selected setting's CSS
       uiDisabled: (sb: ThemesConfig) => !sb.enabled,
       relevant: (c: ThemesConfig) => c.selectedTheme !== 'default',
-    } as TAGS,
+    },
     description: $localize`Adds these CSS settings as it is to the end of the body tag of the page.`
   })
   availableThemes: ThemeConfig[] = [
@@ -1268,7 +1271,7 @@ export class ClientGalleryConfig {
       name: $localize`Navigation bar`,
       uiIcon: 'ionMenuOutline',
       priority: ConfigPriority.advanced,
-    } as TAGS
+    }
   })
   NavBar: NavBarConfig = new NavBarConfig();
   @ConfigProperty({
@@ -1286,7 +1289,7 @@ export class ClientGalleryConfig {
       name: $localize`Lightbox`,
       uiIcon: 'ionImageOutline',
       priority: ConfigPriority.advanced,
-    } as TAGS,
+    },
     description: $localize`Photo and video preview window.`
   })
   Lightbox: ClientLightboxConfig = new ClientLightboxConfig();
@@ -1296,7 +1299,7 @@ export class ClientGalleryConfig {
       name: $localize`Themes`,
       uiIcon: 'ionBrushOutline',
       priority: ConfigPriority.advanced,
-    } as TAGS,
+    },
     description: $localize`Pigallery2 uses Bootstrap 5.3 (https://getbootstrap.com/docs/5.3) for design (css, layout). In dark mode it sets 'data-bs-theme="dark"' to the <html> to take advantage bootstrap's color modes. For theming, read more at: https://getbootstrap.com/docs/5.3/customize/color-modes/`
   })
   Themes: ThemesConfig = new ThemesConfig();
@@ -1324,7 +1327,7 @@ export class ClientGalleryConfig {
     tags: {
       name: $localize`Auto update`,
       priority: ConfigPriority.advanced,
-    } as TAGS,
+    },
     description: $localize`makes the gallery poll the backend for new photos in the given directory or search`
   })
   AutoUpdate: AutoUpdateConfig = new AutoUpdateConfig();
@@ -1347,7 +1350,7 @@ export class ClientVideoConfig {
       priority: ConfigPriority.underTheHood,
       uiDisabled: (sb: ClientVideoConfig) => !sb.enabled,
       uiResetNeeded: {db: true}
-    } as TAGS,
+    },
     description: $localize`Video formats that are supported after transcoding (with the built-in ffmpeg support).`
   })
   supportedFormatsWithTranscoding: string[] = ['avi', 'mkv', 'mov', 'wmv', 'flv', 'mts', 'm2ts', 'mpg', '3gp', 'm4v', 'mpeg', 'vob', 'divx', 'xvid', 'ts'];
@@ -1397,7 +1400,7 @@ export class ClientPhotoConfig {
       name: $localize`Thumbnail and photo preview sizes`,
       priority: ConfigPriority.advanced,
       githubIssue: 806
-    } as TAGS,
+    },
     description: $localize`Size of the thumbnails and photo previews. The best matching size will be used (smaller for photo and video thumbnail, bigger for photo preview). More sizes give better quality, but use more storage and CPU to render. If size is 240, that shorter side of the thumbnail will be 240 pixels.`,
   })
   thumbnailSizes: number[] = [320, 540, 1080, 2160];
@@ -1457,7 +1460,7 @@ export class ClientGPXCompressingConfig {
       name: $localize`Enable GPX compressing`,
       priority: ConfigPriority.advanced,
       githubIssue: 504,
-      uiDisabled: (sc: any, c: ClientConfig) => !c.Map.enabled
+      uiDisabled: (sc: unknown, c: ClientConfig) => !c.Map.enabled
     },
     description: $localize`Enables lossy (based on delta time and distance. Too frequent points are removed) GPX compression.`
   })
@@ -1524,8 +1527,8 @@ export class ClientMetaFileConfig {
       name: $localize`*.gpx files`,
       priority: ConfigPriority.advanced,
       uiResetNeeded: {db: true},
-      uiDisabled: (sb, c) => !c.Map.enabled
-    } as TAGS,
+      uiDisabled: (sb: ClientMetaFileConfig, c: ClientConfig) => !c.Map.enabled
+    },
     description: $localize`Reads *.gpx files and renders them on the map.`
   })
   gpx: boolean = true;
@@ -1534,8 +1537,8 @@ export class ClientMetaFileConfig {
     tags: {
       name: $localize`GPX compression`,
       priority: ConfigPriority.advanced,
-      uiDisabled: (sb, c) => !c.Map.enabled || !sb.gpx
-    } as TAGS
+      uiDisabled: (sb: ClientMetaFileConfig, c: ClientConfig) => !c.Map.enabled || !sb.gpx
+    }
   })
   GPXCompressing: ClientGPXCompressingConfig = new ClientGPXCompressingConfig();
 
@@ -1586,7 +1589,7 @@ export class ClientFacesConfig {
     tags: {
       name: $localize`Default sorting`,
       priority: ConfigPriority.advanced,
-    } as TAGS,
+    },
     description: $localize`Default sorting on the faces page`
   })
   sorting: ClientFaceSortingConfig = new ClientFaceSortingConfig();
@@ -1596,7 +1599,7 @@ export class ClientFacesConfig {
       name: $localize`Override keywords`,
       priority: ConfigPriority.underTheHood,
       uiResetNeeded: {db: true}
-    } as TAGS,
+    },
     description: $localize`If a photo has the same face (person) name and keyword, the app removes the duplicate, keeping the face only.`
   })
   keywordsToPersons: boolean = true;
@@ -1624,7 +1627,7 @@ export class ClientServiceConfig {
   @ConfigProperty({
     tags: {
       name: $localize`Page title`
-    } as TAGS
+    }
   })
   applicationTitle: string = 'PiGallery 2';
 
@@ -1634,7 +1637,7 @@ export class ClientServiceConfig {
       name: $localize`Page public url`,
       hint: typeof window !== 'undefined' ? window?.origin : '',
       uiOptional: true
-    } as TAGS
+    }
   })
   publicUrl: string = '';
 
@@ -1647,7 +1650,7 @@ export class ClientServiceConfig {
       priority: ConfigPriority.advanced,
       uiOptional: true,
       githubIssue: 854
-    } as TAGS
+    }
   })
   urlBase: string = '';
 
@@ -1684,7 +1687,7 @@ export class ClientServiceConfig {
       uiType: 'SVGIconConfig',
       priority: ConfigPriority.advanced,
       githubIssue: 1028,
-    } as TAGS,
+    },
     description: $localize`Sets the icon of the app. Rendered icons are cached in the tmp folder.`,
   })
     // source: https://icons.getbootstrap.com/
@@ -1741,9 +1744,9 @@ export class ClientUserOIDCConfig {
       name: $localize`Display name`,
       priority: ConfigPriority.advanced,
       uiOptional: true,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ClientUserOIDCConfig) => c.enabled,
       hint: 'Authentik'
-    } as TAGS,
+    },
     description: $localize`Shown on the login button (client-visible).`
   })
   displayName: string = '';
@@ -1771,7 +1774,7 @@ export class ClientUserConfig {
       name: $localize`Default user right`,
       priority: ConfigPriority.advanced,
       uiResetNeeded: {server: true},
-      relevant: (c: any) => c.authenticationRequired === false
+      relevant: (c: ClientUserConfig) => c.authenticationRequired === false
     },
     description: $localize`Applies to visitors who browse without logging in.`,
   })
@@ -1866,11 +1869,11 @@ export class ClientConfig {
     tags: {
       name: $localize`Gallery`,
       uiIcon: 'ionBrowsersOutline'
-    } as TAGS,
+    },
   })
   Gallery: ClientGalleryConfig = new ClientGalleryConfig();
 
-  @ConfigProperty({tags: {name: $localize`Timeline`, uiIcon: 'ionTimeOutline'} as TAGS})
+  @ConfigProperty({tags: {name: $localize`Timeline`, uiIcon: 'ionTimeOutline'}})
   Timeline: ClientTimelineConfig = new ClientTimelineConfig();
 
   @ConfigProperty()
@@ -1887,7 +1890,7 @@ export class ClientConfig {
         job: DefaultsJobs[DefaultsJobs['Album Reset']],
         hideProgress: true
       }]
-    } as TAGS,
+    },
   })
   Album: ClientAlbumConfig = new ClientAlbumConfig();
 
@@ -1895,7 +1898,7 @@ export class ClientConfig {
     tags: {
       name: $localize`Search`,
       uiIcon: 'ionSearchOutline'
-    } as TAGS,
+    },
   })
   Search: ClientSearchConfig = new ClientSearchConfig();
 
@@ -1906,7 +1909,7 @@ export class ClientConfig {
     tags: {
       name: $localize`Map`,
       uiIcon: 'ionLocationOutline'
-    } as TAGS,
+    },
   })
   Map: ClientMapConfig = new ClientMapConfig();
 
@@ -1914,7 +1917,7 @@ export class ClientConfig {
     tags: {
       name: $localize`Faces`,
       uiIcon: 'ionPeopleOutline'
-    } as TAGS,
+    },
   })
   Faces: ClientFacesConfig = new ClientFacesConfig();
 
@@ -1923,7 +1926,7 @@ export class ClientConfig {
       name: $localize`Random photo`,
       uiIcon: 'ionShuffleOutline',
       githubIssue: 392
-    } as TAGS,
+    },
     description: $localize`This feature enables you to generate 'random photo' urls. That URL returns a photo random selected from your gallery. You can use the url with 3rd party application like random changing desktop background. Note: With the current implementation, random link also requires login.`
   })
   RandomPhoto: ClientRandomPhotoConfig = new ClientRandomPhotoConfig();
@@ -1933,7 +1936,7 @@ export class ClientConfig {
     tags: {
       name: $localize`Extensions`,
       uiIcon: 'ionExtensionPuzzleOutline'
-    } as TAGS,
+    },
   })
   Extensions: ClientExtensionsConfig = new ClientExtensionsConfig();
 
@@ -1941,7 +1944,7 @@ export class ClientConfig {
     tags: {
       name: $localize`Upload`,
       uiIcon: 'ionCloudUploadOutline'
-    } as TAGS,
+    },
   })
   Upload: ClientUploadConfig = new ClientUploadConfig();
 }

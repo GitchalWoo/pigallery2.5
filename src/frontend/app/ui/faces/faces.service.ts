@@ -7,11 +7,11 @@ import {Config} from '../../../../common/config/public/Config';
 
 @Injectable()
 export class FacesService {
-  public persons: BehaviorSubject<PersonDTO[]>;
+  public persons: BehaviorSubject<PersonDTO[] | null>;
   public sorting: BehaviorSubject<SortingMethod>;
 
   constructor(private networkService: NetworkService) {
-    this.persons = new BehaviorSubject<PersonDTO[]>(null);
+    this.persons = new BehaviorSubject<PersonDTO[] | null>(null);
     this.sorting = new BehaviorSubject<SortingMethod>({
       method: Config.Faces.sorting.method,
       ascending: Config.Faces.sorting.ascending

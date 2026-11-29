@@ -1,14 +1,15 @@
-import {ChildProcess, spawn} from 'child_process';
-import * as fs from 'fs';
-import * as path from 'path';
-import {EventEmitter} from 'events';
+import {ChildProcess, spawn} from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {EventEmitter} from 'node:events';
+import {errorMessage} from '../../common/entities/Error';
 
 export interface FfprobeStream {
   index: number;
   codec_name?: string;
   codec_long_name?: string;
   profile?: string;
-  codec_type?: 'video' | 'audio' | 'subtitle' | 'data' | string;
+  codec_type?: string;
   width?: number;
   height?: number;
   rotation?: number;
@@ -16,13 +17,13 @@ export interface FfprobeStream {
   bit_rate?: string | number;
   avg_frame_rate?: string;
   r_frame_rate?: string;
-  tags?: Record<string, any>;
+  tags?: Record<string, string>;
   side_data_list?: {
     side_data_type?: string;
     rotation?: number;
-    [key: string]: any;
+    [key: string]: unknown;
   }[];
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface FfprobeFormat {
@@ -33,14 +34,14 @@ export interface FfprobeFormat {
   duration?: number;
   bit_rate?: number;
   size?: number;
-  tags?: Record<string, any>;
-  [key: string]: any;
+  tags?: Record<string, string>;
+  [key: string]: unknown;
 }
 
 export interface FfprobeData {
   streams: FfprobeStream[];
   format: FfprobeFormat;
-  chapters?: any[];
+  chapters?: unknown[];
 }
 
 export interface ScreenshotConfig {
@@ -140,12 +141,12 @@ export class FFmpegCommand extends EventEmitter {
     }
     const promise = FFmpegFactory.probe(this.inputPath);
     if (cb) {
-      promise.then(data => cb(null, data), err => cb(err));
+      promise.then(data => cb(null, data), (err: unknown) => cb(err instanceof Error ? err : new Error(String(err))));
     }
     return promise;
   }
 
-  public getAvailableCodecs(cb: (err: Error | null, codecs?: any) => void): void {
+  public getAvailableCodecs(cb: (err: Error | null, codecs?: Record<string, unknown>) => void): void {
     const ffmpegBin = FFmpegFactory.getFfmpegPath();
     const child = spawn(ffmpegBin, ['-codecs'], {windowsHide: true, shell: false});
     let stderr = '';
@@ -197,7 +198,7 @@ export class FFmpegCommand extends EventEmitter {
 
         await this.executeFfmpeg(args);
         this.emit('end');
-      } catch (err: any) {
+      } catch (err) {
         this.emit('error', err);
       }
     });
@@ -271,7 +272,7 @@ export class FFmpegCommand extends EventEmitter {
 
         await this.executeFfmpeg(args);
         this.emit('end');
-      } catch (err: any) {
+      } catch (err) {
         this.emit('error', err);
       }
     });
@@ -366,11 +367,11 @@ export class FFmpegFactory {
     if (this.ffmpegPath) {
       return this.ffmpegPath;
     }
-    if (process.env.FFMPEG_PATH) {
-      return process.env.FFMPEG_PATH;
+    if (process.env['FFMPEG_PATH']) {
+      return process.env['FFMPEG_PATH'];
     }
     try {
-      const p = require('ffmpeg-static');
+      const p: unknown = require('ffmpeg-static');
       if (typeof p === 'string' && p.length > 0 && fs.existsSync(p)) {
         return p;
       }
@@ -384,12 +385,12 @@ export class FFmpegFactory {
     if (this.ffprobePath) {
       return this.ffprobePath;
     }
-    if (process.env.FFPROBE_PATH) {
-      return process.env.FFPROBE_PATH;
+    if (process.env['FFPROBE_PATH']) {
+      return process.env['FFPROBE_PATH'];
     }
     try {
-      const p = require('ffprobe-static');
-      if (p && typeof p.path === 'string' && p.path.length > 0 && fs.existsSync(p.path)) {
+      const p: unknown = require('ffprobe-static');
+      if (p && typeof p === 'object' && 'path' in p && typeof p.path === 'string' && p.path.length > 0 && fs.existsSync(p.path)) {
         return p.path;
       }
     } catch {
@@ -446,17 +447,17 @@ export class FFmpegFactory {
           return reject(new Error(`ffprobe ${detail}: ${stderr.trim() || 'unknown error'}`));
         }
         try {
-          const raw = JSON.parse(stdout);
+          const raw = JSON.parse(stdout) as Partial<FfprobeData>;
           const data = FFmpegFactory.normalizeFfprobeData(raw);
           resolve(data);
-        } catch (err: any) {
-          reject(new Error(`Failed to parse ffprobe JSON output: ${err.message}\n${stdout.slice(0, 500)}`));
+        } catch (err) {
+          reject(new Error(`Failed to parse ffprobe JSON output: ${errorMessage(err)}\n${stdout.slice(0, 500)}`));
         }
       });
     });
   }
 
-  public static normalizeFfprobeData(raw: any): FfprobeData {
+  public static normalizeFfprobeData(raw: Partial<FfprobeData>): FfprobeData {
     const data: FfprobeData = {
       streams: [],
       format: raw.format || {},
@@ -476,7 +477,7 @@ export class FFmpegFactory {
     }
 
     if (Array.isArray(raw.streams)) {
-      data.streams = raw.streams.map((s: any) => {
+      data.streams = raw.streams.map((s: FfprobeStream) => {
         const stream: FfprobeStream = {...s};
         if (stream.width !== undefined) {
           stream.width = parseInt('' + stream.width, 10);
@@ -484,9 +485,9 @@ export class FFmpegFactory {
         if (stream.height !== undefined) {
           stream.height = parseInt('' + stream.height, 10);
         }
-        let rot: any = stream.side_data_list?.find((sd: any) => sd.rotation !== undefined)?.rotation;
-        if (rot === undefined && stream.tags?.rotate !== undefined) {
-          rot = parseInt(stream.tags.rotate, 10);
+        let rot = stream.side_data_list?.find(sd => sd.rotation !== undefined)?.rotation;
+        if (rot === undefined && stream.tags?.['rotate'] !== undefined) {
+          rot = parseInt(stream.tags['rotate'], 10);
         }
         if (rot !== undefined && !isNaN(rot)) {
           stream.rotation = rot;

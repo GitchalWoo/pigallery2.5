@@ -1,6 +1,6 @@
 import {expect} from 'chai';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 const sharp = require('sharp') as typeof import('sharp');
 import {
   ImageRendererFactory,
@@ -265,7 +265,7 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
 
       const result = await ImageRendererFactory.validatePreviewCandidate(validJpeg);
       expect(result).to.not.be.null;
-      expect(result.orientation).to.be.undefined;
+      expect(result!.orientation).to.be.undefined;
     });
 
     it('should extract valid orientation from JPEG metadata', async () => {
@@ -275,7 +275,7 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
 
       const result = await ImageRendererFactory.validatePreviewCandidate(orientedJpeg);
       expect(result).to.not.be.null;
-      expect(result.orientation).to.equal(6);
+      expect(result!.orientation).to.equal(6);
     });
 
     it('should reject non-JPEG data', async () => {
@@ -336,8 +336,8 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
 
         const preview = await ImageRendererFactory.getRawPreview(mockRawFile);
         expect(preview).to.not.be.null;
-        expect(preview.source).to.equal('thumbnail');
-        expect(preview.buffer.length).to.equal(validJpeg.length);
+        expect(preview!.source).to.equal('thumbnail');
+        expect(preview!.buffer.length).to.equal(validJpeg.length);
       } finally {
         exifr.parse = origParse;
         exifr.thumbnail = origThumb;
@@ -365,8 +365,8 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
 
         const preview = await ImageRendererFactory.getRawPreview(mockRawFile);
         expect(preview).to.not.be.null;
-        expect(preview.source).to.equal('exifr-thumb');
-        expect(preview.orientation).to.equal(6); // inherited container orientation
+        expect(preview!.source).to.equal('exifr-thumb');
+        expect(preview!.orientation).to.equal(6); // inherited container orientation
       } finally {
         exifr.parse = origParse;
         exifr.thumbnail = origThumb;
@@ -561,10 +561,10 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
       }).withMetadata({orientation: 3}).jpeg().toBuffer();
 
       const candidate = await ImageRendererFactory.validatePreviewCandidate(previewWithOri3);
-      expect(candidate.orientation).to.equal(3);
+      expect(candidate!.orientation).to.equal(3);
 
       const containerFallback = 6;
-      const effective = (candidate.orientation !== undefined ? candidate.orientation : containerFallback) ?? 1;
+      const effective = (candidate!.orientation !== undefined ? candidate!.orientation : containerFallback) ?? 1;
       expect(effective).to.equal(3);
     });
 
@@ -574,10 +574,10 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
       }).withMetadata({orientation: 1}).jpeg().toBuffer();
 
       const candidate = await ImageRendererFactory.validatePreviewCandidate(previewWithOri1);
-      expect(candidate.orientation).to.equal(1);
+      expect(candidate!.orientation).to.equal(1);
 
       const containerOrientation = 6;
-      const effective = candidate.orientation !== undefined ? candidate.orientation : containerOrientation;
+      const effective = candidate!.orientation !== undefined ? candidate!.orientation : containerOrientation;
       expect(effective).to.equal(1);
     });
 
@@ -587,10 +587,10 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
       }).jpeg().toBuffer();
 
       const candidate = await ImageRendererFactory.validatePreviewCandidate(untaggedPreview);
-      expect(candidate.orientation).to.be.undefined;
+      expect(candidate!.orientation).to.be.undefined;
 
       const containerOrientation = 6;
-      const effective = candidate.orientation !== undefined ? candidate.orientation : containerOrientation;
+      const effective = candidate!.orientation !== undefined ? candidate!.orientation : containerOrientation;
       expect(effective).to.equal(6);
     });
 
@@ -601,7 +601,7 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
 
       const candidate = await ImageRendererFactory.validatePreviewCandidate(untaggedPreview);
       const containerOrientation: number | undefined = undefined;
-      const effective = candidate.orientation !== undefined ? candidate.orientation : (containerOrientation ?? 1);
+      const effective = candidate!.orientation !== undefined ? candidate!.orientation : (containerOrientation ?? 1);
       expect(effective).to.equal(1);
     });
   });
@@ -817,9 +817,9 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
       }
       const preview = await ImageRendererFactory.getRawPreview(cr2Photo);
       expect(preview).to.not.be.null;
-      expect(preview.source).to.equal('strip');
-      expect(preview.orientation).to.equal(1);
-      expect(preview.buffer.length).to.be.greaterThan(10000);
+      expect(preview!.source).to.equal('strip');
+      expect(preview!.orientation).to.equal(1);
+      expect(preview!.buffer.length).to.be.greaterThan(10000);
 
       const outPath = path.join(tempDir, 'real_cr2.webp');
       await PhotoWorker.renderFromImage({
@@ -846,9 +846,9 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
       }
       const preview = await ImageRendererFactory.getRawPreview(arwPhoto);
       expect(preview).to.not.be.null;
-      expect(preview.source).to.equal('thumbnail');
-      expect(preview.orientation).to.equal(1);
-      expect(preview.buffer.length).to.be.greaterThan(10000);
+      expect(preview!.source).to.equal('thumbnail');
+      expect(preview!.orientation).to.equal(1);
+      expect(preview!.buffer.length).to.be.greaterThan(10000);
 
       const outPath = path.join(tempDir, 'real_arw.webp');
       await PhotoWorker.renderFromImage({

@@ -3,9 +3,9 @@ import {ThemeConfig} from '../../../../src/common/config/public/ClientConfig';
 import {Config} from '../../../../src/common/config/private/Config';
 import {Server} from '../../../../src/backend/server';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
-import * as fs from 'fs';
-import * as path from 'path';
-import * as os from 'os';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as os from 'node:os';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {Utils} from '../../../../src/common/Utils';
@@ -19,7 +19,7 @@ import {default as chaiHttp, request} from "chai-http";
 import {DBTestHelper} from '../../DBTestHelper';
 import {ErrorCodes} from '../../../../src/common/entities/Error';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 chai.should();
 const {expect} = chai;
 chai.use(chaiHttp);
@@ -129,7 +129,7 @@ describe('PublicRouter', () => {
       expect((await app().get(Config.Server.apiPath + '/user/me')).status).to.equal(401);
       const language = await app().get('/en/').redirects(0);
       expect(language.status).to.equal(302);
-      expect(language.headers.location).to.equal('/photos/family/?ln=en');
+      expect(language.headers['location']).to.equal('/photos/family/?ln=en');
       const expected = {id: '/photos/family/', scope: '/photos/family/', start_url: '/photos/family/'};
       expect(JSON.parse((await app().get('/manifest.json')).text)).to.include(expected);
       Config.Server.publicUrl = 'https://gallery.example/photos/family/';
@@ -466,7 +466,7 @@ describe('PublicRouter', () => {
     let languages: string[];
     beforeEach(async () => {
       await setUp();
-      languages = Config.Server.languages;
+      languages = Config.Server.languages!;
       Config.Server.languages = ['en', 'hu'];
     });
     afterEach(async () => {

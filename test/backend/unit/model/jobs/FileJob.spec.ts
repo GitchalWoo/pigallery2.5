@@ -8,7 +8,7 @@ import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 class TestFileJob extends FileJob {
   public readonly Name = 'Test file job';
   public readonly Supported = true;
-  public readonly ConfigTemplate: DynamicConfig[] = [];
+  public override readonly ConfigTemplate: DynamicConfig[] = [];
   public processed: string[] = [];
   public failOn: string | null = null;
   public filterOut: string | null = null;
@@ -23,7 +23,7 @@ class TestFileJob extends FileJob {
   public getQueuedFiles(): string[] { return [...this.fileQueue]; }
   public getQueuedDirectories(): string[] { return [...this.directoryQueue]; }
   public runStep(): Promise<boolean> { return this.step(); }
-  protected async filterMediaFiles(files: any[]): Promise<any[]> { return files.filter(file => file.name !== this.filterOut); }
+  protected override async filterMediaFiles(files: any[]): Promise<any[]> { return files.filter(file => file.name !== this.filterOut); }
   protected async shouldProcess(_filePath: string): Promise<boolean> { return true; }
   protected async processFile(filePath: string): Promise<void> {
     this.processed.push(filePath);

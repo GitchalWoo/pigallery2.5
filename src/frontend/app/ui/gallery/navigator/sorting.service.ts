@@ -28,13 +28,13 @@ export class GallerySortingService {
     private rndService: SeededRandomService,
     private datePipe: DatePipe
   ) {
-    this.sorting = new BehaviorSubject(
+    this.sorting = new BehaviorSubject<SortingMethod>(
       {
         method: Config.Gallery.NavBar.SortingGrouping.defaultPhotoSortingMethod.method,
         ascending: Config.Gallery.NavBar.SortingGrouping.defaultPhotoSortingMethod.ascending
       }
     );
-    this.grouping = new BehaviorSubject(
+    this.grouping = new BehaviorSubject<GroupingMethod>(
       {
         method: Config.Gallery.NavBar.SortingGrouping.defaultPhotoGroupingMethod.method,
         ascending: Config.Gallery.NavBar.SortingGrouping.defaultPhotoGroupingMethod.ascending
@@ -162,8 +162,9 @@ export class GallerySortingService {
       segments.set(m, p === '.' ? [] : p.split('/'));
     }
     media.sort((a: MediaDTO, b: MediaDTO): number => {
-      const aS = segments.get(a);
-      const bS = segments.get(b);
+      // every media got its segments above
+      const aS = segments.get(a)!;
+      const bS = segments.get(b)!;
       for (let i = 0; i < Math.min(aS.length, bS.length); i++) {
         const c = this.collator.compare(aS[i], bS[i]);
         if (c !== 0) {
@@ -227,10 +228,10 @@ export class GallerySortingService {
       case SortByTypes.Date:
         if (Config.Gallery.ignoreTimestampOffset === true) {
           //Datepipe used this way, converts creationDate to date in local time.
-          return (m: MediaDTO) => this.datePipe.transform(m.metadata.creationDate, 'longDate', m.metadata.creationDateOffset ? m.metadata.creationDateOffset : 'UTC');
+          return (m: MediaDTO) => this.datePipe.transform(m.metadata.creationDate, 'longDate', m.metadata.creationDateOffset ? m.metadata.creationDateOffset : 'UTC') ?? '';
         } else {
           //Grouping with global time, requires a common timeframe.
-          return (m: MediaDTO) => this.datePipe.transform(m.metadata.creationDate, 'longDate', 'UTC');
+          return (m: MediaDTO) => this.datePipe.transform(m.metadata.creationDate, 'longDate', 'UTC') ?? '';
         }
 
       case SortByTypes.Name:
@@ -297,8 +298,8 @@ export class GallerySortingService {
   }
 
   public applySorting(
-    directoryContent: Observable<DirectoryContent>
-  ): Observable<GroupedDirectoryContent> {
+    directoryContent: Observable<DirectoryContent | null | undefined>
+  ): Observable<GroupedDirectoryContent | null> {
     return directoryContent.pipe(
         switchMap((dirContent) => {
           return this.grouping.pipe(
@@ -358,7 +359,7 @@ export class GallerySortingService {
                   const groupFN = this.getGroupByNameFn(grouping);
 
                   c.mediaGroups = [];
-                  let lastKey: string = null;
+                  let lastKey: string | null = null;
 
                   for (const m of mCopy) {
                     const k = groupFN(m);

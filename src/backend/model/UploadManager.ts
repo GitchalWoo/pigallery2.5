@@ -1,6 +1,7 @@
 import {ProjectPath} from '../ProjectPath';
-import * as path from 'path';
-import * as fs from 'fs';
+import {getErrorCode, errorMessage} from '../../common/entities/Error';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {SafePath} from './fileaccess/SafePath';
 import {UploadUtils} from '../../common/UploadUtils';
 import {FileAlreadyExists} from '../exceptions/FileAlreadyExists';
@@ -68,7 +69,7 @@ export class UploadManager {
           hasUploadConf = true;
           break;
         } catch (err) {
-          if (err.code !== 'ENOENT') throw err;
+          if (getErrorCode(err) !== 'ENOENT') throw err;
         }
       }
       if (!hasUploadConf) {
@@ -77,17 +78,18 @@ export class UploadManager {
     }
 
     const errors: UploadError[] = [];
-    let notWritable: FolderNotWritable = null;
+    let notWritable: FolderNotWritable | null = null;
     for (const file of files) {
       try {
         await this.saveFile(directory, file);
       } catch (e) {
-        if (NOT_WRITABLE.includes(e.code)) {
+        const code = getErrorCode(e);
+        if (typeof code === 'string' && NOT_WRITABLE.includes(code)) {
           // only the code: the path on the disk is not the client's business
-          notWritable = new FolderNotWritable('Cannot write to this folder (' + e.code + ')');
+          notWritable = new FolderNotWritable('Cannot write to this folder (' + code + ')');
           break;
         }
-        errors.push({filename: file.originalname, error: e.message});
+        errors.push({filename: file.originalname, error: errorMessage(e)});
       }
     }
     const dto = DiskManager.getDTOFromPath(directory || '');
@@ -141,11 +143,12 @@ export class UploadManager {
       await fs.promises.link(tempPath, fullFilePath);
       return;
     } catch (err) {
-      if (err.code === 'EEXIST') {
+      const code = getErrorCode(err);
+      if (code === 'EEXIST') {
         // only the name: the path on the disk is not the client's business
         throw new FileAlreadyExists('File already exists: ' + basename, basename);
       }
-      if (!NO_HARD_LINK.includes(err.code)) {
+      if (typeof code !== 'string' || !NO_HARD_LINK.includes(code)) {
         throw err;
       }
     }
@@ -156,7 +159,7 @@ export class UploadManager {
     try {
       handle = await fs.promises.open(fullFilePath, 'wx');
     } catch (err) {
-      if (err.code === 'EEXIST') {
+      if (getErrorCode(err) === 'EEXIST') {
         throw new FileAlreadyExists('File already exists: ' + basename, basename);
       }
       throw err;
@@ -191,7 +194,8 @@ export class UploadManager {
     try {
       fullDirPath = await SafePath.resolveExisting(ProjectPath.ImageFolder, relativeDir);
     } catch (err) {
-      if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {
+      const code = getErrorCode(err);
+      if (code === 'ENOENT' || code === 'ENOTDIR') {
         throw new DirectoryNotFound('Directory not found');
       }
       throw err;

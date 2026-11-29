@@ -44,7 +44,7 @@ describe('FrameComponent navbar', () => {
     const original = Config.Users.authenticationRequired;
     try {
       Config.Users.authenticationRequired = false;
-      const session = new BehaviorSubject({id: undefined as number, role: UserRoles.Admin});
+      const session = new BehaviorSubject({id: undefined as unknown as number, role: UserRoles.Admin});
       const navigation = {toLogin: vi.fn().mockResolvedValue(true)};
       const fixture = render(session, navigation);
       const toggle = fixture.nativeElement.querySelector('#button-frame-menu') as HTMLButtonElement;
@@ -52,51 +52,51 @@ describe('FrameComponent navbar', () => {
       await fixture.whenStable();
       fixture.detectChanges();
       const menu = document.querySelector('#dropdown-frame-menu');
-      const loginButton = Array.from(menu.querySelectorAll('button')).find(button => button.textContent.trim() === 'Log in');
-      expect(menu.textContent).not.toContain('Logout');
+      const loginButton = Array.from(menu!.querySelectorAll('button')).find(button => button.textContent.trim() === 'Log in');
+      expect(menu!.textContent).not.toContain('Logout');
       expect(loginButton).toBeTruthy();
-      loginButton.click();
+      loginButton!.click();
       expect(navigation.toLogin).toHaveBeenCalledWith('/');
 
       session.next({id: 1, role: UserRoles.Admin});
       fixture.detectChanges();
-      expect(menu.textContent).not.toContain('Log in');
-      expect(menu.textContent).toContain('Logout');
+      expect(menu!.textContent).not.toContain('Log in');
+      expect(menu!.textContent).toContain('Logout');
     } finally {
       Config.Users.authenticationRequired = original;
     }
   });
   it('leaves navbar search visible to assistive technology', () => {
     const navbar = (render().nativeElement as HTMLElement).querySelector<HTMLElement>('#navbarCollapse');
-    expect(navbar.getAttribute('aria-hidden')).toBeNull();
-    expect(navbar.style.display).not.toBe('none');
-    expect(navbar.querySelector('app-gallery-search')).toBeTruthy();
+    expect(navbar!.getAttribute('aria-hidden')).toBeNull();
+    expect(navbar!.style.display).not.toBe('none');
+    expect(navbar!.querySelector('app-gallery-search')).toBeTruthy();
   });
 
   it('keeps menu controls open and dismisses on outside click or Escape', async () => {
     const fixture = render();
     const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('#button-frame-menu');
     const open = async () => {
-      toggle.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+      toggle!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
       await fixture.whenStable();
       return document.querySelector<HTMLElement>('#dropdown-frame-menu');
     };
     const menu = await open();
     expect(menu).toBeTruthy();
-    const tools = menu.querySelector<HTMLButtonElement>('button[aria-controls="dropdown-frame-tools"]');
-    tools.click();
+    const tools = menu!.querySelector<HTMLButtonElement>('button[aria-controls="dropdown-frame-tools"]');
+    tools!.click();
     fixture.detectChanges();
-    const toolsMenu = menu.querySelector<HTMLElement>('#dropdown-frame-tools');
-    expect(toolsMenu.classList.contains('show')).toBe(true);
-    toolsMenu.click();
+    const toolsMenu = menu!.querySelector<HTMLElement>('#dropdown-frame-tools');
+    expect(toolsMenu!.classList.contains('show')).toBe(true);
+    toolsMenu!.click();
     expect(fixture.componentInstance.dropdown.isOpen).toBe(true);
 
     document.body.click();
     expect(fixture.componentInstance.dropdown.isOpen).toBe(false);
 
     const reopened = await open();
-    expect(reopened.querySelector('#dropdown-frame-tools').classList.contains('show')).toBe(false);
-    reopened.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    expect(reopened!.querySelector('#dropdown-frame-tools')!.classList.contains('show')).toBe(false);
+    reopened!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
     expect(fixture.componentInstance.dropdown.isOpen).toBe(false);
     expect(document.activeElement).toBe(toggle);
   });

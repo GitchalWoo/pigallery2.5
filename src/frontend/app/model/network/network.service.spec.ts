@@ -31,7 +31,7 @@ describe('NetworkService Success tests', () => {
       (networkService: NetworkService) => {
         networkService
             .getJson(testUrl)
-            .then((res: string) => {
+            .then(res => {
               expect(res).toBe(testResponse);
             })
             .catch((err) => {
@@ -51,7 +51,7 @@ describe('NetworkService Success tests', () => {
       (networkService: NetworkService) => {
         networkService
             .postJson(testUrl, testData)
-            .then((res: string) => {
+            .then(res => {
               expect(res).toBe(testResponse);
             })
             .catch((err) => {
@@ -67,7 +67,7 @@ describe('NetworkService Success tests', () => {
 
         networkService
             .postJson(testUrl)
-            .then((res: string) => {
+            .then(res => {
               expect(res).toBe(testResponse);
             })
             .catch((err) => {
@@ -158,7 +158,7 @@ describe('NetworkService Fail tests', () => {
         const mockReq = httpMock.expectOne({method: 'GET'});
         expect(mockReq.cancelled).toBeFalsy();
         expect(mockReq.request.responseType).toEqual('json');
-        mockReq.error(null, {statusText: testError});
+        mockReq.error(null!, {statusText: testError});
       }
   ));
 
@@ -180,7 +180,7 @@ describe('NetworkService Fail tests', () => {
         expect(mockReq.cancelled).toBeFalsy();
         expect(mockReq.request.responseType).toEqual('json');
         expect(mockReq.request.body).toEqual(testData);
-        mockReq.error(null, {statusText: testError});
+        mockReq.error(null!, {statusText: testError});
       }
   ));
 
@@ -202,7 +202,7 @@ describe('NetworkService Fail tests', () => {
         expect(mockReq.cancelled).toBeFalsy();
         expect(mockReq.request.responseType).toEqual('json');
         expect(mockReq.request.body).toEqual(testData);
-        mockReq.error(null, {statusText: testError});
+        mockReq.error(null!, {statusText: testError});
       }
   ));
 
@@ -223,7 +223,7 @@ describe('NetworkService Fail tests', () => {
         const mockReq = httpMock.expectOne({method: 'DELETE'});
         expect(mockReq.cancelled).toBeFalsy();
         expect(mockReq.request.responseType).toEqual('json');
-        mockReq.error(null, {statusText: testError});
+        mockReq.error(null!, {statusText: testError});
       }
   ));
 });

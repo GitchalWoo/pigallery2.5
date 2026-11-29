@@ -39,7 +39,7 @@ declare let $localize: (s: TemplateStringsArray) => string;
 if (typeof $localize === 'undefined') {
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
   // @ts-ignore
-  global.$localize = (s) => s;
+  global.$localize = (s: TemplateStringsArray) => s;
 }
 
 
@@ -189,7 +189,7 @@ export class UserConfig {
         priority: ConfigPriority.underTheHood
       }
   })
-  name: string;
+  name!: string; // set by the constructor or loaded from the config
 
   @ConfigProperty({
     type: UserRoles,
@@ -211,7 +211,7 @@ export class UserConfig {
       },
     description: $localize`Unencrypted, temporary password. App will encrypt it and delete this.`
   })
-  password: string;
+  password!: string; // loaded from the config
 
   @ConfigProperty({
     tags:
@@ -228,9 +228,9 @@ export class UserConfig {
       {
         priority: ConfigPriority.underTheHood,
         relevant: () => false // never render this on UI. Only used to indicate that encryption is done.
-      } as TAGS,
+      },
   })
-  encrypted: boolean;
+  encrypted!: boolean; // loaded from the config
 
   constructor(name?: string, password?: string, role?: UserRoles) {
     if (name) {
@@ -255,7 +255,7 @@ export class ServerDataBaseConfig {
         priority: ConfigPriority.advanced,
         uiResetNeeded: {db: true},
         githubIssue: 573
-      } as TAGS,
+      },
     description: $localize`SQLite is recommended.`
   })
   type: DatabaseType = DatabaseType.sqlite;
@@ -276,7 +276,7 @@ export class ServerDataBaseConfig {
       {
         name: $localize`SQLite`,
         uiResetNeeded: {db: true},
-        relevant: (c: any) => c.type === DatabaseType.sqlite,
+        relevant: (c: ServerDataBaseConfig) => c.type === DatabaseType.sqlite,
       }
   })
   sqlite?: SQLiteConfig = new SQLiteConfig();
@@ -286,7 +286,7 @@ export class ServerDataBaseConfig {
       {
         name: $localize`MySQL`,
         uiResetNeeded: {db: true},
-        relevant: (c: any) => c.type === DatabaseType.mysql,
+        relevant: (c: ServerDataBaseConfig) => c.type === DatabaseType.mysql,
       }
   })
   mysql?: MySQLConfig = new MySQLConfig();
@@ -304,12 +304,12 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       priority: ConfigPriority.advanced,
       uiResetNeeded: {server: true},
       uiOptional:true,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       hint: 'https://auth.example.com/application/o/pigallery2/',
       uiWarning: (value: unknown) => typeof value === 'string' && /^http:\/\//i.test(value.trim())
         ? $localize`An HTTP issuer sends login traffic without encryption. Use it only for local testing.`
         : undefined
-    } as TAGS,
+    },
     description: $localize`OIDC provider Issuer URL`
   })
   issuerUrl: string = '';
@@ -319,7 +319,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       name: $localize`Client ID`,
       priority: ConfigPriority.advanced,
       uiOptional:true,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       uiResetNeeded: {server: true}
     }
   })
@@ -331,9 +331,9 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       name: $localize`Client secret`,
       priority: ConfigPriority.advanced,
       uiOptional:true,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       uiResetNeeded: {server: true}
-    } as TAGS
+    }
   })
   clientSecret: string = '';
 
@@ -343,7 +343,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       ConfigPriority.advanced,
       hint: 'https://example.com/pgapi/auth/oidc/callback',
       uiOptional:true,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       uiResetNeeded: {server: true}
     },
     description: $localize`Full callback URL registered at the provider (e.g.: https://example.com/pgapi/auth/oidc/callback)`
@@ -354,7 +354,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
     arrayType: 'string',
     tags: {
       name: $localize`Scopes`,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       priority: ConfigPriority.advanced
     }
   })
@@ -363,7 +363,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
   @ConfigProperty({
     tags: {
       name: $localize`Username claim`,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       priority: ConfigPriority.advanced
     },
     description: $localize`JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty.`
@@ -373,7 +373,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
   @ConfigProperty({
     tags: {
       name: $localize`Email claim`,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       priority: ConfigPriority.advanced
     }
   })
@@ -384,7 +384,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
     tags: {
       name: $localize`Allowed email domains`,
       uiOptional:true,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       priority: ConfigPriority.advanced,
     },
     description: $localize`If set, only identities with emails in these domains will be accepted.`
@@ -394,7 +394,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
   @ConfigProperty({
     tags: {
       name: $localize`Auto-create users`,
-      relevant: (c: any) => c.enabled,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
       priority: ConfigPriority.advanced
     },
     description: $localize`If enabled, unknown users will be created on first login. If disabled, only existing app users can log in.`
@@ -405,11 +405,11 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
     type: UserRoles,
     tags: {
       name: $localize`Auto-created user role`,
-      relevant: (c: any) => c.enabled && c.autoCreateUser,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled && c.autoCreateUser,
       priority: ConfigPriority.advanced,
       // LimitedGuest is reserved for sharing users
       uiOptions: [UserRoles.Guest, UserRoles.User, UserRoles.Admin, UserRoles.Developer]
-    } as TAGS,
+    },
     constraint: {
       // undefined: the frontend can see this server-only property without its value
       // (when the PrivateConfig module is loaded before the client config is built); there is nothing to check
@@ -438,7 +438,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       relevant: (c: ServerUserOIDCConfig) => c.enabled && c.strictSecurity,
       priority: ConfigPriority.advanced,
       uiOptions: [UserRoles.Guest, UserRoles.User]
-    } as TAGS,
+    },
     constraint: {
       assert: (v: UserRoles) => v === undefined || v === UserRoles.Guest || v === UserRoles.User,
       assertReason: 'Users.oidc.strictLinkMaxRole should be Guest or User.',
@@ -510,7 +510,7 @@ export class ServerUserConfig extends ClientUserConfig {
         uiResetNeeded: {server: true},
         uiOptional: true,
         githubIssue: 575
-      } as TAGS,
+      },
     description: $localize`Creates these users in the DB during startup if they do not exist. If a user with this name exist, it won't be overwritten, even if the role is different.`,
   })
   enforcedUsers: UserConfig[] = [];
@@ -588,7 +588,7 @@ export class ServerUserConfig extends ClientUserConfig {
     },
     description:  $localize`Setup SSO with external authentication apps like Authentik or Authelia`,
   })
-  oidc: ServerUserOIDCConfig = new ServerUserOIDCConfig();
+  override oidc: ServerUserOIDCConfig = new ServerUserOIDCConfig();
 }
 
 
@@ -678,7 +678,7 @@ export class ServerGPXCompressingConfig extends ClientGPXCompressingConfig {
         priority: ConfigPriority.underTheHood,
         unit: 'm',
         uiDisabled: (sc: ServerGPXCompressingConfig, c: ServerConfig) => !c.Map.enabled || !sc.enabled || !c.MetaFile.gpx
-      } as TAGS,
+      },
     description: $localize`Filters out entry that are closer than this to each other in meters.`
   })
   minDistance: number = 5;
@@ -690,7 +690,7 @@ export class ServerGPXCompressingConfig extends ClientGPXCompressingConfig {
         priority: ConfigPriority.underTheHood,
         unit: 'm',
         uiDisabled: (sc: ServerGPXCompressingConfig, c: ServerConfig) => !c.Map.enabled || !sc.enabled || !c.MetaFile.gpx
-      } as TAGS,
+      },
     description: $localize`Filters out entry that would fall on the line if we would just connect the previous and the next points. This setting sets the sensitivity for that (higher number, more points are filtered).`
   })
   maxMiddleDeviance: number = 5;
@@ -702,7 +702,7 @@ export class ServerGPXCompressingConfig extends ClientGPXCompressingConfig {
         priority: ConfigPriority.underTheHood,
         unit: 'ms',
         uiDisabled: (sc: ServerGPXCompressingConfig, c: ServerConfig) => !c.Map.enabled || !sc.enabled || !c.MetaFile.gpx
-      } as TAGS,
+      },
     description: $localize`Filters out entry that are closer than this in time in milliseconds.`
   })
   minTimeDistance: number = 5000;
@@ -717,14 +717,14 @@ export class ServerMetaFileConfig extends ClientMetaFileConfig {
         priority: ConfigPriority.advanced,
         uiJob: [{
           job: DefaultsJobs[DefaultsJobs['GPX Compression']],
-          relevant: (c) => c.MetaFile.GPXCompressing.enabled
+          relevant: (c: ServerConfig) => c.MetaFile.GPXCompressing.enabled
         }, {
           job: DefaultsJobs[DefaultsJobs['Delete Compressed GPX']],
-          relevant: (c) => c.MetaFile.GPXCompressing.enabled
+          relevant: (c: ServerConfig) => c.MetaFile.GPXCompressing.enabled
         }]
-      } as TAGS
+      }
   })
-  GPXCompressing: ServerGPXCompressingConfig = new ServerGPXCompressingConfig();
+  override GPXCompressing: ServerGPXCompressingConfig = new ServerGPXCompressingConfig();
 }
 
 
@@ -737,7 +737,7 @@ export class ServerSharingConfig extends ClientSharingConfig {
         name: $localize`Update timeout`,
         priority: ConfigPriority.underTheHood,
         unit: 'ms'
-      } as TAGS,
+      },
     description: $localize`After creating a sharing link, it can be updated for this long.`
   })
   updateTimeout: number = 1000 * 60 * 5;
@@ -752,7 +752,7 @@ export class ServerIndexingConfig {
         name: $localize`Index cache timeout`,
         priority: ConfigPriority.underTheHood,
         unit: 'ms'
-      } as TAGS,
+      },
     description: $localize`If there was no indexing in this time, it reindexes. (skipped if indexes are in DB and sensitivity is low).`
   })
   cachedFolderTimeout: number = 1000 * 60 * 60; // Do not rescans the folder if seems ok
@@ -775,7 +775,7 @@ export class ServerIndexingConfig {
         uiResetNeeded: {server: true, db: true},
         uiOptional: true,
         uiAllowSpaces: true
-      } as TAGS,
+      },
     description: $localize`Skip folders by name or path. Names match anywhere, ignore case, and support '*' and '?'. Paths are case-sensitive: 'a/b' is relative to the gallery root and '/a/b' is absolute.`,
   })
   excludeFolderList: string[] = ['.Trash-1000', '.dtrash', '$RECYCLE.BIN'];
@@ -788,7 +788,7 @@ export class ServerIndexingConfig {
         uiResetNeeded: {server: true, db: true},
         uiOptional: true,
         hint: $localize`.ignore;.pg2ignore`
-      } as TAGS,
+      },
     description: $localize`Skip folders containing a marker file with any of these names.`,
   })
   excludeFileList: string[] = [];
@@ -801,7 +801,7 @@ export class ServerIndexingConfig {
         uiResetNeeded: {server: true, db: true},
         uiOptional: true,
         hint: $localize`.*;*.rm`
-      } as TAGS,
+      },
     description: $localize`Skip files by name. Patterns ignore case and support '*' and '?'. Separate patterns with ';', for example '._*;*.rm'.`,
   })
   excludeFilenameList: string[] = [];
@@ -886,34 +886,34 @@ export class JobTriggerConfigBase {
 @SubConfigClass({softReadonly: true})
 export class NeverJobTriggerConfig extends JobTriggerConfigBase implements NeverJobTrigger {
   @ConfigProperty({type: JobTriggerType})
-  readonly type = JobTriggerType.never;
+  override readonly type = JobTriggerType.never;
 }
 
 @SubConfigClass({softReadonly: true})
 export class ScheduledJobTriggerConfig extends JobTriggerConfigBase implements ScheduledJobTrigger {
   @ConfigProperty({type: JobTriggerType})
-  readonly type = JobTriggerType.scheduled;
+  override readonly type = JobTriggerType.scheduled;
 
   @ConfigProperty({type: 'unsignedInt'})
-  time: number; // data time
+  override time!: number; // data time, loaded from the config
 }
 
 @SubConfigClass({softReadonly: true})
 export class PeriodicJobTriggerConfig extends JobTriggerConfigBase implements PeriodicJobTrigger {
   @ConfigProperty({type: JobTriggerType})
-  readonly type = JobTriggerType.periodic;
+  override readonly type = JobTriggerType.periodic;
   @ConfigProperty({type: 'unsignedInt', max: 7})
-  periodicity: number | undefined = 7; // 0-6: week days 7 every day
+  override periodicity: number | undefined = 7; // 0-6: week days 7 every day
   @ConfigProperty({type: 'unsignedInt', max: 23 * 60 + 59})
-  atTime: number | undefined = 0; // daytime
+  override atTime: number | undefined = 0; // daytime
 }
 
 @SubConfigClass({softReadonly: true})
 export class AfterJobTriggerConfig extends JobTriggerConfigBase implements AfterJobTrigger {
   @ConfigProperty({type: JobTriggerType})
-  readonly type = JobTriggerType.after;
+  override readonly type = JobTriggerType.after;
   @ConfigProperty()
-  afterScheduleName: string | undefined; // runs after schedule
+  override afterScheduleName: string | undefined; // runs after schedule
 
   constructor(afterScheduleName?: string) {
     super();
@@ -928,7 +928,7 @@ export class JobScheduleConfig implements JobScheduleDTO {
   @ConfigProperty()
   jobName: string;
   @ConfigProperty()
-  config: Record<string, string | number | string[] | number[] | MediaPickDTO[]> = {};
+  config: Record<string, string | number | boolean | string[] | number[] | MediaPickDTO[]> = {};
   @ConfigProperty()
   allowParallelRun: boolean = false;
   @ConfigProperty({
@@ -945,7 +945,8 @@ export class JobScheduleConfig implements JobScheduleDTO {
         case JobTriggerType.periodic:
           return PeriodicJobTriggerConfig;
       }
-      return null;
+      // typeconfig's typeBuilder declaration does not allow its null fallback.
+      return null as unknown as typeof JobTriggerConfigBase;
     },
   })
   trigger:
@@ -962,7 +963,7 @@ export class JobScheduleConfig implements JobScheduleDTO {
       | NeverJobTriggerConfig
       | PeriodicJobTriggerConfig
       | ScheduledJobTriggerConfig,
-    config: any = {},
+    config: JobScheduleConfig['config'] = {},
     allowParallelRun: boolean = false
   ) {
     this.name = name;
@@ -1093,7 +1094,7 @@ export class VideoTranscodingConfig {
         name: $localize`MP4 codec`,
         priority: ConfigPriority.underTheHood,
         uiOptions: ['libx264', 'libx265'],
-        relevant: (c: any) => c.format === 'mp4'
+        relevant: (c: VideoTranscodingConfig) => c.format === 'mp4'
       }
   })
   mp4Codec: videoCodecType = 'libx264';
@@ -1103,7 +1104,7 @@ export class VideoTranscodingConfig {
         name: $localize`Webm Codec`,
         priority: ConfigPriority.underTheHood,
         uiOptions: ['libvpx', 'libvpx-vp9'],
-        relevant: (c: any) => c.format === 'webm'
+        relevant: (c: VideoTranscodingConfig) => c.format === 'webm'
       }
   })
   webmCodec: videoCodecType = 'libvpx';
@@ -1149,7 +1150,7 @@ export class VideoTranscodingConfig {
       hint: '-option1; -option2 param2; -option3; -option4 param4',
       githubIssue: 592,
       uiAllowSpaces: true
-    } as TAGS,
+    },
     description: $localize`It will be sent to ffmpeg as it is, as custom input options.`,
   })
   customInputOptions: string[] = [];
@@ -1197,7 +1198,7 @@ export class ServerAlbumCoverConfig {
     constraint: {
       assert: (v: ClientSortingConfig[], _c: ServerConfig) => {
         // random should stand on its own
-        return !Array.isArray(v) || v.filter((s) => s.method == SortByTypes.Random).length == 0 || v.length == 1;
+        return !Array.isArray(v) || v.filter((s) => s.method === Number(SortByTypes.Random)).length == 0 || v.length == 1;
       },
       assertReason: 'Albums.Cover.Sorting config error: Random should stand on its own. You can\'t combine random with other sorting methods.',
     },
@@ -1243,21 +1244,21 @@ export class ServerMediaConfig extends ClientMediaConfig {
       uiJob: [
         {
           job: DefaultsJobs[DefaultsJobs['Video Converting']],
-          relevant: (c) => c.Media.Video.enabled
+          relevant: (c: ServerConfig) => c.Media.Video.enabled
         }]
-    } as TAGS,
+    },
     description: $localize`Video support uses ffmpeg. ffmpeg and ffprobe binaries need to be available in the PATH or the @ffmpeg-installer/ffmpeg and @ffprobe-installer/ffprobe optional node packages need to be installed.`
   })
-  Video: ServerVideoConfig = new ServerVideoConfig();
+  override Video: ServerVideoConfig = new ServerVideoConfig();
   @ConfigProperty({
     tags: {
       name: $localize`Photo`,
       uiIcon: 'ionCameraOutline',
       priority: ConfigPriority.advanced,
       uiJob: [{job: DefaultsJobs[DefaultsJobs['Photo Converting']]}]
-    } as TAGS
+    }
   })
-  Photo: ServerPhotoConfig = new ServerPhotoConfig();
+  override Photo: ServerPhotoConfig = new ServerPhotoConfig();
 }
 
 export enum CSPMode {
@@ -1395,15 +1396,15 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Server`,
       uiIcon: 'ionCloudOutline'
-    } as TAGS,
+    },
   })
-  Server: ServerServiceConfig = new ServerServiceConfig();
+  override Server: ServerServiceConfig = new ServerServiceConfig();
 
   @ConfigProperty({
     tags: {
       name: $localize`Database`,
       uiIcon: 'ionServerOutline'
-    } as TAGS
+    }
   })
   Database: ServerDataBaseConfig = new ServerDataBaseConfig();
 
@@ -1411,9 +1412,9 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Users`,
       uiIcon: 'ionPersonOutline'
-    } as TAGS,
+    },
   })
-  Users: ServerUserConfig = new ServerUserConfig();
+  override Users: ServerUserConfig = new ServerUserConfig();
 
   @ConfigProperty({
     tags: {
@@ -1427,7 +1428,7 @@ export class ServerConfig extends ClientConfig {
           job: DefaultsJobs[DefaultsJobs['Gallery Reset']],
           hideProgress: true
         }]
-    } as TAGS
+    }
   })
   Indexing: ServerIndexingConfig = new ServerIndexingConfig();
 
@@ -1435,17 +1436,17 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Media`,
       uiIcon: 'ionImagesOutline'
-    } as TAGS,
+    },
   })
-  Media: ServerMediaConfig = new ServerMediaConfig();
+  override Media: ServerMediaConfig = new ServerMediaConfig();
 
   @ConfigProperty({
     tags: {
       name: $localize`Meta file`,
       uiIcon: 'ionDocumentOutline'
-    } as TAGS,
+    },
   })
-  MetaFile: ServerMetaFileConfig = new ServerMetaFileConfig();
+  override MetaFile: ServerMetaFileConfig = new ServerMetaFileConfig();
 
   @ConfigProperty({
     tags: {
@@ -1459,7 +1460,7 @@ export class ServerConfig extends ClientConfig {
           job: DefaultsJobs[DefaultsJobs['Album Cover Reset']],
           hideProgress: true
         }]
-    } as TAGS,
+    },
     description: $localize`Specify a search query and sorting that the app can use to pick the best photo for an album and folder cover. There is no way to manually pick folder and album cover in the app. You can tag some of your photos with 'cover' and set that as search query or rate them to 5 and set sorting to descending by rating.`
   })
   AlbumCover: ServerAlbumCoverConfig = new ServerAlbumCoverConfig();
@@ -1468,15 +1469,15 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Sharing`,
       uiIcon: 'ionShareSocialOutline'
-    } as TAGS,
+    },
   })
-  Sharing: ServerSharingConfig = new ServerSharingConfig();
+  override Sharing: ServerSharingConfig = new ServerSharingConfig();
 
   @ConfigProperty({
     tags: {
       name: $localize`Duplicates`,
       uiIcon: 'ionCopyOutline'
-    } as TAGS
+    }
   })
   Duplicates: ServerDuplicatesConfig = new ServerDuplicatesConfig();
 
@@ -1485,7 +1486,7 @@ export class ServerConfig extends ClientConfig {
       name: $localize`Messaging`,
       uiIcon: 'ionChatboxOutline',
       githubIssue: 683
-    } as TAGS,
+    },
     description: $localize`The App can send messages (like photos on the same day a year ago. aka: "Top Pick"). Here you can configure the delivery method.`
   })
   Messaging: MessagingConfig = new MessagingConfig();
@@ -1495,23 +1496,23 @@ export class ServerConfig extends ClientConfig {
     tags: {
       name: $localize`Extensions`,
       uiIcon: 'ionExtensionPuzzleOutline'
-    } as TAGS
+    }
   })
-  Extensions: ServerExtensionsConfig = new ServerExtensionsConfig();
+  override Extensions: ServerExtensionsConfig = new ServerExtensionsConfig();
 
   @ConfigProperty({
     tags: {
       name: $localize`Upload`,
       uiIcon: 'ionCloudUploadOutline'
-    } as TAGS
+    }
   })
-  Upload: ServerUploadConfig = new ServerUploadConfig();
+  override Upload: ServerUploadConfig = new ServerUploadConfig();
 
   @ConfigProperty({
     tags: {
       name: $localize`Jobs`,
       uiIcon: 'ionPlayOutline'
-    } as TAGS
+    }
   })
   Jobs: ServerJobConfig = new ServerJobConfig();
 }

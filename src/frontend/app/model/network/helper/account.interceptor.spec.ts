@@ -8,10 +8,10 @@ import {UserRoles, type UserDTO} from '../../../../../common/entities/UserDTO';
 describe('AccountInterceptor', () => {
   const send = (user: UserDTO, url: string): string => {
     const interceptor = new AccountInterceptor({user: new BehaviorSubject(user)} as any);
-    let sent: HttpRequest<unknown>;
+    let sent!: HttpRequest<unknown>;
     const next = {handle: (req: HttpRequest<unknown>) => (sent = req, of(null))};
     interceptor.intercept(new HttpRequest('GET', url), next as any).subscribe();
-    return sent.headers.get(CustomHeaders.account);
+    return sent.headers.get(CustomHeaders.account)!;
   };
   const api = (path: string) => Config.Server.getApiUrl() + path;
   const account = {id: 7, name: 'admin', role: UserRoles.Admin} as UserDTO;
@@ -24,7 +24,7 @@ describe('AccountInterceptor', () => {
   it('sends no account for the visitor, a sharing guest or other URLs', () => {
     expect(send({name: 'Guest', role: UserRoles.Guest} as UserDTO, api('/gallery/content/'))).toBeNull();
     expect(send({name: 'Guest', role: UserRoles.Guest, usedSharingKey: 'key'} as UserDTO, api('/gallery/content/'))).toBeNull();
-    expect(send(null, api('/gallery/content/'))).toBeNull();
+    expect(send(null!, api('/gallery/content/'))).toBeNull();
     expect(send(account, 'assets/README.md')).toBeNull();
   });
 

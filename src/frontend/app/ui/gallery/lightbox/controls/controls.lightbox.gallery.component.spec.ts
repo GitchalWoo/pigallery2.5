@@ -189,8 +189,8 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
     expect(media.playPause).toHaveBeenCalledOnce();
     expect(media.mute).toHaveBeenCalledOnce();
     const seek = row.querySelector<HTMLInputElement>('input.video-progress');
-    expect(seek.getAttribute('aria-label')).toBe('Video progress');
-    seek.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+    expect(seek!.getAttribute('aria-label')).toBe('Video progress');
+    seek!.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
     expect(next).not.toHaveBeenCalled();
   });
 

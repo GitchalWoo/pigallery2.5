@@ -37,6 +37,18 @@ describe('Utils', () => {
     expect(Utils.getOffsetMinutes('+00:30')).to.equal(30);
   });
 
+  it('ignores malformed EXIF date and time fields', () => {
+    expect(Utils.toIsoTimestampString('20261129', '133000+0100')).to.equal('2026-11-29T13:30:00+01:00');
+    expect(Utils.toIsoTimestampString('unknown', '133000')).to.be.undefined;
+    expect(Utils.toIsoTimestampString('20261129', 'unknown')).to.be.undefined;
+  });
+
+  it('ignores malformed XMP GPS coordinates', () => {
+    expect(Utils.xmpExifGpsCoordinateToDecimalDegrees('20,30W')).to.equal(-20.5);
+    expect(Utils.xmpExifGpsCoordinateToDecimalDegrees('unknown')).to.be.undefined;
+    expect(Utils.xmpExifGpsCoordinateToDecimalDegrees('20,.W')).to.be.undefined;
+  });
+
   it('should find closest number in sorted array', () => {
 
     expect(Utils.findClosestinSorted(10, [3, 5, 8, 10, 15, 20])).to.be.equal(10);

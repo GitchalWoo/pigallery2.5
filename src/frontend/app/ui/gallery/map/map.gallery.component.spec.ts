@@ -110,9 +110,9 @@ describe('MapService - GPX stats', () => {
 
     const res = await service.getMapCoordinates(gpxFile);
     expect(res.stats).toBeDefined();
-    expect(res.stats.duration).toBe(600);
-    expect(res.stats.distance).toBeGreaterThan(1000);
-    expect(res.stats.averageSpeed).toBeGreaterThan(0);
+    expect(res.stats!.duration).toBe(600);
+    expect(res.stats!.distance).toBeGreaterThan(1000);
+    expect(res.stats!.averageSpeed).toBeGreaterThan(0);
   });
 
   it('should drop sub-second and invalid (NaN) durations', async () => {
@@ -125,7 +125,7 @@ describe('MapService - GPX stats', () => {
     const service = new MapService({getXML} as unknown as NetworkService);
 
     const res = await service.getMapCoordinates(gpxFile);
-    expect(res.stats.duration).toBe(0);
-    expect(res.stats.averageSpeed).toBe(0);
+    expect(res.stats!.duration).toBe(0);
+    expect(res.stats!.averageSpeed).toBe(0);
   });
 });

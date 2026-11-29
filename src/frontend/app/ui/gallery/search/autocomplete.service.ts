@@ -64,7 +64,7 @@ export class AutoCompleteService {
       defaultQueryKeywords.date +
       '<=' +
       SearchQueryParser.stringifyText(
-        SearchQueryParser.stringifyDate(Date.now())
+        (SearchQueryParser.stringifyDate(Date.now()) ?? '')
       )
     );
 
@@ -77,7 +77,7 @@ export class AutoCompleteService {
       defaultQueryKeywords.date +
       '>=' +
       SearchQueryParser.stringifyText(
-        SearchQueryParser.stringifyDate(Date.now())
+        (SearchQueryParser.stringifyDate(Date.now()) ?? '')
       )
     );
     this.keywords.push(
@@ -92,14 +92,14 @@ export class AutoCompleteService {
     this.keywords.push(
       defaultQueryKeywords.date +
       ':' +
-      SearchQueryParser.stringifyText(SearchQueryParser.stringifyDate(Date.now() - 60 * 60 * 24 * 1000 * 365)) +
+      SearchQueryParser.stringifyText((SearchQueryParser.stringifyDate(Date.now() - 60 * 60 * 24 * 1000 * 365) ?? '')) +
       '..' +
-      SearchQueryParser.stringifyText(SearchQueryParser.stringifyDate(Date.now()))
+      SearchQueryParser.stringifyText((SearchQueryParser.stringifyDate(Date.now()) ?? ''))
     );
 
     TextSearchQueryTypes.forEach((t) => {
       this.textSearchKeywordsMap[
-        (defaultQueryKeywords as any)[SearchQueryTypes[t]]
+        defaultQueryKeywords[SearchQueryTypes[t] as keyof typeof defaultQueryKeywords]
         ] = t;
     });
 
@@ -147,16 +147,16 @@ export class AutoCompleteService {
   private typedAutoComplete(
     text: string,
     fullText: string,
-    type: SearchQueryTypes,
-    items?: BehaviorSubject<RenderableAutoCompleteItem[]>
+    type: SearchQueryTypes | null | undefined,
+    itemsIn?: BehaviorSubject<RenderableAutoCompleteItem[]>
   ): BehaviorSubject<RenderableAutoCompleteItem[]> {
-    items = items || new BehaviorSubject([]);
+    const items = itemsIn || new BehaviorSubject<RenderableAutoCompleteItem[]>([]);
 
     const cached = this.galleryCacheService.getAutoComplete(text, type);
     const generation = this.galleryCacheService.getMediaCacheGeneration();
     try {
       if (cached == null) {
-        const acParams: any = {};
+        const acParams: Record<string, number> = {};
         if (type) {
           acParams[QueryParams.gallery.search.type] = type;
         }
@@ -197,7 +197,7 @@ export class AutoCompleteService {
    * @param text
    * @private
    */
-  private getTypeFromPrefix(text: string): { type?: SearchQueryTypes, noAc?: boolean } {
+  private getTypeFromPrefix(text: string): { type?: SearchQueryTypes | null, noAc?: boolean } {
     const tokens = text.split(':');
     if (tokens.length !== 2) {
       return {type: null};
@@ -228,9 +228,7 @@ export class AutoCompleteService {
       item.type !== SearchQueryTypes.any_text
     ) {
       let queryHint =
-        (defaultQueryKeywords as any)[
-          SearchQueryTypes[item.type]
-          ] +
+        defaultQueryKeywords[SearchQueryTypes[item.type] as keyof typeof defaultQueryKeywords] +
         ':"' +
         item.value +
         '"';

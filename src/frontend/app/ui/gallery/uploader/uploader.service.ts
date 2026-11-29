@@ -49,7 +49,7 @@ export class UploaderService {
   private MAX_CONCURRENT_UPLOADS = 1;
   private readonly DEFAULT_MAX_CONCURRENT_UPLOADS = 1;
   private readonly MAX_ALLOWED_CONCURRENT_UPLOADS = 10;
-  private speedTimer: any = null;
+  private speedTimer: ReturnType<typeof setInterval> | null = null;
   // Result of the current batch: everything uploaded since the queue was last empty.
   // A retried file does not count as failed anymore.
   private batchUploaded = 0;
@@ -67,7 +67,7 @@ export class UploaderService {
     const dir = this.contentLoaderService.content.value?.directory;
     if (!Config.Upload.enabled ||
       !this.authService.isAuthenticated() ||
-      this.authService.user.value.role < Config.Upload.minimumRole ||
+      (this.authService.user.value?.role ?? 0) < Config.Upload.minimumRole ||
       dir?.contentAvailable !== true ||
       !this.contentLoaderService.isCurrentAccountContent ||
       dir.isPartial) {
@@ -84,7 +84,10 @@ export class UploaderService {
   }
 
 
-  public async uploadFiles(filesIn: FileList | File[]): Promise<void> {
+  public async uploadFiles(filesIn: FileList | File[] | null): Promise<void> {
+    if (!filesIn) {
+      return;
+    }
     if (this.canUpload() === false) {
       this.notificationService.error($localize`Upload is not supported for this directory.`);
       return;
@@ -94,6 +97,9 @@ export class UploaderService {
       files.push(file);
     }
     const dirDto = this.contentLoaderService.content.value.directory;
+    if (!dirDto) {
+      return; // uploads go to the open directory
+    }
     const directory = Utils.concatUrls(dirDto.path, dirDto.name);
     const maxBytes = Config.Upload.maxFileSizeMB * 1024 * 1024;
     const supportedFiles = files.filter(f => {
@@ -208,7 +214,7 @@ export class UploaderService {
 
   private processQueue(): void {
     while (this.activeUploads < this.MAX_CONCURRENT_UPLOADS && this.uploadQueue.length > 0) {
-      const upload = this.uploadQueue.shift();
+      const upload = this.uploadQueue.shift()!; // the loop checks the length
       this.activeUploads++;
       this._uploadFile(upload);
     }
@@ -227,7 +233,7 @@ export class UploaderService {
     this.networkService.postFormData<UploadFileError[]>(url, formData).subscribe({
       next: (event) => {
         if (event.type === HttpEventType.UploadProgress) {
-          progressItem.progress = Math.round((100 * event.loaded) / event.total);
+          progressItem.progress = Math.round((100 * event.loaded) / (event.total as number));
           progressItem.lastUpdate = Date.now();
           this.notifyProgressChanged();
         } else if (event.type === HttpEventType.Response) {

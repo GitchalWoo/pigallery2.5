@@ -24,8 +24,8 @@ interface PhotoRequest {
   imports: []
 })
 export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
-  @Input() gridMedia: GridMedia;
-  @Input() nextGridMedia: GridMedia;
+  @Input() gridMedia: GridMedia | null = null;
+  @Input() nextGridMedia: GridMedia | null = null;
   @Input() loadMedia = false; // prevents loading media
   @Input() windowAspect = 1;
   @Input() zoom = 1;
@@ -33,31 +33,31 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
   @Input() preventDownload = false;
   @Output() videoSourceError = new EventEmitter();
 
-  @ViewChild('video', {static: false}) video: ElementRef<HTMLVideoElement>;
-  @ViewChild('liveVideo', {static: false}) liveVideo: ElementRef<HTMLVideoElement>;
-  @ViewChild('image', {static: false}) imageElement: ElementRef<HTMLImageElement>;
+  @ViewChild('video', {static: false}) video!: ElementRef<HTMLVideoElement>;
+  @ViewChild('liveVideo', {static: false}) liveVideo!: ElementRef<HTMLVideoElement>;
+  @ViewChild('image', {static: false}) imageElement!: ElementRef<HTMLImageElement>;
 
-  prevGirdPhoto: GridMedia = null;
+  prevGirdPhoto: GridMedia | null = null;
 
-  public imageSize = {width: 'auto', height: '100'};
+  public imageSize: {width: string | null, height: string | null} = {width: 'auto', height: '100'};
   // do not skip to the next photo if not both are loaded (or resulted in an error)
   public imageLoadFinished = {
     this: false,
     next: false
   };
-  thumbnailSrc: string = null;
-  liveVideoSrc: string = null;
+  thumbnailSrc: string | null = null;
+  liveVideoSrc: string | null = null;
   liveVideoPlaying = false;
   liveVideoClickLocked = false;
   private liveVideoTouchActive = false;
   photo = {
-    src: null as string,
-    isBestFit: null as boolean,
+    src: null as string | null,
+    isBestFit: null as boolean | null,
   };
   public transcodeNeedVideos = SupportedFormats.TranscodeNeed.Videos;
   private nextImage = new Image();
 
-  private upgradeImage: HTMLImageElement = null;
+  private upgradeImage: HTMLImageElement | null = null;
   // if media not loaded, show thumbnail
   public mediaLoaded = false;
   private videoProgress = 0;
@@ -146,13 +146,17 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
     return this.video.nativeElement.paused;
   }
 
-  private get ThumbnailUrl(): string {
-    if (this.gridMedia.isThumbnailAvailable() === true) {
-      return this.gridMedia.getThumbnailPath();
+  private get ThumbnailUrl(): string | null {
+    const gridMedia = this.gridMedia;
+    if (!gridMedia) {
+      return null;
+    }
+    if (gridMedia.isThumbnailAvailable() === true) {
+      return gridMedia.getThumbnailPath();
     }
 
-    if (this.gridMedia.isReplacementThumbnailAvailable() === true) {
-      return this.gridMedia.getReplacementThumbnailPath();
+    if (gridMedia.isReplacementThumbnailAvailable() === true) {
+      return gridMedia.getReplacementThumbnailPath();
     }
     return null;
   }
@@ -481,7 +485,7 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
 
   public showThumbnail(): boolean {
     return (
-      this.gridMedia &&
+      !!this.gridMedia &&
       !this.mediaLoaded &&
       this.thumbnailSrc !== null &&
       (this.gridMedia.isThumbnailAvailable() ||
@@ -532,7 +536,7 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
    * Returns false if the preview would be significantly smaller than the lightbox area.
    */
   private isPreviewAdequateForLightbox(): boolean {
-    if (!Config.Gallery.Lightbox.loadFullImageIfPreviewTooSmall) {
+    if (!Config.Gallery.Lightbox.loadFullImageIfPreviewTooSmall || !this.gridMedia) {
       return true;
     }
 

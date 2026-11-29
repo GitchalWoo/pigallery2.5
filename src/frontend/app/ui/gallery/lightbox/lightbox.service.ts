@@ -81,7 +81,7 @@ export class LightboxService implements OnDestroy {
   }
 
   set slideshowSpeed(value: number) {
-    this._slideshowSpeed = parseInt(value as unknown as any) as number;
+    this._slideshowSpeed = parseInt(String(value));
     this.updateQuery(QueryParams.gallery.lightbox.slideshowSpeed, Config.Gallery.Lightbox.slideshowSpeed, value);
   }
 
@@ -214,7 +214,7 @@ export class LightboxService implements OnDestroy {
     this.subscription?.unsubscribe();
   }
 
-  private updateQuery(key: string, defValue: boolean | number | string, newValue: boolean | number | string) {
+  private updateQuery(key: string, defValue: boolean | number | string, newValue: boolean | number | string | null) {
     // for strings: also treat empty string as null
     if (defValue === newValue || (typeof newValue === 'string' && newValue.trim() === '')) {
       newValue = null;

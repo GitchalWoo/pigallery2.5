@@ -60,19 +60,19 @@ export class Benchmark {
   steps: BenchmarkStep[] = [];
   name: string;
   request: any;
-  beforeEach: () => Promise<any>;
-  afterEach: () => Promise<any>;
-  beforeAll: () => Promise<any>;
-  afterAll: () => Promise<any>;
+  beforeEach?: (() => Promise<any>) | null;
+  afterEach?: (() => Promise<any>) | null;
+  beforeAll?: (() => Promise<any>) | null;
+  afterAll?: (() => Promise<any>) | null;
   private readonly bmExpressApp: BMExpressApp;
 
 
   constructor(name: string,
               request: any = {},
-              beforeEach?: () => Promise<any>,
-              afterEach?: () => Promise<any>,
-              beforeAll?: () => Promise<any>,
-              afterAll?: () => Promise<any>) {
+              beforeEach?: (() => Promise<any>) | null,
+              afterEach?: (() => Promise<any>) | null,
+              beforeAll?: (() => Promise<any>) | null,
+              afterAll?: (() => Promise<any>) | null) {
     this.name = name;
     this.request = request;
     this.beforeEach = beforeEach;
@@ -152,7 +152,7 @@ export class Benchmark {
       if (Array.isArray(output)) {
         return {
           name,
-          duration: null,
+          duration: null!, // set after the run
           items: output,
         };
       }
@@ -160,7 +160,7 @@ export class Benchmark {
       if ((output as ContentWrapper).directory || (output as ContentWrapper).searchResult || (output as ContentWrapper).notModified) {
         return {
           name,
-          duration: null,
+          duration: null!, // set after the run
           contentWrapper: output as ContentWrapper
         };
       }
@@ -169,7 +169,7 @@ export class Benchmark {
         if (Array.isArray(msg)) {
           return {
             name,
-            duration: null,
+            duration: null!, // set after the run
             items: msg,
           };
         }
@@ -177,7 +177,7 @@ export class Benchmark {
         if ((msg as ContentWrapper).directory || (msg as ContentWrapper).searchResult || (msg as ContentWrapper).notModified) {
           return {
             name,
-            duration: null,
+            duration: null!, // set after the run
             contentWrapper: msg as ContentWrapper
           };
         }
@@ -186,7 +186,7 @@ export class Benchmark {
     }
     return {
       name,
-      duration: null
+      duration: null! // set after the run
     };
   }
 

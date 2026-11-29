@@ -4,6 +4,8 @@ import {ObjectManagers} from '../model/ObjectManagers';
 import {PersonDTO,} from '../../common/entities/PersonDTO';
 import {Utils} from '../../common/Utils';
 import {PersonEntry} from '../model/database/enitites/person/PersonEntry';
+import type {ProjectedPersonCacheEntity} from '../model/database/enitites/person/ProjectedPersonCacheEntity';
+import {RequestSession} from './RequestSession';
 
 export class PersonMWs {
   public static async updatePerson(
@@ -21,7 +23,7 @@ export class PersonMWs {
         name,
         req.body as PersonDTO
       );
-      req.resultPipe = await ObjectManagers.getInstance().PersonManager.get(req.session.context, name);
+      req.resultPipe = await ObjectManagers.getInstance().PersonManager.get(RequestSession.getContext(req), name);
       return next();
     } catch (err) {
       return next(
@@ -44,7 +46,7 @@ export class PersonMWs {
     }
 
     try {
-      req.resultPipe = await ObjectManagers.getInstance().PersonManager.get(req.session.context,
+      req.resultPipe = await ObjectManagers.getInstance().PersonManager.get(RequestSession.getContext(req),
         req.params['name'] as string
       );
       return next();
@@ -66,7 +68,7 @@ export class PersonMWs {
   ): Promise<void> {
     try {
       req.resultPipe =
-        await ObjectManagers.getInstance().PersonManager.getAll(req.session.context);
+        await ObjectManagers.getInstance().PersonManager.getAll(RequestSession.getContext(req));
 
       return next();
     } catch (err) {
@@ -91,7 +93,7 @@ export class PersonMWs {
     try {
       const persons = Utils.clone(req.resultPipe as PersonEntry[]);
       for (const item of persons) {
-        delete item.cache.sampleRegion;
+        delete (item.cache as Partial<ProjectedPersonCacheEntity>).sampleRegion;
       }
       req.resultPipe = persons;
       return next();

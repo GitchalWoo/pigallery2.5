@@ -38,7 +38,7 @@ export enum ErrorCodes {
 }
 
 export class ErrorDTO {
-  public detailsStr: string;
+  public detailsStr?: string;
   public request: {
     method: string;
     url: string;
@@ -46,12 +46,12 @@ export class ErrorDTO {
 
   constructor(
     public code: ErrorCodes,
-    public message?: string,
-    public details?: any,
+    public message?: string | null,
+    public details?: unknown,
     req?: Request
   ) {
-    this.detailsStr =
-      (this.details ? this.details.toString() : '') || ErrorCodes[code];
+    const detailsString = String(this.details);
+    this.detailsStr = (this.details ? detailsString : '') || ErrorCodes[code];
     if (req) {
       this.request = {
         method: req.method,
@@ -69,6 +69,9 @@ export class ErrorDTO {
 // the NetworkService with a message string, and anything else with an Error.
 export const isErrorDTO = (e: unknown): e is ErrorDTO =>
   typeof e === 'object' && e !== null && 'code' in e;
+
+export const getErrorCode = (error: unknown): unknown =>
+  typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
 
 export const errorMessage = (e: unknown): string =>
   typeof e === 'object' && e !== null && 'message' in e && typeof e.message === 'string' ? e.message : String(e);

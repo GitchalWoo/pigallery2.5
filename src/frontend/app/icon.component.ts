@@ -19,8 +19,8 @@ import { SafeHtmlPipe } from './pipes/SafeHTMLPipe';
 })
 export class IconComponent {
 
-  @Input() width: number;
-  @Input() height: number;
+  @Input() width!: number;
+  @Input() height!: number;
 
   protected readonly Config = Config;
 

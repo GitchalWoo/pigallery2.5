@@ -49,10 +49,10 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
       }
       if (isSQLite(conn)) {
         const table = await runner.getTable('sharing_entity');
-        const column = table.findColumnByName('searchQuery');
-        const notNull = column.clone();
+        const column = table!.findColumnByName('searchQuery');
+        const notNull = column!.clone();
         notNull.isNullable = false;
-        await runner.changeColumn(table, column, notNull);
+        await runner.changeColumn(table!, column!, notNull);
       } else {
         await runner.query(`ALTER TABLE ${q(conn, 'sharing_entity')} MODIFY ${q(conn, 'searchQuery')} TEXT NOT NULL`);
       }
@@ -121,10 +121,10 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
     const users = await migrated.getRepository(UserEntity).find();
     expect(users.map(u => u.name)).to.include('existing user');
     const migratedUser = users.find(u => u.id === user.id);
-    expect(migratedUser.password).to.equal(user.password);
-    expect(migratedUser.allowQuery).to.deep.equal(allowQuery);
-    expect(migratedUser.allowDirectoryList).to.equal(null);
-    expect(migratedUser.blockDirectoryList).to.equal(null);
+    expect(migratedUser!.password).to.equal(user.password);
+    expect(migratedUser!.allowQuery).to.deep.equal(allowQuery);
+    expect(migratedUser!.allowDirectoryList).to.equal(null);
+    expect(migratedUser!.blockDirectoryList).to.equal(null);
 
     const migratedSharings = await migrated.getRepository(SharingEntity).find({relations: {creator: true}, order: {id: 'ASC'}});
     expect(migratedSharings.map(s => [s.id, s.sharingKey, s.password, s.expires, s.timeStamp, s.creator.id]))
@@ -158,12 +158,12 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
       password: null, expires: Date.now() + 100000, timeStamp: Date.now()
     } as unknown as SharingEntity);
     const found = await migrated.getRepository(SharingEntity).findOneBy({id: saved.id});
-    expect(found.searchQuery).to.equal(null);
-    expect(found.directoryQuery).to.deep.equal(dirQuery);
+    expect(found!.searchQuery).to.equal(null);
+    expect(found!.directoryQuery).to.deep.equal(dirQuery);
 
     await migrated.getRepository(UserEntity).update({id: user.id}, {allowDirectoryList: [dirQuery], blockDirectoryList: []});
     const updated = await migrated.getRepository(UserEntity).findOneBy({id: user.id});
-    expect(updated.allowDirectoryList).to.deep.equal([dirQuery]);
+    expect(updated!.allowDirectoryList).to.deep.equal([dirQuery]);
   });
 
   it('deleting a user still deletes its sharings after the upgrade', async () => {

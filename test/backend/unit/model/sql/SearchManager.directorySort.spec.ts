@@ -87,11 +87,11 @@ DBTestHelper.describe()('SearchManager directory sorting', (sqlHelper: DBTestHel
   });
 
   it('should pick the album cover by directory with AlbumCover.Sorting', async () => {
-    Config.AlbumCover.SearchQuery = null;
+    Config.AlbumCover.SearchQuery = null!;
     const cm = new CoverManager();
     Config.AlbumCover.Sorting = [new ClientSortingConfig(SortByTypes.Directory, false)];
-    expect((await cm.getCoverForAlbum(DBTestHelper.defaultSession, {searchQuery: trip})).name).to.equal('4.jpg');
+    expect((await cm.getCoverForAlbum(DBTestHelper.defaultSession, {searchQuery: trip}))!.name).to.equal('4.jpg');
     Config.AlbumCover.Sorting = [new ClientSortingConfig(SortByTypes.Directory, true)];
-    expect((await cm.getCoverForAlbum(DBTestHelper.defaultSession, {searchQuery: trip})).name).to.equal('r.jpg');
+    expect((await cm.getCoverForAlbum(DBTestHelper.defaultSession, {searchQuery: trip}))!.name).to.equal('r.jpg');
   });
 });

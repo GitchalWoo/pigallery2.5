@@ -20,7 +20,7 @@ describe('GalleryShareComponent folder sharing', () => {
     const clipboard = {copy: vi.fn().mockResolvedValue(true), isSupported: true};
     const notification = {success: vi.fn()};
     const component = new GalleryShareComponent(
-      service as any, {content} as any, notification as any, null, null, clipboard as any
+      service as any, {content} as any, notification as any, null!, null!, clipboard as any
     );
     component.ngOnInit();
     return {component, service, clipboard, notification, exact, recursive, content};
@@ -39,7 +39,7 @@ describe('GalleryShareComponent folder sharing', () => {
     expect(component.sharedMediaCount).toBe(6);
     await component.update();
     expect(service.updateSharingByDirectory).toHaveBeenCalledWith(1, recursive, null, expect.any(Number), 'family', true);
-    expect(component.isRecursive(component.sharing)).toBe(true);
+    expect(component.isRecursive(component.sharing!)).toBe(true);
     component.ngOnDestroy();
   });
 

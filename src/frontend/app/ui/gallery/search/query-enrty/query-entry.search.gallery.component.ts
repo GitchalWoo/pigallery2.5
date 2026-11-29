@@ -57,7 +57,7 @@ import {StringifySearchType} from '../../../../pipes/StringifySearchType';
 })
 export class GallerySearchQueryEntryComponent
   implements ControlValueAccessor, Validator {
-  public queryEntry: SearchQueryDTO;
+  public queryEntry!: SearchQueryDTO; // set by writeValue()
   public SearchQueryTypesEnum: { value: string; key: SearchQueryTypes }[];
   public SearchQueryTypes = SearchQueryTypes;
   public DatePatternFrequency = DatePatternFrequency;
@@ -153,7 +153,7 @@ export class GallerySearchQueryEntryComponent
     }
   }
 
-  getMatchingTypesDescription(type: string): string {
+  getMatchingTypesDescription(type: string): string | undefined {
     return TextSearchMatchingTypes.getDescription(type, this.IsTextQuery);
   }
 
@@ -174,17 +174,17 @@ export class GallerySearchQueryEntryComponent
 
   onChangeType(): void {
     if (this.IsListQuery) {
-      delete this.AsTextQuery.value;
+      delete (this.AsTextQuery as {value?: unknown}).value;
       this.AsListQuery.list = this.AsListQuery.list || [
         {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
         {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
       ];
     } else {
-      delete this.AsListQuery.list;
+      delete (this.AsListQuery as {list?: unknown}).list;
     }
     if (!this.IsTextQuery) {
-      delete this.AsTextQuery.value;
-      delete this.AsTextQuery.matchType;
+      delete (this.AsTextQuery as {value?: unknown}).value;
+      delete (this.AsTextQuery as {matchType?: unknown}).matchType;
     }
     if (this.IsListQuery || this.queryEntry.type === SearchQueryTypes.orientation) {
       delete (this.queryEntry as NegatableSearchQuery).negate;
@@ -198,8 +198,8 @@ export class GallerySearchQueryEntryComponent
         this.locationInputText = this.AsDistanceQuery.from?.value || '';
       }
     } else {
-      delete this.AsDistanceQuery.from;
-      delete this.AsDistanceQuery.distance;
+      delete (this.AsDistanceQuery as {from?: unknown}).from;
+      delete (this.AsDistanceQuery as {distance?: unknown}).distance;
     }
 
     if (this.IsRangeQuery) {
@@ -215,7 +215,7 @@ export class GallerySearchQueryEntryComponent
     if (this.queryEntry.type === SearchQueryTypes.orientation) {
       this.AsOrientationQuery.landscape = true;
     } else {
-      delete this.AsOrientationQuery.landscape;
+      delete (this.AsOrientationQuery as {landscape?: unknown}).landscape;
     }
 
 
@@ -223,9 +223,9 @@ export class GallerySearchQueryEntryComponent
       this.AsDatePatternQuery.daysLength = 0;
       this.AsDatePatternQuery.frequency = DatePatternFrequency.every_year;
     } else {
-      delete this.AsDatePatternQuery.daysLength;
-      delete this.AsDatePatternQuery.frequency;
-      delete this.AsDatePatternQuery.agoNumber;
+      delete (this.AsDatePatternQuery as {daysLength?: unknown}).daysLength;
+      delete (this.AsDatePatternQuery as {frequency?: unknown}).frequency;
+      delete (this.AsDatePatternQuery as {agoNumber?: unknown}).agoNumber;
     }
     this.onChange();
   }

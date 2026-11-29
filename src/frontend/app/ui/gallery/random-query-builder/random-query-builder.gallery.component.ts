@@ -33,9 +33,9 @@ export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
   enabled = false;
   url = '';
 
-  contentSubscription: Subscription = null;
+  contentSubscription: Subscription | null = null;
 
-  modalRef: BsModalRef;
+  modalRef: BsModalRef | null = null;
 
   /**
    * The random link starts with the photos on the screen: the query of the opened search or the opened folder.
@@ -89,9 +89,9 @@ export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
     return null;
   }
 
-  openModal(template: TemplateRef<unknown>): boolean {
+  openModal(template: TemplateRef<unknown>): boolean | undefined {
     if (!this.shownQuery) {
-      return;
+      return undefined;
     }
     if (this.modalRef) {
       this.modalRef.hide();
@@ -116,7 +116,7 @@ export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
   }
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
   }
 }

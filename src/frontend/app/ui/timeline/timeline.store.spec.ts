@@ -59,7 +59,7 @@ describe('TimelineStore', () => {
   let store: TimelineStore;
 
   const state = (): Record<number, string> =>
-    Object.fromEntries(store.days.map(d => [d.day, d.state + ':' + d.items.map(m => m.id).join(',')]));
+    Object.fromEntries(store.days!.map(d => [d.day, d.state + ':' + d.items.map(m => m.id).join(',')]));
 
   beforeEach(() => {
     requests = [];
@@ -105,7 +105,7 @@ describe('TimelineStore', () => {
     requests[1].response.resolve(page([at(82, 8), at(81, 8, 1), at(51, 5)], null));
     await flushMicrotasks();
     expect(state()).toEqual({10: 'empty:', 9: 'complete:92,91', 8: 'complete:83,82,81', 5: 'complete:51'});
-    expect(store.days[3].count, 'the loaded number').toBe(1);
+    expect(store.days![3].count, 'the loaded number').toBe(1);
 
     store.ensureLoaded([10, 9]);
     expect(requests[2].query, 'stops above the loaded day below').toEqual({
@@ -146,7 +146,7 @@ describe('TimelineStore', () => {
     store.ensureLoaded([10]);
     requests[0].response.resolve(page([at(101, 10), at(91, 9), at(81, 8)], null));
     await flushMicrotasks();
-    expect(store.days.map(d => d.day)).toEqual([10, 9, 8]);
+    expect(store.days!.map(d => d.day)).toEqual([10, 9, 8]);
     expect(state()).toEqual({10: 'complete:101', 9: 'complete:91', 8: 'complete:81'});
     expect(store.dayOfMedia(getTimelineMediaId(media(81, 0)))).toBe(8);
   });
@@ -175,7 +175,7 @@ describe('TimelineStore', () => {
     store.ensureLoaded([10]);
     requests[0].response.resolve(page([at(101, 10), at(92, 9), at(91, 9, 1)], null));
     await flushMicrotasks();
-    const ten = store.days[0];
+    const ten = store.days![0];
 
     version.next('v2');
     expect(store.shouldRefreshSummary).toBe(true);
@@ -184,7 +184,7 @@ describe('TimelineStore', () => {
     await flushMicrotasks();
 
     expect(store.summaryStale).toBe(false);
-    expect(store.days[1], 'same count: kept').toBe(ten);
+    expect(store.days![1], 'same count: kept').toBe(ten);
     expect(state()).toEqual({11: 'empty:', 10: 'complete:101', 9: 'empty:'});
     expect(store.dayOfMedia(getTimelineMediaId(media(92, 0)))).toBeNull();
   });
@@ -195,7 +195,7 @@ describe('TimelineStore', () => {
     store.loadSummary();
     summaryRequests[1].reject('down');
     await flushMicrotasks();
-    expect(store.days.length, 'keeps the days').toBe(1);
+    expect(store.days!.length, 'keeps the days').toBe(1);
     expect(store.error, 'the timeline is still shown').toBeNull();
     expect(store.summaryStale).toBe(true);
     expect(store.shouldRefreshSummary).toBe(false);

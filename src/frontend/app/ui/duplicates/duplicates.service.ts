@@ -5,10 +5,10 @@ import {BehaviorSubject} from 'rxjs';
 
 @Injectable()
 export class DuplicateService {
-  public duplicates: BehaviorSubject<DuplicatesDTO[]>;
+  public duplicates: BehaviorSubject<DuplicatesDTO[] | null>;
 
   constructor(private networkService: NetworkService) {
-    this.duplicates = new BehaviorSubject<DuplicatesDTO[]>(null);
+    this.duplicates = new BehaviorSubject<DuplicatesDTO[] | null>(null);
   }
 
   public async getDuplicates(): Promise<void> {

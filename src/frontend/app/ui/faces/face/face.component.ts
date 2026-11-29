@@ -23,11 +23,11 @@ import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
 ]
 })
 export class FaceComponent implements OnInit, OnDestroy {
-  @Input() person: PersonDTO;
-  @Input() size: number;
+  @Input() person!: PersonDTO;
+  @Input() size!: number;
 
-  public thumbnail: PersonThumbnail = null;
-  public searchQueryDTOstr: string;
+  public thumbnail: PersonThumbnail | null = null;
+  public searchQueryDTOstr!: string; // set by ngOnInit()
 
   constructor(
       private thumbnailService: ThumbnailManagerService,
@@ -39,7 +39,7 @@ export class FaceComponent implements OnInit, OnDestroy {
 
   get CanUpdate(): boolean {
     return (
-        this.authenticationService.user.getValue().role >=
+        (this.authenticationService.user.getValue()?.role ?? 0) >=
         Config.Faces.writeAccessMinRole
     );
   }
@@ -56,7 +56,7 @@ export class FaceComponent implements OnInit, OnDestroy {
   getSanitizedThUrl(): SafeStyle {
     return this.sanitizer.bypassSecurityTrustStyle(
         'url(' +
-        this.thumbnail.Src.replace(/\(/g, '%28')
+        this.thumbnail!.Src!.replace(/\(/g, '%28') // the template calls it for an available thumbnail
             .replace(/'/g, '%27')
             .replace(/\)/g, '%29') +
         ')'

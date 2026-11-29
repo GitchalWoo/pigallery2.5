@@ -18,10 +18,10 @@ import {default as chaiHttp, request} from "chai-http";
 import {DBTestHelper} from '../../DBTestHelper';
 import {UserEntity} from '../../../../src/backend/model/database/enitites/UserEntity';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 const should = chai.should();
 chai.use(chaiHttp);
 
@@ -37,7 +37,7 @@ describe('UserRouter', () => {
   };
   const {password, ...expectedUser} = testUser;
   let server: Server;
-  const setUp = async (albumRole: UserRoles = undefined) => {
+  const setUp = async (albumRole: UserRoles = undefined!) => {
     RateLimiter.reset();
     await sqlHelper.initDB();
     if (albumRole !== undefined) {
@@ -89,8 +89,8 @@ describe('UserRouter', () => {
     // #1305: renderError keeps the status of the rate limiter, it is not the 500 of GENERAL_ERROR
     it('answers too many login attempts with 429 and Retry-After', async () => {
       Config.Users.authenticationRequired = true;
-      const origDisabled = process.env.DISABLE_RATE_LIMITING;
-      delete process.env.DISABLE_RATE_LIMITING;
+      const origDisabled = process.env['DISABLE_RATE_LIMITING'];
+      delete process.env['DISABLE_RATE_LIMITING'];
       try {
         let result;
         for (let i = 0; i < 11; ++i) {
@@ -98,13 +98,13 @@ describe('UserRouter', () => {
             .post(Config.Server.apiPath + '/user/login')
             .send({loginCredential: {username: testUser.name, password: 'wrong'}});
         }
-        result.should.have.status(429);
-        should.exist(result.headers['retry-after']);
-        should.equal(result.body.error?.code, ErrorCodes.GENERAL_ERROR);
-        should.equal(result.body.result, null);
+        result!.should.have.status(429);
+        should.exist(result!.headers['retry-after']);
+        should.equal(result!.body.error?.code, ErrorCodes.GENERAL_ERROR);
+        should.equal(result!.body.result, null);
       } finally {
         if (origDisabled !== undefined) {
-          process.env.DISABLE_RATE_LIMITING = origDisabled;
+          process.env['DISABLE_RATE_LIMITING'] = origDisabled;
         }
         RateLimiter.reset();
       }
@@ -129,7 +129,7 @@ describe('UserRouter', () => {
       const cookies = result.headers['set-cookie'] as unknown as string[];
       const cookie = cookies.find(c => c.startsWith(CookieNames.session + '='));
       should.exist(cookie);
-      return cookie;
+      return cookie!;
     };
 
     it('sets a persistent session cookie with remember me', async () => {
@@ -137,7 +137,7 @@ describe('UserRouter', () => {
       const cookie = await sessionCookie(true);
       const expires = cookie.match(/;\s*expires=([^;]+)/i);
       should.exist(expires, cookie);
-      const lifetime = new Date(expires[1]).getTime() - Date.now();
+      const lifetime = new Date(expires![1]).getTime() - Date.now();
       // whole seconds in the header
       lifetime.should.be.within(Config.Server.sessionTimeout - 60000, Config.Server.sessionTimeout + 1000);
       cookie.should.match(/;\s*httponly/i);
@@ -166,18 +166,18 @@ describe('UserRouter', () => {
         fs.rmSync(bootstrapFile, {force: true});
         await (await SQLConnection.getConnection()).getRepository(UserEntity).clear();
         // the tests themselves get admin/admin: create the first admin as a real install does
-        const env = process.env.NODE_ENV;
+        const env = process.env['NODE_ENV'];
         const suppress = Config.Users.suppressDefUserWarn;
-        process.env.NODE_ENV = 'production';
+        process.env['NODE_ENV'] = 'production';
         Config.Users.suppressDefUserWarn = true;
         try {
           await SQLConnection.init();
         } finally {
-          process.env.NODE_ENV = env;
+          process.env['NODE_ENV'] = env;
           Config.Users.suppressDefUserWarn = suppress;
         }
 
-        const password = /^Password: (.+)$/m.exec(fs.readFileSync(bootstrapFile, 'utf8'))[1];
+        const password = /^Password: (.+)$/m.exec(fs.readFileSync(bootstrapFile, 'utf8'))![1];
         password.should.not.equal('admin');
         const loginAs = (pw: string) => request.execute(server.Server)
           .post(Config.Server.apiPath + '/user/login')
@@ -218,7 +218,7 @@ describe('UserRouter', () => {
         .send({loginCredential: {username, password}});
       loginResult.should.have.status(200);
       const cookies = (loginResult.headers['set-cookie'] as unknown as string[]).map(cookie => cookie.split(';')[0]);
-      const token = cookies.find(cookie => cookie.startsWith(CookieNames.csrfToken + '=')).split('=')[1];
+      const token = cookies.find(cookie => cookie.startsWith(CookieNames.csrfToken + '='))!.split('=')[1];
       return {Cookie: cookies.join('; '), 'X-CSRF-TOKEN': token};
     };
 
@@ -240,8 +240,8 @@ describe('UserRouter', () => {
       }
       const allowed = await api().post(userUrl + testUser.id + '/role').send({newRole: UserRoles.Admin}).set(headers);
       should.equal(allowed.body.error, null);
-      should.equal((await manager.findOne({id: testUser.id})).role, UserRoles.Admin);
-      should.equal((await manager.findOne({id: developer.id})).role, UserRoles.Developer);
+      should.equal((await manager.findOne({id: testUser.id}))!.role, UserRoles.Admin);
+      should.equal((await manager.findOne({id: developer.id}))!.role, UserRoles.Developer);
     });
 
     // #1315: before, the second admin let the admin lower their own role (notSelfRequestOr2Admins)
@@ -254,11 +254,11 @@ describe('UserRouter', () => {
         .post(Config.Server.apiPath + '/user/' + admin.id + '/role').send({newRole: UserRoles.User}).set(headers);
       result.should.have.status(403);
       should.equal(result.body.error?.code, ErrorCodes.NOT_AUTHORISED);
-      should.equal((await manager.findOne({id: admin.id})).role, UserRoles.Admin);
+      should.equal((await manager.findOne({id: admin.id}))!.role, UserRoles.Admin);
     });
 
     it('requires the configured role to list albums and Admin to write albums', async () => {
-      const headers = await headersFor(testUser.name, testUser.password);
+      const headers = await headersFor(testUser.name, testUser.password!);
       const api = () => request.execute(server.Server);
       const albums = Config.Server.apiPath + '/albums';
       for (const operation of [() => api().get(albums), () => api().put(albums + '/saved-searches'), () => api().delete(albums + '/1')]) {
@@ -291,14 +291,14 @@ describe('UserRouter', () => {
       (await unlink(target.id).set(targetHeaders)).should.have.status(403);
       (await unlink(developer.id).set(adminHeaders)).should.have.status(403);
       (await unlink(admin.id).set(adminHeaders)).should.have.status(403);
-      should.equal((await manager.findOne({id: target.id})).oidcSubject, identity.oidcSubject);
+      should.equal((await manager.findOne({id: target.id}))!.oidcSubject, identity.oidcSubject);
 
       const response = await unlink(target.id).set(adminHeaders);
       response.should.have.status(200);
       should.equal(response.body.error, null);
       const updated = await manager.findOne({id: target.id});
-      should.equal(updated.oidcIssuer, null);
-      should.equal(updated.oidcSubject, null);
+      should.equal(updated!.oidcIssuer, null);
+      should.equal(updated!.oidcSubject, null);
       (await api().get(Config.Server.apiPath + '/user/me').set(targetHeaders)).should.have.status(401);
     });
 

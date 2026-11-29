@@ -3,11 +3,11 @@ import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {Config} from '../../../common/config/private/Config';
 import {ConfigDiagnostics} from '../../model/diagnostics/ConfigDiagnostics';
 import {ConfigClassBuilder} from 'typeconfig/node';
-import {TAGS} from '../../../common/config/public/ClientConfig';
 import {ObjectManagers} from '../../model/ObjectManagers';
 import {ExtensionConfigWrapper} from '../../model/extension/ExtensionConfigWrapper';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {isDeepStrictEqual} from 'node:util';
+import {RequestSession} from '../RequestSession';
 
 interface RoleState {
   type?: unknown;
@@ -26,26 +26,24 @@ export class SettingsMWs {
    * @param next
    */
   public static async updateSettings(req: Request, res: Response, next: NextFunction): Promise<void> {
-    if ((typeof req.body === 'undefined')
-      || (typeof req.body.settings === 'undefined')
-      || (typeof req.body.settingsPath !== 'string')) {
+    const body = req.body as { settings?: unknown, settingsPath?: unknown } | undefined;
+    if ((typeof body === 'undefined')
+      || (typeof body.settings === 'undefined')
+      || (typeof body.settingsPath !== 'string')) {
       return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'settings is needed'));
     }
 
     try {
-      let settings = req.body.settings; // Top level settings JSON
-      const settingsPath: string = req.body.settingsPath; // Name of the top level settings
+      let settings: unknown = body.settings; // Top level settings JSON
+      const settingsPath: string = body.settingsPath; // Name of the top level settings
       const transformer = await ExtensionConfigWrapper.original();
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
-      transformer[settingsPath] = settings;
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
-      settings = ConfigClassBuilder.attachPrivateInterface(transformer[settingsPath]).toJSON({
-        skipTags: {secret: true} as TAGS
+      // the settings path is one of the top level configs, sent by the settings page
+      (transformer as unknown as Record<string, unknown>)[settingsPath] = settings;
+      settings = ConfigClassBuilder.attachPrivateInterface((transformer as unknown as Record<string, object>)[settingsPath]).toJSON({
+        skipTags: {secret: true}
       });
       const original = await ExtensionConfigWrapper.original();
-      const ownRole = req.session.context.user.role;
+      const ownRole = RequestSession.getContext(req).user.role;
       if (!Number.isInteger(ownRole)) {
         throw new Error('A valid user role is required to update settings.');
       }
@@ -55,19 +53,15 @@ export class SettingsMWs {
         const protectedAccounts = (users: typeof original.Users.enforcedUsers) =>
           users.filter(user => user.role > ownRole)
             .map(user => ConfigClassBuilder.attachPrivateInterface(user).toJSON())
-            .sort((a, b) => a.name.localeCompare(b.name));
+            .sort((a, b) => String(a['name']).localeCompare(String(b['name'])));
         if (!isDeepStrictEqual(protectedAccounts(original.Users.enforcedUsers), protectedAccounts(transformer.Users.enforcedUsers))) {
           throw new Error('Cannot change enforced users above your own role.');
         }
       }
       // only updating explicitly set config (not saving config set by the diagnostics)
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
-      original[settingsPath] = settings;
+      (original as unknown as Record<string, unknown>)[settingsPath] = settings;
       await ConfigDiagnostics.testConfig(original);
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
-      Config[settingsPath] = settings;
+      (Config as unknown as Record<string, unknown>)[settingsPath] = settings;
       await original.save();
       await ConfigDiagnostics.runDiagnostics();
       // restart all schedule timers. In case they have changed

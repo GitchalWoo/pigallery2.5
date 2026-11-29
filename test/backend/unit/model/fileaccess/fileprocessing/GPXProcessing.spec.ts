@@ -1,7 +1,7 @@
-import assert from 'assert/strict';
-import fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import {ProjectPath} from '../../../../../../src/backend/ProjectPath';
 import {GPXProcessing} from '../../../../../../src/backend/model/fileaccess/fileprocessing/GPXProcessing';
 import {XMLParser} from 'fast-xml-parser';

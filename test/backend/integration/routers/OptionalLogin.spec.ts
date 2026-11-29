@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import * as path from 'path';
+import * as path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {request} from 'chai-http';
 import {Config} from '../../../../src/common/config/private/Config';
@@ -21,7 +21,7 @@ DBTestHelper.describe()('Optional login', (db) => {
   const api = (p: string) => Config.Server.apiPath + p;
 
   beforeEach(async () => {
-    await db.initDB();
+    await db!.initDB();
     RateLimiter.reset();
     Config.Users.authenticationRequired = false;
     Config.Users.unAuthenticatedUserRole = UserRoles.Guest;
@@ -35,11 +35,11 @@ DBTestHelper.describe()('Optional login', (db) => {
     // later specs expect required login
     Config.Users.authenticationRequired = true;
     Config.Users.unAuthenticatedUserRole = UserRoles.Admin;
-    await db.clearDB();
+    await db!.clearDB();
   });
 
   const createAccount = (role: UserRoles) => ObjectManagers.getInstance().UserManager.createUser({
-    id: null, name: credentials.username, password: credentials.password, role,
+    id: null!, name: credentials.username, password: credentials.password, role,
   });
 
   // The app names its account (frontend: AccountInterceptor) and has to notice when that account's session ended
@@ -243,7 +243,6 @@ DBTestHelper.describe()('Optional login', (db) => {
     Config.Sharing.enabled = true;
     const account = await createAccount(UserRoles.Admin);
     const sharing = await ObjectManagers.getInstance().SharingManager.createSharing({
-      id: null,
       sharingKey: 'optional-test-share',
       creator: account,
       expires: Date.now() + 60_000,

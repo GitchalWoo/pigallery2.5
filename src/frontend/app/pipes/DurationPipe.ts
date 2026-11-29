@@ -14,9 +14,7 @@ export class DurationPipe implements PipeTransform {
     const s = Math.floor(time / 1000);
 
     if (separator === ':') {
-      const leftPad = (x: any): string =>
-          String(x).length >= 2 ? x : leftPad(`0${x}`);
-      return [h || 0, m || 0, s || 0].map(leftPad).join(':');
+      return [h || 0, m || 0, s || 0].map(part => String(part).padStart(2, '0')).join(':');
     }
     let str = '';
     if (h > 0) {

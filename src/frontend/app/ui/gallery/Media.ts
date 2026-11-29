@@ -27,7 +27,7 @@ export class Media extends MediaIcon {
     return this.getMediaSize(this.renderWidth,this.renderHeight);
   }
 
-  getReplacementThumbnailSize(): number {
+  getReplacementThumbnailSize(): number | null {
     if (this.replacementSizeCache === false) {
       this.replacementSizeCache = null;
 
@@ -45,7 +45,7 @@ export class Media extends MediaIcon {
         }
       }
     }
-    return this.replacementSizeCache as number;
+    return this.replacementSizeCache as number | null;
   }
 
   isReplacementThumbnailAvailable(): boolean {
@@ -54,14 +54,14 @@ export class Media extends MediaIcon {
 
   isThumbnailAvailable(): boolean {
     return (
-        (this.media.missingThumbnails &
+        ((this.media.missingThumbnails ?? 0) &
             MediaIcon.ThumbnailMap[this.getThumbnailSize()]) ===
         0
     );
   }
 
   getReplacementThumbnailPath(): string {
-    const size = this.getReplacementThumbnailSize();
+    const size = this.getReplacementThumbnailSize()!; // the callers check isReplacementThumbnailAvailable()
     return Config.Server.getApiUrl(
         '/gallery/content/',
         this.getRelativePath(),

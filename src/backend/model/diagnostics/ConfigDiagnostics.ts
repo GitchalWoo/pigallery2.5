@@ -3,8 +3,8 @@ import {Logger} from '../../Logger';
 import {NotificationManager} from '../NotifocationManager';
 import {SQLConnection} from '../database/SQLConnection';
 import {errorMessage} from '../../../common/entities/Error';
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {FFmpegFactory} from '../FFmpegFactory';
 import {
   ClientAlbumConfig,
@@ -119,7 +119,7 @@ export class ConfigDiagnostics {
         }
         if (videoConfig.enabled === true) {
           const ffmpeg = FFmpegFactory.get();
-          ffmpeg().getAvailableCodecs((err: Error) => {
+          ffmpeg().getAvailableCodecs((err: Error | null) => {
             if (err) {
               return reject(
                 new Error(
@@ -129,24 +129,21 @@ export class ConfigDiagnostics {
                 )
               );
             }
-            ffmpeg(__dirname + '/blank.jpg').ffprobe((err2: Error) => {
-              if (err2) {
+            ffmpeg(__dirname + '/blank.jpg').ffprobe().then(() => resolve(), (err2: unknown) => {
                 return reject(
                   new Error(
                     'Error accessing ffmpeg-probe, cant find executable: ' +
-                    err2.toString(),
+                    String(err2),
                     {cause: err2}
                   )
                 );
-              }
-              return resolve();
             });
           });
         } else {
           return resolve();
         }
       } catch (e) {
-        return reject(new Error('unknown video error: ' + e.toString()));
+        return reject(new Error('unknown video error: ' + String(e)));
       }
     });
   }
@@ -154,7 +151,7 @@ export class ConfigDiagnostics {
 
   static async testSharp(): Promise<void> {
     Logger.debug(LOG_TAG, 'Testing sharp package');
-    const sharp = require('sharp');
+    const sharp = require('sharp') as typeof import('sharp');
     sharp();
   }
 
@@ -399,10 +396,11 @@ export class ConfigDiagnostics {
   static async removeUnsupportedPhotoExtensions(config: ClientPhotoConfig): Promise<void> {
     Logger.verbose(LOG_TAG, 'Checking for supported image formats');
 
-    const sharp = require('sharp');
+    const sharp = require('sharp') as typeof import('sharp');
     let text = '';
-    for (const f in sharp.format) {
-      text += `${f}: {\n\tid:${JSON.stringify(sharp.format[f].id)},\n\tinput:${JSON.stringify(sharp.format[f].input)},\n\toutput:${JSON.stringify(sharp.format[f].output)}}\n`;
+    for (const f of Object.keys(sharp.format) as (keyof typeof sharp.format)[]) {
+      const format = sharp.format[f];
+      text += `${f}: {\n\tid:${JSON.stringify(format.id)},\n\tinput:${JSON.stringify(format.input)},\n\toutput:${JSON.stringify(format.output)}}\n`;
     }
     Logger.silly(LOG_TAG, 'Sharp supports:\n' + text);
     Logger.silly(LOG_TAG, 'Sharp versions:' + JSON.stringify(sharp.versions));
@@ -450,7 +448,7 @@ export class ConfigDiagnostics {
     await ConfigDiagnostics.testTempFolder(config.Media.tempFolder);
     await ConfigDiagnostics.testVideoConfig(config.Media.Video, config);
     await ConfigDiagnostics.testMetaFileConfig(config.MetaFile, config);
-    await ConfigDiagnostics.testAlbumsConfig(config.Album, config);
+    ConfigDiagnostics.testAlbumsConfig(config.Album, config);
     await ConfigDiagnostics.testImageFolder(config.Media.folder);
     await ConfigDiagnostics.testPhotoConfig(config.Media.Photo);
     await ConfigDiagnostics.testSearchConfig(config.Search, config);
@@ -481,8 +479,7 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testDatabase(Config.Database);
     } catch (ex) {
-      const err: Error = ex;
-      Logger.warn(LOG_TAG, '[SQL error]', err.toString());
+      Logger.warn(LOG_TAG, '[SQL error]', String(ex));
       Logger.error(
         LOG_TAG,
         'Error during initializing SQL DB, check DB connection and settings'
@@ -493,12 +490,11 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testSharp();
     } catch (ex) {
-      const err: Error = ex;
 
       Logger.warn(
         LOG_TAG,
         '[Thumbnail hardware acceleration] module error: ',
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG,
@@ -512,31 +508,28 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testTempFolder(Config.Media.tempFolder);
     } catch (ex) {
-      const err: Error = ex;
-      NotificationManager.error('Thumbnail folder error', err.toString());
-      Logger.error(LOG_TAG, 'Thumbnail folder error', err.toString());
+      NotificationManager.error('Thumbnail folder error', String(ex));
+      Logger.error(LOG_TAG, 'Thumbnail folder error', String(ex));
     }
 
     try {
       await ConfigDiagnostics.testLogConfig(Config.Server.Log);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Log file setting is invalid or not writable; logging only to the console. ' + ConfigDiagnostics.adjustConfigWarn;
-      NotificationManager.warning(errorText, err.toString());
-      Logger.warn(LOG_TAG, errorText, err.toString());
+      NotificationManager.warning(errorText, String(ex));
+      Logger.warn(LOG_TAG, errorText, String(ex));
     }
 
     try {
       await ConfigDiagnostics.testVideoConfig(Config.Media.Video, Config);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Video support error, switching off..' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG,errorText,
-        err.toString()
+        String(ex)
       );
       Config.Media.Video.enabled = false;
     }
@@ -547,14 +540,13 @@ export class ConfigDiagnostics {
         Config
       );
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Meta file support error, switching off gpx..' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       Config.MetaFile.gpx = false;
     }
@@ -562,14 +554,13 @@ export class ConfigDiagnostics {
     try {
        ConfigDiagnostics.testAlbumsConfig(Config.Album, Config);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Albums support error, switching off..' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       Config.Album.enabled = false;
     }
@@ -577,31 +568,28 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testImageFolder(Config.Media.folder);
     } catch (ex) {
-      const err: Error = ex;
-      NotificationManager.error('Images folder error', err.toString());
-      Logger.error(LOG_TAG, 'Images folder error', err.toString());
+      NotificationManager.error('Images folder error', String(ex));
+      Logger.error(LOG_TAG, 'Images folder error', String(ex));
     }
     try {
       await ConfigDiagnostics.testPhotoConfig(
         Config.Media.Photo
       );
     } catch (ex) {
-      const err: Error = ex;
-      NotificationManager.error('Thumbnail settings error', err.toString());
-      Logger.error(LOG_TAG, 'Thumbnail settings error', err.toString());
+      NotificationManager.error('Thumbnail settings error', String(ex));
+      Logger.error(LOG_TAG, 'Thumbnail settings error', String(ex));
     }
 
     try {
       await ConfigDiagnostics.testSearchConfig(Config.Search, Config);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Search is not supported with these settings. Disabling temporally. ' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       Config.Search.enabled = false;
     }
@@ -609,14 +597,13 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testAlbumCoverConfig(Config.AlbumCover);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Cover settings are not valid, resetting search query' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       Config.AlbumCover.SearchQuery = {
         type: SearchQueryTypes.any_text,
@@ -627,14 +614,13 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testNavBarConfig(Config.Gallery.NavBar);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Some NavBar links are not valid, they are hidden until you fix them. ' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       ConfigDiagnostics.removeInvalidNavigationLinks(Config.Gallery.NavBar);
     }
@@ -642,14 +628,13 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testFacesConfig(Config.Faces, Config);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Faces are not supported with these settings. Disabling temporally. ' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       Config.Faces.enabled = false;
     }
@@ -657,14 +642,13 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testTasksConfig(Config.Jobs, Config);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Some Tasks are not supported with these settings. Disabling temporally. ' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       Config.Faces.enabled = false;
     }
@@ -672,14 +656,13 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testSharingConfig(Config.Sharing, Config);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Sharing is not supported with these settings. Disabling temporally. ' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       Config.Sharing.enabled = false;
     }
@@ -690,16 +673,15 @@ export class ConfigDiagnostics {
         Config
       );
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Random Media is not supported with these settings. Disabling temporally.. ' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(
         errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG,
         errorText,
-        err.toString()
+        String(ex)
       );
       Config.Sharing.enabled = false;
     }
@@ -707,16 +689,15 @@ export class ConfigDiagnostics {
     try {
       await ConfigDiagnostics.testMapConfig(Config.Map);
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Maps is not supported with these settings. Using open street maps temporally. ' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(
         errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG,
         errorText,
-        err.toString()
+        String(ex)
       );
       Config.Map.mapProvider = MapProviders.OpenStreetMap;
     }
@@ -727,14 +708,13 @@ export class ConfigDiagnostics {
         Config.Jobs,
       );
     } catch (ex) {
-      const err: Error = ex;
       const errorText = 'Jobs error. Resetting config to default for now to let the app start up. ' + ConfigDiagnostics.adjustConfigWarn;
       NotificationManager.warning(errorText,
-        err.toString()
+        String(ex)
       );
       Logger.warn(
         LOG_TAG, errorText,
-        err.toString()
+        String(ex)
       );
       const pc = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
       Config.Jobs.scheduled = pc.Jobs.scheduled;

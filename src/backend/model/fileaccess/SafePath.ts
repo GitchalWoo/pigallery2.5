@@ -1,5 +1,6 @@
-import * as path from 'path';
-import {promises as fs, realpathSync} from 'fs';
+import * as path from 'node:path';
+import {promises as fs, realpathSync} from 'node:fs';
+import {getErrorCode} from '../../../common/entities/Error';
 
 export class SafePath {
   /**
@@ -69,7 +70,7 @@ export class SafePath {
         await fs.lstat(current);
         break;
       } catch (err) {
-        if (err.code !== 'ENOENT' || current === base) {
+        if (getErrorCode(err) !== 'ENOENT' || current === base) {
           throw err;
         }
         current = path.dirname(current);

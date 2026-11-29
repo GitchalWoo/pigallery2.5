@@ -1,15 +1,16 @@
 import {NextFunction, Request, Response} from 'express';
-import {CreateSharingDTO, PublicSharingDTO, UpdateSharingDTO} from '../../common/entities/SharingDTO';
+import {CreateSharingDTO, UpdateSharingDTO} from '../../common/entities/SharingDTO';
 import {ObjectManagers} from '../model/ObjectManagers';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {Config} from '../../common/config/private/Config';
 import {QueryParams} from '../../common/QueryParams';
-import * as path from 'path';
+import * as path from 'node:path';
 import {UserRoles} from '../../common/entities/UserDTO';
 import {DirectorySearch, SearchQueryDTO, SearchQueryTypes, TextSearchQueryMatchTypes} from '../../common/entities/SearchQueryDTO';
-import * as crypto from 'crypto';
+import * as crypto from 'node:crypto';
 import {SharingEntity} from '../model/database/enitites/SharingEntity';
 import {UserEntity} from '../model/database/enitites/UserEntity';
+import {RequestSession} from './RequestSession';
 
 export class SharingMWs {
   private static exactDirectoryQuery(directoryName: string): DirectorySearch {
@@ -18,7 +19,7 @@ export class SharingMWs {
       value: directoryName,
       matchType: TextSearchQueryMatchTypes.exact_match,
       negate: false
-    } as DirectorySearch;
+    };
   }
 
   public static async getSharing(
@@ -68,7 +69,7 @@ export class SharingMWs {
         {
           sharingKey: sharing.sharingKey,
           passwordProtected: Config.Sharing.passwordRequired || (typeof sharing.password === 'string' && sharing.password !== '')
-        } as PublicSharingDTO;
+        };
 
       return next();
     } catch (err) {
@@ -92,15 +93,12 @@ export class SharingMWs {
       if (Config.Sharing.enabled === false) {
         return next();
       }
-      if (
-        typeof req.body === 'undefined' ||
-        typeof req.body.createSharing === 'undefined'
-      ) {
+      const createSharing = (req.body as { createSharing?: CreateSharingDTO } | undefined)?.createSharing;
+      if (typeof createSharing === 'undefined') {
         return next(
           new ErrorDTO(ErrorCodes.INPUT_ERROR, 'createSharing filed is missing')
         );
       }
-      const createSharing: CreateSharingDTO = req.body.createSharing;
 
       if (Config.Sharing.passwordRequired && !createSharing.password) {
 
@@ -109,7 +107,7 @@ export class SharingMWs {
         );
       }
 
-      let sharingKey: string = null;
+      let sharingKey: string | null = null;
       const MAX_RETRIES = 10;
       for (let i = 0; i < MAX_RETRIES; i++) {
         const candidateKey = SharingMWs.generateKey(Config.Sharing.sharingKeyLength);
@@ -135,12 +133,11 @@ export class SharingMWs {
       const directoryQuery = createSharing.directoryQuery ||
         (!searchQuery ? SharingMWs.exactDirectoryQuery(directoryName) : null);
 
-      const sharing: SharingEntity = {
-        id: null,
+      const sharing: Omit<SharingEntity, 'id'> = {
         sharingKey,
         searchQuery,
         directoryQuery,
-        password: createSharing.password,
+        password: createSharing.password ?? null,
         preventDownload: createSharing.preventDownload === true,
         defaultSearchView: null,
         defaultDirectoryView: null,
@@ -194,16 +191,14 @@ export class SharingMWs {
       if (Config.Sharing.enabled === false) {
         return next();
       }
-      if (
-        typeof req.body === 'undefined' ||
-        typeof req.body.updateSharing === 'undefined'
-      ) {
+      const updateSharing = (req.body as { updateSharing?: CreateSharingDTO } | undefined)?.updateSharing;
+      if (typeof updateSharing === 'undefined') {
         return next(
           new ErrorDTO(ErrorCodes.INPUT_ERROR, 'updateSharing filed is missing')
         );
       }
-      const updateSharing: CreateSharingDTO = req.body.updateSharing;
-      if (!Number.isInteger(updateSharing?.id) || updateSharing.id < 1 || updateSharing.id > 0xffffffff) {
+      const sharingId = updateSharing?.id;
+      if (sharingId === undefined || !Number.isInteger(sharingId) || sharingId < 1 || sharingId > 0xffffffff) {
         res.status(400);
         return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid sharing ID'));
       }
@@ -215,7 +210,7 @@ export class SharingMWs {
         (!searchQuery ? SharingMWs.exactDirectoryQuery(directoryName) : null);
 
       const sharing: UpdateSharingDTO = {
-        id: updateSharing.id,
+        id: sharingId,
         searchQuery,
         directoryQuery,
         sharingKey: '',
@@ -250,7 +245,7 @@ export class SharingMWs {
       }
 
 
-      const forceUpdate = req.session.context.user.role >= UserRoles.Admin;
+      const forceUpdate = RequestSession.getContext(req).user.role >= UserRoles.Admin;
       req.resultPipe =
         await ObjectManagers.getInstance().SharingManager.updateSharing(
           sharing,
@@ -288,9 +283,9 @@ export class SharingMWs {
       const sharingKey: string = req.params['sharingKey'] as string;
 
       // Check if user has the right to delete sharing.
-      if (req.session.context?.user.role < UserRoles.Admin) {
+      if (RequestSession.getContext(req).user.role < UserRoles.Admin) {
         const s = await ObjectManagers.getInstance().SharingManager.findOne(sharingKey);
-        if (s.creator.id !== req.session.context?.user.id) {
+        if (!s || s.creator.id !== req.session.context?.user.id) {
           return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED, 'Can\'t delete sharing.'));
         }
       }
@@ -346,8 +341,8 @@ export class SharingMWs {
       if (!req.resultPipe) {
         return next();
       }
-      const query: SearchQueryDTO = req.resultPipe as any;
-      if (req.session.context?.user.role >= UserRoles.Admin) {
+      const query = req.resultPipe as SearchQueryDTO;
+      if (RequestSession.getContext(req).user.role >= UserRoles.Admin) {
         req.resultPipe =
           await ObjectManagers.getInstance().SharingManager.listAllForQuery(query);
       } else {

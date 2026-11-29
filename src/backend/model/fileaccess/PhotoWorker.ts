@@ -1,9 +1,9 @@
 const sharp = require('sharp') as typeof import('sharp');
 import {Metadata, Sharp, SharpOptions} from 'sharp';
 import {Logger} from '../../Logger';
-import {FFmpegCommand, FfprobeData, FFmpegFactory} from '../FFmpegFactory';
-import {promises as fsp} from 'fs';
-import * as path from 'path';
+import {FFmpegCommand, FFmpegFactory} from '../FFmpegFactory';
+import {promises as fsp} from 'node:fs';
+import * as path from 'node:path';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore
 import * as exifr from 'exifr';
@@ -14,7 +14,7 @@ const RAW_EXTENSIONS = new Set(['.cr2', '.cr3', '.arw', '.nef', '.nrw', '.orf', 
 sharp.cache(false);
 
 export class PhotoWorker {
-  private static videoRenderer: (input: MediaRendererInput) => Promise<void> = null;
+  private static videoRenderer: ((input: MediaRendererInput) => Promise<void>) | null = null;
 
   public static render(input: SvgRendererInput | MediaRendererInput): Promise<void> {
     if (input.type === ThumbnailSourceType.Photo) {
@@ -23,7 +23,7 @@ export class PhotoWorker {
     if (input.type === ThumbnailSourceType.Video) {
       return this.renderFromVideo(input as MediaRendererInput);
     }
-    throw new Error('Unsupported media type to render thumbnail:' + input.type);
+    throw new Error('Unsupported media type to render thumbnail:' + String(input.type));
   }
 
   public static renderFromImage(input: SvgRendererInput | MediaRendererInput, dryRun = false): Promise<void> {
@@ -80,9 +80,10 @@ export class VideoRendererFactory {
       return new Promise((resolve, reject): void => {
         Logger.silly('[FFmpeg] rendering thumbnail: ' + input.mediaPath);
 
-        ffmpeg(input.mediaPath).ffprobe((err: Error, data: FfprobeData): void => {
-          if (!!err || data === null) {
-            return reject('[FFmpeg] ' + err.toString());
+        ffmpeg(input.mediaPath).ffprobe().then(data => {
+          const outPath = input.outPath;
+          if (!outPath) {
+            return reject(new Error('[FFmpeg] No output path for the video thumbnail: ' + input.mediaPath));
           }
 
           let width = null;
@@ -95,11 +96,11 @@ export class VideoRendererFactory {
             }
           }
           if (!width || !height || isNaN(width) || isNaN(height)) {
-            return reject(`[FFmpeg] Can not read video dimension. Found: ${width}x${height}`);
+            return reject(new Error(`[FFmpeg] Can not read video dimension. Found: ${width}x${height}`));
           }
           const command: FFmpegCommand = ffmpeg(input.mediaPath);
-          const fileName = path.basename(input.outPath);
-          const folder = path.dirname(input.outPath);
+          const fileName = path.basename(outPath);
+          const folder = path.dirname(outPath);
           let executedCmd = '';
           command
             .on('start', (cmd: string): void => {
@@ -108,8 +109,8 @@ export class VideoRendererFactory {
             .on('end', (): void => {
               resolve();
             })
-            .on('error', (e: any): void => {
-              reject('[FFmpeg] ' + e.toString() + ' executed: ' + executedCmd);
+            .on('error', (e: unknown): void => {
+              reject(new Error('[FFmpeg] ' + String(e) + ' executed: ' + executedCmd, {cause: e}));
             })
             .outputOptions(['-qscale:v 50']);
           if (input.makeSquare === false) {
@@ -131,7 +132,7 @@ export class VideoRendererFactory {
               folder,
             });
           }
-        });
+        }).catch((err: unknown) => reject(new Error('[FFmpeg] ' + String(err), {cause: err})));
       });
     };
   }
@@ -211,7 +212,7 @@ export class ImageRendererFactory {
         await handle.close();
       } catch (closeErr) {
         if (primaryError) {
-          Logger.warn('[ImageRendererFactory] Failed to close handle after error: ' + closeErr);
+          Logger.warn('[ImageRendererFactory] Failed to close handle after error: ' + String(closeErr));
         } else {
           // only a close error without an earlier error is thrown, the earlier error wins otherwise
           // eslint-disable-next-line no-unsafe-finally
@@ -266,20 +267,24 @@ export class ImageRendererFactory {
   }
 
   public static async getRawPreview(filePath: string): Promise<RawPreviewResult | null> {
-    let parsed: any = null;
+    interface RawExif {
+      ifd0?: Record<string, unknown>;
+      tiff?: Record<string, unknown>;
+    }
+    let parsed: RawExif | null = null;
     let containerOrientation: number | undefined = undefined;
     try {
-      parsed = await exifr.parse(filePath, {tiff: true, mergeOutput: false, translateValues: false});
-      const rawOri = parsed?.ifd0?.Orientation ?? parsed?.tiff?.Orientation;
+      parsed = await exifr.parse(filePath, {tiff: true, mergeOutput: false, translateValues: false}) as RawExif;
+      const rawOri = parsed?.ifd0?.['Orientation'] ?? parsed?.tiff?.['Orientation'];
       if (typeof rawOri === 'number' && Number.isInteger(rawOri) && rawOri >= 1 && rawOri <= 8) {
         containerOrientation = rawOri;
       }
     } catch (e) {
-      Logger.debug('[ImageRendererFactory] exifr.parse failed: ' + e);
+      Logger.debug('[ImageRendererFactory] exifr.parse failed: ' + String(e));
     }
 
     // Candidate 1: Strip offsets / counts
-    const stripRange = ImageRendererFactory.parseSafeRange(parsed?.ifd0?.StripOffsets, parsed?.ifd0?.StripByteCounts);
+    const stripRange = ImageRendererFactory.parseSafeRange(parsed?.ifd0?.['StripOffsets'], parsed?.ifd0?.['StripByteCounts']);
     if (stripRange) {
       try {
         const buf = await ImageRendererFactory.readByteRange(filePath, stripRange.offset, stripRange.length);
@@ -295,12 +300,12 @@ export class ImageRendererFactory {
           };
         }
       } catch (e) {
-        Logger.debug('[ImageRendererFactory] Strip preview candidate failed: ' + e);
+        Logger.debug('[ImageRendererFactory] Strip preview candidate failed: ' + String(e));
       }
     }
 
     // Candidate 2: Thumbnail offset / length
-    const thumbRange = ImageRendererFactory.parseSafeRange(parsed?.ifd0?.ThumbnailOffset, parsed?.ifd0?.ThumbnailLength);
+    const thumbRange = ImageRendererFactory.parseSafeRange(parsed?.ifd0?.['ThumbnailOffset'], parsed?.ifd0?.['ThumbnailLength']);
     if (thumbRange) {
       try {
         const buf = await ImageRendererFactory.readByteRange(filePath, thumbRange.offset, thumbRange.length);
@@ -316,7 +321,7 @@ export class ImageRendererFactory {
           };
         }
       } catch (e) {
-        Logger.debug('[ImageRendererFactory] Thumbnail offset candidate failed: ' + e);
+        Logger.debug('[ImageRendererFactory] Thumbnail offset candidate failed: ' + String(e));
       }
     }
 
@@ -338,7 +343,7 @@ export class ImageRendererFactory {
         }
       }
     } catch (e) {
-      Logger.debug('[ImageRendererFactory] exifr.thumbnail candidate failed: ' + e);
+      Logger.debug('[ImageRendererFactory] exifr.thumbnail candidate failed: ' + String(e));
     }
 
     return null;
@@ -352,9 +357,9 @@ export class ImageRendererFactory {
   @ExtensionDecorator(e => e.gallery.ImageRenderer.render)
   public static async render(input: MediaRendererInput | SvgRendererInput, dryRun = false): Promise<void> {
 
-    let image: Sharp;
+    let image: Sharp | undefined = undefined;
     let previewResult: RawPreviewResult | null = null;
-    let previewExtractError: Error | null = null;
+    let previewExtractError: unknown = null;
 
     if ((input as MediaRendererInput).mediaPath) {
       const mediaPath = (input as MediaRendererInput).mediaPath;
@@ -376,9 +381,9 @@ export class ImageRendererFactory {
             });
             image = ImageRendererFactory.applyOrientation(image, previewResult.orientation);
           }
-        } catch (e: any) {
+        } catch (e) {
           previewExtractError = e;
-          Logger.debug('[SharpRenderer] Failed to extract raw preview: ' + e);
+          Logger.debug('[SharpRenderer] Failed to extract raw preview: ' + String(e));
         }
       }
       if (!image) {
@@ -459,18 +464,22 @@ export class ImageRendererFactory {
         smartSubsample: (input as MediaRendererInput).smartSubsample
       });
     } else {
-      if ((input as SvgRendererInput).svgString) {
-        processedImg = image.png({effort: 6, quality: input.quality});
+      if (!(input as SvgRendererInput).svgString) {
+        throw new Error('Nothing to render: neither mediaPath nor svgString is set');
       }
+      processedImg = image.png({effort: 6, quality: input.quality});
     }
     // do not save to file
     if (dryRun) {
       await processedImg.toFormat('webp').toBuffer();
       return;
     }
+    if (!input.outPath) {
+      throw new Error('No output path to render to');
+    }
     try {
       await processedImg.toFile(input.outPath);
-    } catch (err: any) {
+    } catch (err) {
       if (previewExtractError) {
         Logger.error('[SharpRenderer] Error rendering photo with raw preview extraction failure:', previewExtractError);
       }

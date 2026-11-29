@@ -19,13 +19,13 @@ import { FileDTOToRelativePathPipe } from '../../../pipes/FileDTOToRelativePathP
 ]
 })
 export class GalleryBlogComponent implements OnChanges {
-  @Input() open: boolean;
+  @Input() open!: boolean;
   /**
    * Blog is inserted to the top (when date is null) and to all date groups, when date is set
    */
-  @Input() date: Date;
+  @Input() date!: Date;
   @Output() openChange = new EventEmitter<boolean>();
-  mkObservable: Observable<GroupedMarkdown[]>;
+  mkObservable!: Observable<GroupedMarkdown[]>; // set by ngOnChanges()
 
   constructor(public blogService: BlogService) {
   }

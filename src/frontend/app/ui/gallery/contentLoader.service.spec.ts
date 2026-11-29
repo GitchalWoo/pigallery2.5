@@ -10,15 +10,15 @@ import {QueryParams} from '../../../../common/QueryParams';
 describe('ContentLoaderService', () => {
   const wrapper: PackedContentWrapper = {
     directory: {
-      id: 1, name: 'photos', path: '', lastModified: 1, lastScanned: 2, parent: null,
+      id: 1, name: 'photos', path: '', lastModified: 1, lastScanned: 2, parent: null!,
       cache: {mediaCount: 0}, media: [], directories: [], metaFile: [],
     },
     searchResult: null,
     map: {faces: [], keywords: [], lens: [], camera: [], directories: []},
   };
   const deferred = () => {
-    let resolve: (value: unknown) => void;
-    let reject: (reason: unknown) => void;
+    let resolve!: (value: unknown) => void;
+    let reject!: (reason: unknown) => void;
     const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
     return {promise, resolve, reject};
   };
@@ -116,7 +116,7 @@ describe('ContentLoaderService', () => {
     const {service, getJson} = setup();
     const query = {type: SearchQueryTypes.any_text};
     const response = (keywords?: string[]): PackedContentWrapper => {
-      const directory = {...wrapper.directory, cache: {mediaCount: 1}};
+      const directory = {...wrapper.directory!, cache: {mediaCount: 1}};
       const media: PhotoDTO = {
         id: 7, name: 'one.jpg', directory,
         metadata: {size: {width: 10, height: 10}, fileSize: 7, creationDate: 1, ...(keywords && {keywords})},
@@ -127,7 +127,7 @@ describe('ContentLoaderService', () => {
     };
     const currentPhoto = (): PhotoDTO => {
       const content = service.content.value;
-      return (content.directory ?? content.searchResult).media[0] as PhotoDTO;
+      return (content.directory ?? content.searchResult)!.media![0] as PhotoDTO;
     };
     getJson.mockResolvedValueOnce(response(['favorite'])).mockResolvedValueOnce(response());
     if (kind === 'directory') {
@@ -166,8 +166,8 @@ describe('ContentLoaderService', () => {
     getJson.mockResolvedValue({notModified: true});
     await service.loadDirectory('photos');
     expect(getJson).toHaveBeenLastCalledWith('/gallery/content/photos', {
-      [QueryParams.gallery.knownLastModified]: wrapper.directory.lastModified,
-      [QueryParams.gallery.knownLastScanned]: wrapper.directory.lastScanned,
+      [QueryParams.gallery.knownLastModified]: wrapper.directory!.lastModified,
+      [QueryParams.gallery.knownLastScanned]: wrapper.directory!.lastScanned,
     });
     expect(service.content.value.directory?.contentAvailable).toBe(false);
     service.ngOnDestroy();

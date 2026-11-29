@@ -12,8 +12,8 @@ import { GalleryDirectoryComponent } from './directory/directory.gallery.compone
     imports: [GalleryDirectoryComponent]
 })
 export class DirectoriesComponent implements OnChanges {
-  @Input() directories: SubDirectoryDTO[];
-  size: number;
+  @Input() directories!: SubDirectoryDTO[];
+  size!: number; // set by updateSize(), which ngOnChanges() calls
   isDesktop: boolean;
 
   constructor(

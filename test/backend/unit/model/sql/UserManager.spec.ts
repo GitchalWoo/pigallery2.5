@@ -41,7 +41,7 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
       await expect(manager.updateSettings(testUser.id, {newPassword: 'changed'}, UserRoles.Admin)).to.be.rejectedWith(Error);
       await expect(manager.deleteUser(testUser.id, UserRoles.Admin)).to.be.rejectedWith(Error);
       const user = await manager.findOne({name: testUser.name, password: testUser.password});
-      expect(user.role).to.equal(UserRoles.Developer);
+      expect(user!.role).to.equal(UserRoles.Developer);
     });
 
     describe('findOne', () => {
@@ -51,7 +51,7 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
 
         const u = await um.findOne({name: 'test',password: 'testp'});
         expect(u).to.not.be.null;
-        expect(u.name).to.eql('test');
+        expect(u!.name).to.eql('test');
       });
       it('should return when passwords is not set', async () => {
         // Create a basic user with no queries
@@ -59,7 +59,7 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
 
         const u = await um.findOne({name: 'test'});
         expect(u).to.not.be.null;
-        expect(u.name).to.eql('test');
+        expect(u!.name).to.eql('test');
       });
 
       it('should return null when passwords is  empty string', async () => {
@@ -98,11 +98,11 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
 
       it('should reject changing a user without an id', async () => {
         const um = new UserManager();
-        await expect(um.deleteUser(undefined)).to.be.rejectedWith(Error);
+        await expect(um.deleteUser(undefined!)).to.be.rejectedWith(Error);
         await expect(um.deleteUser(NaN)).to.be.rejectedWith(Error);
-        await expect(um.changeRole(undefined, UserRoles.Guest)).to.be.rejectedWith(Error);
-        await expect(um.unlinkOidc(undefined, UserRoles.Developer)).to.be.rejectedWith(Error);
-        await expect(um.updateSettings(undefined, {newPassword: 'x'})).to.be.rejectedWith(Error);
+        await expect(um.changeRole(undefined!, UserRoles.Guest)).to.be.rejectedWith(Error);
+        await expect(um.unlinkOidc(undefined!, UserRoles.Developer)).to.be.rejectedWith(Error);
+        await expect(um.updateSettings(undefined!, {newPassword: 'x'})).to.be.rejectedWith(Error);
 
         const users = (await um.find({})).sort((a, b) => a.id - b.id);
         expect(users.map(u => ({name: u.name, role: u.role, oidcSubject: u.oidcSubject}))).to.deep.equal([

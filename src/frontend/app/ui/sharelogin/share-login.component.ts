@@ -1,6 +1,6 @@
 import {Component, ElementRef, type OnInit, ChangeDetectionStrategy, ViewChild} from '@angular/core';
 import {AuthenticationService} from '../../model/network/authentication.service';
-import {ErrorCodes} from '../../../../common/entities/Error';
+import {ErrorCodes, getErrorCode} from '../../../../common/entities/Error';
 import {Config} from '../../../../common/config/public/Config';
 import {NavigationService} from '../../model/navigation.service';
 import {ShareService} from '../gallery/share.service';
@@ -24,8 +24,8 @@ import { NgIconComponent } from '@ng-icons/core';
 ]
 })
 export class ShareLoginComponent implements OnInit {
-  @ViewChild('passwordInput') passwordInput: ElementRef<HTMLInputElement>;
-  password: string;
+  @ViewChild('passwordInput') passwordInput!: ElementRef<HTMLInputElement>;
+  password = '';
   loginError = false;
   // any other failure than a wrong password (e.g. the server refused the request)
   loginFailed = false;
@@ -56,7 +56,7 @@ export class ShareLoginComponent implements OnInit {
       await this.authService.shareLogin(this.password);
     } catch (error) {
       if (
-          (error && error.code === ErrorCodes.CREDENTIAL_NOT_FOUND) ||
+          (getErrorCode(error) === ErrorCodes.CREDENTIAL_NOT_FOUND) ||
           error === 'Unauthorized'
       ) {
         if (await this.shareService.reloadPublicSharing()) {

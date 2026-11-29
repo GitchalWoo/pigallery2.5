@@ -8,7 +8,7 @@ import {NotificationType} from '../../../common/entities/NotificationDTO';
 
 describe('NotificationService', () => {
   const setUp = (getJson = vi.fn()) => {
-    const user = new BehaviorSubject<UserDTO>(null);
+    const user = new BehaviorSubject<UserDTO>(null!);
     const info = vi.fn();
     const service = new NotificationService(
       {info} as unknown as ToastrService,
@@ -26,8 +26,8 @@ describe('NotificationService', () => {
       {getJson} as unknown as NetworkService,
       {user, isAuthenticated: () => true} as unknown as AuthenticationService
     );
-    expect(() => user.next(undefined)).not.toThrow();
-    expect(() => user.next(null)).not.toThrow();
+    expect(() => user.next(undefined!)).not.toThrow();
+    expect(() => user.next(null!)).not.toThrow();
     user.next({id: 1, name: 'admin', role: UserRoles.Admin});
     expect(getJson).toHaveBeenCalledOnce();
   });
@@ -42,7 +42,7 @@ describe('NotificationService', () => {
   });
 
   it('publishes the total once server notifications arrive, including grouped repeats', async () => {
-    let complete: (notifications: unknown) => void;
+    let complete!: (notifications: unknown) => void;
     const pending = new Promise(resolve => { complete = resolve; });
     const {service, user, info} = setUp(vi.fn().mockReturnValue(pending));
     const counts: number[] = [];
@@ -63,7 +63,7 @@ describe('NotificationService', () => {
     const getJson = vi.fn().mockResolvedValue([
       {type: NotificationType.warning, message: 'Images folder error', details: 'Error: Folder missing. Check the settings.'},
     ]);
-    const user = new BehaviorSubject<UserDTO>(null);
+    const user = new BehaviorSubject<UserDTO>(null!);
     const warning = vi.fn();
     const service = new NotificationService(
       {warning} as unknown as ToastrService,
@@ -77,7 +77,7 @@ describe('NotificationService', () => {
 
   it('keeps a notification without details in the scrollable toast body', async () => {
     const getJson = vi.fn().mockResolvedValue([{type: NotificationType.info, message: 'Index ready'}]);
-    const user = new BehaviorSubject<UserDTO>(null);
+    const user = new BehaviorSubject<UserDTO>(null!);
     const info = vi.fn();
     const service = new NotificationService(
       {info} as unknown as ToastrService,

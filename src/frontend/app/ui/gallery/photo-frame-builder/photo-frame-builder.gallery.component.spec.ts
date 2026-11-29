@@ -7,7 +7,7 @@ describe('PhotoFrameBuilderGalleryComponent', () => {
   it.each([true, false])('includes the explicit loop setting %s in photo-frame links', loop => {
     const route = {queryParams: of({})} as ActivatedRoute;
     const router = {url: '/gallery/Family?ls=' + String(!loop)} as Router;
-    const component = new PhotoFrameBuilderGalleryComponent(null, null, route, router, null, null);
+    const component = new PhotoFrameBuilderGalleryComponent(null!, null!, route, router, null!, null!);
     component.loopSlideshow = loop;
 
     component.onOptionsChange();

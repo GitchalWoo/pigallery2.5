@@ -46,9 +46,9 @@ export class GallerySearchComponent implements OnDestroy {
     key: SearchQueryTypes;
   }[];
   public saveSearchName = '';
-  private searchModalRef: BsModalRef;
-  private readonly subscription: Subscription = null;
-  private saveSearchModalRef: BsModalRef;
+  private searchModalRef: BsModalRef | null = null;
+  private readonly subscription: Subscription | null = null;
+  private saveSearchModalRef: BsModalRef | null = null;
 
   constructor(
     private searchQueryParserService: SearchQueryParserService,
@@ -76,7 +76,7 @@ export class GallerySearchComponent implements OnDestroy {
   get CanCreateAlbum(): boolean {
     return (
       Config.Album.enabled &&
-      this.authenticationService.user.getValue().role >= UserRoles.Admin
+      (this.authenticationService.user.getValue()?.role ?? 0) >= UserRoles.Admin
     );
   }
 
@@ -98,7 +98,7 @@ export class GallerySearchComponent implements OnDestroy {
   }
 
   public hideSearchModal(): void {
-    this.searchModalRef.hide();
+    this.searchModalRef?.hide();
     this.searchModalRef = null;
   }
 
@@ -110,7 +110,7 @@ export class GallerySearchComponent implements OnDestroy {
   }
 
   public hideSaveSearchModal(): void {
-    this.saveSearchModalRef.hide();
+    this.saveSearchModalRef?.hide();
     this.saveSearchModalRef = null;
   }
 

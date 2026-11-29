@@ -1,4 +1,6 @@
 import {Injectable} from '@angular/core';
+import {errorMessage} from '../../../../../../../common/entities/Error';
+import type {IMediaRequestBodyData} from '../../../../../../../common/entities/extension/IClientUIConfig';
 import {BehaviorSubject} from 'rxjs';
 import {GridMedia} from '../../GridMedia';
 import {type IClientMediaButtonConfigWithBaseApiPath} from '../photo.grid.gallery.component';
@@ -18,7 +20,7 @@ export interface MediaButtonModalData {
 })
 export class MediaButtonModalService {
   private modalData$ = new BehaviorSubject<MediaButtonModalData | null>(null);
-  private savedModalValues: Record<string, string | number | boolean> = {};
+  private savedModalValues: Record<string, string | number | boolean | null | undefined> = {};
 
   constructor(
     private notificationService: NotificationService,
@@ -43,10 +45,7 @@ export class MediaButtonModalService {
     this.modalData$.next(null);
   }
 
-  async executeButtonAction(button: IClientMediaButtonConfigWithBaseApiPath, media: GridMedia, formData?: {
-    fields?: Record<string, any>,
-    customFields?: Record<string, any>
-  }): Promise<void> {
+  async executeButtonAction(button: IClientMediaButtonConfigWithBaseApiPath, media: GridMedia, formData?: IMediaRequestBodyData): Promise<void> {
     try {
       if (!button.apiPath) {
         return; // this is a fake button, nothing to call
@@ -68,7 +67,7 @@ export class MediaButtonModalService {
 
     } catch (error) {
       // Show error notification
-      this.notificationService.error($localize`Action failed:` + (error.message || error));
+      this.notificationService.error($localize`Action failed:` + errorMessage(error));
       console.error('Media button action failed:', error);
     }
 
@@ -86,11 +85,11 @@ export class MediaButtonModalService {
 
   }
 
-  getValue(id: string): string | number | boolean {
+  getValue(id: string): string | number | boolean | null | undefined {
     return this.savedModalValues[id];
   }
 
-  setValue(id: string, value: string | number | boolean): void {
+  setValue(id: string, value: string | number | boolean | null | undefined): void {
     this.savedModalValues[id] = value;
   }
 }

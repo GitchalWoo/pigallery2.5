@@ -176,7 +176,7 @@ export class GalleryRouter {
           req.params['size'] = String(Math.max(...Config.Media.Photo.thumbnailSizes));
           return generatePreview(req, res, next);
         }
-        next();
+        return next();
       },
       ServerTimingMWs.addServerTiming,
       RenderingMWs.renderFile

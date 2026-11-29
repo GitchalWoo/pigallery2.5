@@ -294,12 +294,12 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
 
       expect(cbReq.session.oidc).to.be.undefined;
       expect(mockOidc.lastTokenRequestBody).to.be.an('object');
-      expect(mockOidc.lastTokenRequestBody?.grant_type).to.equal('authorization_code');
-      expect(mockOidc.lastTokenRequestBody?.code).to.equal('mock-code-alice');
-      expect(mockOidc.lastTokenRequestBody?.redirect_uri).to.equal(Config.Users.oidc.redirectUri);
-      expect(mockOidc.lastTokenRequestBody?.client_id).to.equal('test-client-id');
-      expect(mockOidc.lastTokenRequestBody?.client_secret).to.equal('test-client-secret');
-      expect(mockOidc.lastTokenRequestBody?.code_verifier).to.be.a('string').and.not.empty;
+      expect(mockOidc.lastTokenRequestBody?.['grant_type']).to.equal('authorization_code');
+      expect(mockOidc.lastTokenRequestBody?.['code']).to.equal('mock-code-alice');
+      expect(mockOidc.lastTokenRequestBody?.['redirect_uri']).to.equal(Config.Users.oidc.redirectUri);
+      expect(mockOidc.lastTokenRequestBody?.['client_id']).to.equal('test-client-id');
+      expect(mockOidc.lastTokenRequestBody?.['client_secret']).to.equal('test-client-secret');
+      expect(mockOidc.lastTokenRequestBody?.['code_verifier']).to.be.a('string').and.not.empty;
       expect(user.name).to.equal('alice_existing');
       expect(user.role).to.equal(UserRoles.User);
     });
@@ -356,7 +356,7 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
       // Verify user was persisted in database
       const dbUser = await ObjectManagers.getInstance().UserManager.findOne({name: 'new_guest_user'});
       expect(dbUser).to.be.an('object');
-      expect(dbUser.role).to.equal(UserRoles.Guest);
+      expect(dbUser!.role).to.equal(UserRoles.Guest);
     });
 
     it('should allow login when email matches allowedDomains case-insensitively', async () => {
@@ -483,7 +483,7 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
           await expectDenied(ErrorCodes.NOT_AUTHORISED);
           Config.Users.oidc.strictSecurity = true;
         }
-        expect((await manager.findOne({id: account.id})).oidcSubject).to.equal(null);
+        expect((await manager.findOne({id: account.id}))!.oidcSubject).to.equal(null);
       }
     });
 
@@ -495,7 +495,7 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
       } as UserDTO);
       mockOidc.setClaims({sub: 'common-sub', preferred_username: account.name});
       await expectDenied(ErrorCodes.GENERAL_ERROR);
-      expect((await manager.findOne({id: account.id})).oidcIssuer).to.equal('https://issuer.example');
+      expect((await manager.findOne({id: account.id}))!.oidcIssuer).to.equal('https://issuer.example');
     });
   });
 });

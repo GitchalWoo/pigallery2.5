@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+
 import {LoginCredential} from '../../../common/entities/LoginCredential';
 import {SessionContext} from '../../model/SessionContext';
 import {DirectoryAccessTypes} from '../../model/DirectoryAccess';
@@ -18,10 +18,10 @@ declare global {
       session: {
         context?: SessionContext;
         rememberMe?: boolean;
-        expires: number;
+        expires?: number;
         csrfSecret?: string;
         // see SessionManager.getSessionStamp
-        stamp?: string;
+        stamp?: string | null;
         oidc?: {
           state: string;
           verifier: string;
@@ -30,7 +30,7 @@ declare global {
     }
 
     interface Response {
-      tpl?: Record<string, any>;
+      tpl?: Record<string, unknown>;
     }
 
   }

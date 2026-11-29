@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-empty-function, @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-empty-function */
 if (typeof window !== 'undefined') {
   if (!window.matchMedia) {
     window.matchMedia = (query: string) => ({
@@ -10,7 +10,7 @@ if (typeof window !== 'undefined') {
       addEventListener: () => {},
       removeEventListener: () => {},
       dispatchEvent: () => false,
-    }) as any;
+    });
   }
 
   if (typeof HTMLCanvasElement !== 'undefined') {
@@ -22,7 +22,7 @@ if (typeof window !== 'undefined') {
       lineWidth: 0,
       strokeStyle: '',
       lineCap: '',
-    })) as any;
+    })) as unknown as HTMLCanvasElement['getContext'];
   }
 }
 

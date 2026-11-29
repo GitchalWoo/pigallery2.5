@@ -1,7 +1,7 @@
 import {Config} from '../../../common/config/private/Config';
 import {Request} from 'express';
 import * as client from 'openid-client';
-import * as crypto from 'crypto';
+import * as crypto from 'node:crypto';
 import {IsNull, LessThanOrEqual} from 'typeorm';
 import {UserDTO, UserRoles} from '../../../common/entities/UserDTO';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
@@ -30,7 +30,7 @@ export class OIDCAuthService {
     req.session.oidc = {
       state,
       verifier
-    } as any;
+    };
     const authUrl = client.buildAuthorizationUrl(config, {
       redirect_uri: Config.Users.oidc.redirectUri,
       scope: Config.Users.oidc.scopes.join(' '),
@@ -48,7 +48,7 @@ export class OIDCAuthService {
   public static async getUserFromAuthenticationResponse(req: Request): Promise<UserDTO> {
     const storedOidc = req.session.oidc;
     const params = req.query; // code, state
-    if (!storedOidc?.state || params.state !== storedOidc?.state) {
+    if (!storedOidc?.state || params['state'] !== storedOidc?.state) {
       throw new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Invalid OIDC state');
     }
     const config = await this.getConfig();
@@ -86,7 +86,7 @@ export class OIDCAuthService {
     const emailClaim = Config.Users.oidc.emailClaim || 'email';
     let preferredUserName = this.profileClaim(claims[usernameClaim]);
     let email = this.profileClaim(claims[emailClaim]);
-    let emailVerified = claims.email_verified;
+    let emailVerified = claims['email_verified'];
     if ((!preferredUserName || !email) && tokens.access_token && config.serverMetadata().userinfo_endpoint) {
       try {
         const userInfo = await client.fetchUserInfo(config, tokens.access_token, subject);
@@ -134,7 +134,7 @@ export class OIDCAuthService {
       if (existingUserByName) {
         // AUD2 sets the upper bound for name-based linking in both modes.
         const maxRole = strict ? Math.min(Config.Users.oidc.strictLinkMaxRole, UserRoles.User) : UserRoles.User;
-        if (existingUserByName.role > maxRole) {
+        if (Number(existingUserByName.role) > maxRole) {
           throw new ErrorDTO(
             ErrorCodes.NOT_AUTHORISED,
             'The user role does not allow automatic OIDC linking.'
@@ -157,8 +157,7 @@ export class OIDCAuthService {
         ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
       } else if (Config.Users.oidc.autoCreateUser) {
         const rnd = crypto.randomBytes(16).toString('hex');
-        const newUser: UserDTO = {
-          id: null as any,
+        const newUser: Omit<UserDTO, 'id'> = {
           name: matchedName,
           password: await PasswordHelper.cryptPasswordAsync(rnd),
           role: Config.Users.oidc.autoCreateUserRole ?? UserRoles.Guest,
@@ -174,7 +173,7 @@ export class OIDCAuthService {
     }
 
     // cleanup
-    delete (req.session as any).oidc;
+    delete req.session.oidc;
     return user;
   }
 
