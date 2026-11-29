@@ -1,5 +1,7 @@
 # Handover: G1–G5 guardrail packs (one PR)
 
+**Done in #82.** Kept for the record; the results and the differences from this plan are in the PR and in Fork-Packs.md.
+
 Written 2026-11-29 for the agent that implements the G packs. The scope and the decisions are in [Fork-Packs.md](Fork-Packs.md), section 8 (packs) and section 1 (decisions, including the ideas that were skipped). Read both, and [AGENTS.md](../../AGENTS.md), before starting. This file only adds the starting state and the order of work.
 
 ## Goal

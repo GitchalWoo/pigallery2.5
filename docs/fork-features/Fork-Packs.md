@@ -47,11 +47,11 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | Pack | Topic | Size | Depends on | Security review |
 | --- | --- | --- | --- | --- |
 | S0 | Strict TypeScript and type-aware lint, as upstream (done, #81) | L | — | — |
-| G1 | Lint and CI guardrails | XS | S0 | — |
-| G2 | Agent permissions, verify scripts, shorter AGENTS.md | S | G1 | Agent permissions |
-| G3 | Timeouts on outbound requests | XS | — | Resource limits |
-| G4 | `knip` audit of dependencies and fork-owned code | S | — | — |
-| G5 | ESLint 10 | XS | G1 | — |
+| G1 | Lint and CI guardrails (done, #82) | XS | S0 | — |
+| G2 | Agent permissions, verify scripts, shorter AGENTS.md (done, #82) | S | G1 | Agent permissions |
+| G3 | Timeouts on outbound requests (done, #82) | XS | — | Resource limits |
+| G4 | `knip` audit of dependencies and fork-owned code (done, #82) | S | — | — |
+| G5 | ESLint 10 (done, #82) | XS | G1 | — |
 | UX1 | Grid size menu on the Timeline | S–M | S0, G1–G5 | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
@@ -68,7 +68,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-S0 is done (#81). Suggested order: **G1–G5 (one PR)** → UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81) and G1–G5 (#82) are done. Suggested order: UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 still comes before any other feature work.
@@ -301,7 +301,15 @@ Tests: a build check that no two languages share a chunk name with different con
 
 From the assessment of 2026-11-29 (decisions in section 1). The aim is that an agent finds its mistakes locally, before a PR, and cannot make a check pass by weakening it without saying so.
 
-### G1 — Lint and CI guardrails (XS)
+### G1 — Lint and CI guardrails (XS, done, #82)
+
+**Done (#82).** Differences from the plan, all recorded in the PR:
+- The boundary forbids only `common/config/private/Config` (the loader) and `typeconfig/node`. `PrivateConfig`/`WebConfig` stay allowed for the settings pages.
+- `prefer-style-binding` was added for `ngStyle`.
+- `rm -rf` is an **ask** rule: a deny cannot exempt the scratchpad.
+- G3 uses a 60 s **idle** timeout for extension downloads, so a slow but steady download is not cut off.
+- G4 removed `@types/adm-zip` and found no fork-owned dead code; the upstream dead code is listed in #82.
+- G5 is adapted from `3a1b7258` (#1277, see the G5 section).
 
 Branch `fork/g-guardrails` (one PR for G1–G5, one commit per pack), right after S0.
 
@@ -315,7 +323,7 @@ Branch `fork/g-guardrails` (one PR for G1–G5, one commit per pack), right afte
 
 Gates: `ng lint` with 0 errors, `npm run build-en`, the spec `tsc`, Vitest, and a CI run on the PR. Update the ESLint note in AGENTS.md.
 
-### G2 — Agent permissions, verify scripts, shorter AGENTS.md (S)
+### G2 — Agent permissions, verify scripts, shorter AGENTS.md (S, done, #82)
 
 Same branch, after G1.
 
@@ -328,7 +336,7 @@ Same branch, after G1.
 
 Gates: `npm run verify` passes on a clean checkout; the scripts are covered by `scripts/test/` where they contain logic.
 
-### G3 — Timeouts on outbound requests (XS, resource limits)
+### G3 — Timeouts on outbound requests (XS, resource limits, done, #82)
 
 Same branch, after G2.
 
@@ -337,7 +345,7 @@ Same branch, after G2.
 - Check the OIDC discovery and token requests (`openid-client` 6) and the map/geocoding requests, if any; set a timeout where none applies.
 - Tests: Mocha with a local server that never answers (the request fails after the timeout, the server keeps working).
 
-### G4 — `knip` audit (S)
+### G4 — `knip` audit (S, done, #82)
 
 Same branch, after G3. It does not depend on the other packs, so it can be dropped from the PR. A one-off audit, not a CI gate (decision in section 1).
 
@@ -345,7 +353,7 @@ Same branch, after G3. It does not depend on the other packs, so it can be dropp
 - Remove unused `package.json` dependencies and unused fork-owned files and exports. Files that came from upstream keep their dead code unless upstream removes it too; list it in the PR instead.
 - Do not commit a `knip` config unless the result is clean enough to run in CI without exceptions.
 
-### G5 — ESLint 10 (XS)
+### G5 — ESLint 10 (XS, done, #82)
 
 Same branch, last commit. Moved here from S1b (decision in section 1). Adapted from upstream `3a1b7258` (#1277, merged with #1278), which also fixes duplicate extension names in `ExtensionManager`. This section first named `d08f1559` (#1296), which has no ESLint part; it stays wholly in S1b (corrected 2026-11-29).
 
