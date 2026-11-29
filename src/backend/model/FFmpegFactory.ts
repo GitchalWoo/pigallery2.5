@@ -366,8 +366,8 @@ export class FFmpegFactory {
     if (this.ffmpegPath) {
       return this.ffmpegPath;
     }
-    if (process.env.FFMPEG_PATH) {
-      return process.env.FFMPEG_PATH;
+    if (process.env['FFMPEG_PATH']) {
+      return process.env['FFMPEG_PATH'];
     }
     try {
       const p = require('ffmpeg-static');
@@ -384,8 +384,8 @@ export class FFmpegFactory {
     if (this.ffprobePath) {
       return this.ffprobePath;
     }
-    if (process.env.FFPROBE_PATH) {
-      return process.env.FFPROBE_PATH;
+    if (process.env['FFPROBE_PATH']) {
+      return process.env['FFPROBE_PATH'];
     }
     try {
       const p = require('ffprobe-static');
@@ -485,8 +485,8 @@ export class FFmpegFactory {
           stream.height = parseInt('' + stream.height, 10);
         }
         let rot: any = stream.side_data_list?.find((sd: any) => sd.rotation !== undefined)?.rotation;
-        if (rot === undefined && stream.tags?.rotate !== undefined) {
-          rot = parseInt(stream.tags.rotate, 10);
+        if (rot === undefined && stream.tags?.['rotate'] !== undefined) {
+          rot = parseInt(stream.tags['rotate'], 10);
         }
         if (rot !== undefined && !isNaN(rot)) {
           stream.rotation = rot;

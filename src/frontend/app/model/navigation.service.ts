@@ -165,7 +165,7 @@ export class NavigationService {
     await this.shareService.wait();
     if (this.shareService.isSharing()) {
       const queryParams = this.isLoginPage() ? {...this.router.parseUrl(this.router.url).queryParams} : {};
-      delete queryParams.sk;
+      delete queryParams['sk'];
       return this.router.navigate(['/share', this.shareService.getSharingKey()], {queryParams, replaceUrl: this.isLoginPage()});
     }
     return this.router.navigate(this.defaultPage());
@@ -298,11 +298,11 @@ export class NavigationService {
     const url = this.router.parseUrl(from);
     const key = this.shareService.getSharingKey();
     if (from.startsWith('/share/') ||
-      (url.queryParams.sk === key && key && /^\/(?:gallery|search)(?:[/?]|$)/.test(from))) {
+      (url.queryParams['sk'] === key && key && /^\/(?:gallery|search)(?:[/?]|$)/.test(from))) {
       return from;
     }
     const queryParams = {...url.queryParams};
-    delete queryParams.sk;
+    delete queryParams['sk'];
     return this.router.serializeUrl(this.router.createUrlTree(['/share', key], {queryParams}));
   }
 

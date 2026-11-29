@@ -9,7 +9,7 @@ import {NotificationManager} from '../../../../src/backend/model/NotifocationMan
 import {type NotificationDTO, NotificationType} from '../../../../src/common/entities/NotificationDTO';
 import {DBTestHelper} from '../../DBTestHelper';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 
 DBTestHelper.describe()('NotificationRouter', (database) => {
   const member: UserDTO = {id: undefined, name: 'member', password: 'test-member-password', role: UserRoles.User};

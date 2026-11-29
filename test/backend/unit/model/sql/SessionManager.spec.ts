@@ -698,9 +698,9 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
     });
 
     it('should change the day key at both the UTC and the server-local midnight', () => {
-      const originalTZ = process.env.TZ;
+      const originalTZ = process.env['TZ'];
       // UTC-4 in June: the UTC date changes at 20:00 local time, the local date 4 hours later
-      process.env.TZ = 'America/New_York';
+      process.env['TZ'] = 'America/New_York';
       try {
         mock.timers.enable({apis: ['Date'], now: new Date('2026-06-10T23:30:00Z')});
         const evening = SessionManager.getDayKey();
@@ -715,9 +715,9 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         expect(afterLocalMidnight).to.not.equal(afterUTCMidnight);
       } finally {
         if (originalTZ === undefined) {
-          delete process.env.TZ;
+          delete process.env['TZ'];
         } else {
-          process.env.TZ = originalTZ;
+          process.env['TZ'] = originalTZ;
         }
       }
     });

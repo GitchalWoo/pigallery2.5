@@ -55,7 +55,7 @@ export class SettingsMWs {
         const protectedAccounts = (users: typeof original.Users.enforcedUsers) =>
           users.filter(user => user.role > ownRole)
             .map(user => ConfigClassBuilder.attachPrivateInterface(user).toJSON())
-            .sort((a, b) => a.name.localeCompare(b.name));
+            .sort((a, b) => a['name'].localeCompare(b['name']));
         if (!isDeepStrictEqual(protectedAccounts(original.Users.enforcedUsers), protectedAccounts(transformer.Users.enforcedUsers))) {
           throw new Error('Cannot change enforced users above your own role.');
         }

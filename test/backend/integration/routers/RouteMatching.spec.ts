@@ -11,7 +11,7 @@ import {default as chaiHttp, request} from 'chai-http';
 import {SearchQueryTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {UserRoles} from '../../../../src/common/entities/UserDTO';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 chai.should();
 chai.use(chaiHttp);
 

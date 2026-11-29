@@ -148,7 +148,7 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes.activePhoto) {
+    if (changes['activePhoto']) {
       this.facesShown = false;
       this.gestures?.resetTap();
     }
@@ -231,7 +231,7 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     }
     if (event.tapCount === 1) {
       if (event.pointerType === 'touch') {
-        const face = event.faceLink?.dataset.face;
+        const face = event.faceLink?.dataset['face'];
         if (this.searchEnabled && face !== undefined && (this.facesShown || this.lightboxService.facesAlwaysOn)) {
           this.openFaceSearch(face);
         } else {

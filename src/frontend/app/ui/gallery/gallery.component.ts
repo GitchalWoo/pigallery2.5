@@ -95,7 +95,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
   public isUploadOver = false;
   private expiryCheckedFor: {key: string; expires: number} = null;
   private $counter: Observable<number>;
-  private subscription: Record<string, Subscription> = {
+  private subscription: Record<'content' | 'route' | 'timer' | 'sorting', Subscription | null> = {
     content: null,
     route: null,
     timer: null,

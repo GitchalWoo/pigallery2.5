@@ -23,15 +23,15 @@ function parseDate(value: unknown): number | null {
 }
 
 function parsePageOptions(req: Request): TimelinePageOptions | null {
-  const limitParam = req.query.limit;
+  const limitParam = req.query['limit'];
   const limit = limitParam === undefined ? 100 : parseInteger(limitParam);
   if (limit === null || limit < 1 || limit > 200) {
     return null;
   }
 
-  const fromParam = req.query.from;
-  const afterParam = req.query.after;
-  const beforeParam = req.query.before;
+  const fromParam = req.query['from'];
+  const afterParam = req.query['after'];
+  const beforeParam = req.query['before'];
   const hasFrom = fromParam !== undefined;
   const hasAfter = afterParam !== undefined;
   const hasBefore = beforeParam !== undefined;
@@ -40,7 +40,7 @@ function parsePageOptions(req: Request): TimelinePageOptions | null {
   }
 
   const options: TimelinePageOptions = {limit};
-  const sinceParam = req.query.since;
+  const sinceParam = req.query['since'];
   if (sinceParam !== undefined) {
     const since = parseDate(sinceParam);
     if (since === null) {

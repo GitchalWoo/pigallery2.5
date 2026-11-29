@@ -48,7 +48,7 @@ export class OIDCAuthService {
   public static async getUserFromAuthenticationResponse(req: Request): Promise<UserDTO> {
     const storedOidc = req.session.oidc;
     const params = req.query; // code, state
-    if (!storedOidc?.state || params.state !== storedOidc?.state) {
+    if (!storedOidc?.state || params['state'] !== storedOidc?.state) {
       throw new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Invalid OIDC state');
     }
     const config = await this.getConfig();
@@ -86,7 +86,7 @@ export class OIDCAuthService {
     const emailClaim = Config.Users.oidc.emailClaim || 'email';
     let preferredUserName = this.profileClaim(claims[usernameClaim]);
     let email = this.profileClaim(claims[emailClaim]);
-    let emailVerified = claims.email_verified;
+    let emailVerified = claims['email_verified'];
     if ((!preferredUserName || !email) && tokens.access_token && config.serverMetadata().userinfo_endpoint) {
       try {
         const userInfo = await client.fetchUserInfo(config, tokens.access_token, subject);

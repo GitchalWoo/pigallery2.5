@@ -55,7 +55,7 @@ export class UserMWs {
   ): Promise<void> {
     if (
       typeof req.params === 'undefined' ||
-      typeof req.params.id === 'undefined'
+      typeof req.params['id'] === 'undefined'
     ) {
       return next();
     }
@@ -63,7 +63,7 @@ export class UserMWs {
     try {
       // the sessions of the deleted user end on their next request (see AuthenticationMWs.authenticate)
       await ObjectManagers.getInstance().UserManager.deleteUser(
-        parseInt(req.params.id as string, 10), req.session.context.user.role
+        parseInt(req.params['id'] as string, 10), req.session.context.user.role
       );
       return next();
     } catch (err) {
@@ -78,7 +78,7 @@ export class UserMWs {
   ): Promise<void> {
     if (
       typeof req.params === 'undefined' ||
-      typeof req.params.id === 'undefined' ||
+      typeof req.params['id'] === 'undefined' ||
       typeof req.body === 'undefined' ||
       typeof req.body.newRole === 'undefined'
     ) {
@@ -91,7 +91,7 @@ export class UserMWs {
     }
     try {
       await ObjectManagers.getInstance().UserManager.changeRole(
-        parseInt(req.params.id as string, 10),
+        parseInt(req.params['id'] as string, 10),
         role, req.session.context.user.role
       );
       return next();
@@ -107,7 +107,7 @@ export class UserMWs {
   ): Promise<void> {
     if (
       typeof req.params === 'undefined' ||
-      typeof req.params.id === 'undefined' ||
+      typeof req.params['id'] === 'undefined' ||
       typeof req.body === 'undefined' ||
       typeof req.body.settings === 'undefined'
     ) {
@@ -116,7 +116,7 @@ export class UserMWs {
 
     try {
       const updatedUser = await ObjectManagers.getInstance().UserManager.updateSettings(
-        parseInt(req.params.id as string, 10),
+        parseInt(req.params['id'] as string, 10),
         req.body.settings, req.session.context.user.role
       );
       if (req.session?.context?.user?.id === updatedUser.id) {
@@ -131,7 +131,7 @@ export class UserMWs {
 
   public static async unlinkOidc(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      await ObjectManagers.getInstance().UserManager.unlinkOidc(Number(req.params.id), req.session.context.user.role);
+      await ObjectManagers.getInstance().UserManager.unlinkOidc(Number(req.params['id']), req.session.context.user.role);
       return next();
     } catch (err) {
       return next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Could not unlink OIDC identity', err));

@@ -175,7 +175,7 @@ export class SQLConnection {
     if (admins.length === 0 && devs.length === 0) {
       const a = new UserEntity();
       a.name = 'admin';
-      const isTestEnv = process.env.NODE_ENV === 'test';
+      const isTestEnv = process.env['NODE_ENV'] === 'test';
       const adminPassword = isTestEnv ? 'admin' : crypto.randomBytes(12).toString('base64url');
       if (!isTestEnv) {
         Logger.warn(LOG_TAG, '=======================================================');

@@ -106,7 +106,7 @@ export class PublicRouter {
     const addTPl = (req: Request, res: Response, next: NextFunction) => {
       res.tpl = {};
       const user = res.locals.pageUser;
-      res.tpl.user = user ? {
+      res.tpl['user'] = user ? {
         id: user.id,
         name: user.name,
         role: user.role,
@@ -123,13 +123,13 @@ export class PublicRouter {
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#039;');
-      res.tpl.Config = confCopy;
-      res.tpl.baseHref = Config.Server.getAppUrl();
-      res.tpl.customHTMLHead = Config.Server.customHTMLHead;
+      res.tpl['Config'] = confCopy;
+      res.tpl['baseHref'] = Config.Server.getAppUrl();
+      res.tpl['customHTMLHead'] = Config.Server.customHTMLHead;
       const selectedTheme = Config.Gallery.Themes.availableThemes.find(th => th.name === Config.Gallery.Themes.selectedTheme)?.theme ?? (Config.Gallery.Themes.selectedTheme === 'prism' ? PRISM_THEME : '');
-      res.tpl.usedTheme = Config.Gallery.Themes.enabled ? selectedTheme : '';
+      res.tpl['usedTheme'] = Config.Gallery.Themes.enabled ? selectedTheme : '';
 
-      res.tpl.UIExtensionConfigs = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
+      res.tpl['UIExtensionConfigs'] = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
 
       return CSRFProtection.issueToken(req, res, next);
     };
@@ -354,7 +354,7 @@ export class PublicRouter {
         let stat: Stats;
         try {
           const base = path.join(ProjectPath.FrontendFolder, req.localePath, subDir);
-          file = await SafePath.resolveExisting(base, req.params.file as string);
+          file = await SafePath.resolveExisting(base, req.params['file'] as string);
           stat = await fs.stat(file);
         } catch (err) {
           if (err.code === 'ENOENT' || err.code === 'ENOTDIR') {
@@ -399,7 +399,7 @@ export class PublicRouter {
         if (isApiPath(req.path)) {
           return next('route');
         }
-        const rest = req.params.rest;
+        const rest = req.params['rest'];
         const page = Array.isArray(rest) ? rest.join('/') : rest || '';
         if (/^assets(?:\/|$)/i.test(page) || path.posix.extname(page)) {
           return res.sendStatus(404);

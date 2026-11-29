@@ -147,9 +147,9 @@ describe('Typeorm integration', () => {
       const [migrated, concurrent] = await Promise.all([SQLConnection.getConnection(), SQLConnection.getConnection()]);
       expect(concurrent).to.equal(migrated);
       const after = await snapshot(migrated);
-      expect(after.version_entity[0].version).to.equal(DataStructureVersion);
-      after.version_entity[0].version = 43;
-      for (const row of after.user_entity) {
+      expect(after['version_entity'][0]['version']).to.equal(DataStructureVersion);
+      after['version_entity'][0]['version'] = 43;
+      for (const row of after['user_entity']) {
         for (const column of missingColumns) {
           expect(row[column]).to.equal(null);
           delete row[column];
@@ -387,11 +387,11 @@ describe('Typeorm integration', () => {
   });
 
   it('AUD8: should generate random admin bootstrap credentials when not in test mode', async () => {
-    const originalEnv = process.env.NODE_ENV;
+    const originalEnv = process.env['NODE_ENV'];
     const originalWarn = Config.Users.suppressDefUserWarn;
     const originalAuth = Config.Users.authenticationRequired;
     try {
-      process.env.NODE_ENV = 'production';
+      process.env['NODE_ENV'] = 'production';
       Config.Users.suppressDefUserWarn = false;
       Config.Users.authenticationRequired = true;
 
@@ -419,7 +419,7 @@ describe('Typeorm integration', () => {
       expect(login.body.error).to.equal(null);
       expect(login.body.result).to.include({name: 'admin', role: UserRoles.Admin});
     } finally {
-      process.env.NODE_ENV = originalEnv;
+      process.env['NODE_ENV'] = originalEnv;
       Config.Users.suppressDefUserWarn = originalWarn;
       Config.Users.authenticationRequired = originalAuth;
     }

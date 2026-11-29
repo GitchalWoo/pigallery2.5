@@ -294,12 +294,12 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
 
       expect(cbReq.session.oidc).to.be.undefined;
       expect(mockOidc.lastTokenRequestBody).to.be.an('object');
-      expect(mockOidc.lastTokenRequestBody?.grant_type).to.equal('authorization_code');
-      expect(mockOidc.lastTokenRequestBody?.code).to.equal('mock-code-alice');
-      expect(mockOidc.lastTokenRequestBody?.redirect_uri).to.equal(Config.Users.oidc.redirectUri);
-      expect(mockOidc.lastTokenRequestBody?.client_id).to.equal('test-client-id');
-      expect(mockOidc.lastTokenRequestBody?.client_secret).to.equal('test-client-secret');
-      expect(mockOidc.lastTokenRequestBody?.code_verifier).to.be.a('string').and.not.empty;
+      expect(mockOidc.lastTokenRequestBody?.['grant_type']).to.equal('authorization_code');
+      expect(mockOidc.lastTokenRequestBody?.['code']).to.equal('mock-code-alice');
+      expect(mockOidc.lastTokenRequestBody?.['redirect_uri']).to.equal(Config.Users.oidc.redirectUri);
+      expect(mockOidc.lastTokenRequestBody?.['client_id']).to.equal('test-client-id');
+      expect(mockOidc.lastTokenRequestBody?.['client_secret']).to.equal('test-client-secret');
+      expect(mockOidc.lastTokenRequestBody?.['code_verifier']).to.be.a('string').and.not.empty;
       expect(user.name).to.equal('alice_existing');
       expect(user.role).to.equal(UserRoles.User);
     });

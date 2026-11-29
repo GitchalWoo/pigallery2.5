@@ -232,7 +232,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
 
       st.shouldHide = shouldHide(st);
       st.onChange = this.onOptionChange;
-      st.rootConfig = parent?.value;
+      st['rootConfig'] = parent?.value;
       if (typeof st.value !== 'undefined') {
         st.original = Utils.clone(st.value);
       }
@@ -361,11 +361,11 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
   }
 
   protected isExtension(c: ConfigState): boolean {
-    return (c?.value?.__propPath as any).substring(0, (c?.value?.__propPath as any).lastIndexOf('.')) == 'Extensions.extensions';
+    return (c?.value?.['__propPath'] as any).substring(0, (c?.value?.['__propPath'] as any).lastIndexOf('.')) == 'Extensions.extensions';
   }
 
   protected async removeExtension(c: ConfigState): Promise<void> {
-    const extensionPath = c.value.__state['path'].value;
+    const extensionPath = c.value['__state']['path'].value;
     try {
       this.inProgress = true;
       await this.extensionService.deleteExtension(extensionPath);
@@ -384,7 +384,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
 
 
   protected async reloadExtension(c: ConfigState): Promise<void> {
-    const extensionPath = c.value.__state['path'].value;
+    const extensionPath = c.value['__state']['path'].value;
     try {
       this.inProgress = true;
       await this.extensionService.reloadExtension(extensionPath);

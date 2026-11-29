@@ -18,7 +18,7 @@ import * as fs from 'node:fs';
 import {mock} from 'node:test';
 import {Logger} from '../../../../src/backend/Logger';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 chai.should();
 chai.use(chaiHttp);
 
