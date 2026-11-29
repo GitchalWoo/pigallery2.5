@@ -474,6 +474,14 @@ future runs must recreate their harnesses.
       - Cypress E2E specs: 7/7 specs pass (18 passing, 0 failing, 12 intentionally pending documentation tests), including upload, gallery infobar/lightbox, and password-protected sharing.
       - Frontend specs type check: 0 errors; backend compile: 0 errors.
 
+### S0 – Strict TypeScript and type-aware lint
+
+S0 enables `strict`, `noImplicitReturns`, `noImplicitOverride` and `noPropertyAccessFromIndexSignature` in `tsconfig.base.json`. This covers the backend, Angular app and specs, Cypress and the extension interface. Backend and shared application code use type-aware ESLint with `projectService`. Application code enforces `no-explicit-any` with the upstream exemption for specs and test fixtures.
+
+The port uses the fork’s existing Express routes, database migrations, RxJS services and Angular change detection. Compiler findings prompted separate fixes for missing sharing deletions, client-only extension buttons, malformed metadata and empty file-task queues. The 8086 test deployment continues to use the read-only media mount.
+
+Verification on 2026-11-29 covered the English build, strict TypeScript checks for the backend, frontend, specs and Cypress, the extension package build, and lint with zero errors. Mocha passed 1,918 tests across SQLite and MariaDB, Vitest passed 657 tests, and Cypress passed 56 tests across 10 specs.
+
 ## Risks
 
 | Risk | Mitigation | Status |
