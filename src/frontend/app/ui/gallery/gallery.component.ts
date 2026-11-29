@@ -11,6 +11,7 @@ import {interval, Observable, Subscription} from 'rxjs';
 import {PageHelper} from '../../model/page.helper';
 import {type PhotoDTO} from '../../../../common/entities/PhotoDTO';
 import {QueryParams} from '../../../../common/QueryParams';
+import {GalleryNavigatorService} from './navigator/navigator.service';
 import {GallerySortingService, type GroupedDirectoryContent} from './navigator/sorting.service';
 import {FilterService} from './filter/filter.service';
 import {PiTitleService} from '../../model/pi-title.service';
@@ -120,7 +121,10 @@ export class GalleryComponent implements OnInit, OnDestroy {
     private queryService: QueryService,
     private lightboxService: LightboxService,
     private searchQueryParser: SearchQueryParserService,
+    navigatorService: GalleryNavigatorService,
   ) {
+    // back from the Timeline: the folder or search has its own grid size
+    navigatorService.showContent();
     this.mapEnabled = Config.Map.enabled;
     PageHelper.showScrollY('gallery');
   }

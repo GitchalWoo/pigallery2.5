@@ -14,6 +14,9 @@ import {type ContentWrapperWithError} from '../../../../../common/entities/Conte
 import {GroupByTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
 import {SearchQueryTypes, type TextSearch, TextSearchQueryMatchTypes} from '../../../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
+import {By} from '@angular/platform-browser';
+import {GridSizes} from '../../../../../common/entities/GridSizes';
+import {GridSizeMenuComponent} from '../../utils/grid-size-menu/grid-size-menu.component';
 
 class MockAuthenticationService {
   canSearch() {
@@ -295,5 +298,37 @@ describe('GalleryNavigatorComponent sorting menu on a phone', () => {
     expect(frame).not.toHaveBeenCalled();
     component.onSortingMenuOpenChange(true);
     expect(el.style.marginRight).toBe('-48px');
+  });
+});
+
+describe('GalleryNavigatorComponent grid size menu', () => {
+  it('shows the shared grid size menu and saves a choice through the navigator service', async () => {
+    const navigator = {
+      girdSize: new BehaviorSubject(GridSizes.large),
+      isDefaultGridSize: () => false,
+      setGridSize: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      imports: [GalleryNavigatorComponent],
+      providers: [
+        {provide: AuthenticationService, useValue: {canSearch: () => true, isAuthenticated: () => true, user: new BehaviorSubject({role: UserRoles.Admin})}},
+        {provide: QueryService, useClass: MockQueryService},
+        {provide: ContentLoaderService, useClass: MockContentLoaderService},
+        {provide: FilterService, useClass: MockFilterService},
+        {provide: GallerySortingService, useClass: MockSortingService},
+        {provide: GalleryNavigatorService, useValue: navigator},
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GalleryNavigatorComponent);
+    fixture.detectChanges();
+
+    const menu = fixture.debugElement.query(By.directive(GridSizeMenuComponent));
+    expect(menu).toBeTruthy();
+    const instance = menu.componentInstance as GridSizeMenuComponent;
+    expect(instance.size()).toBe(GridSizes.large);
+    expect(instance.isDefault()).toBe(false);
+    instance.sizeChange.emit(GridSizes.small);
+    expect(navigator.setGridSize).toHaveBeenCalledWith(GridSizes.small);
   });
 });

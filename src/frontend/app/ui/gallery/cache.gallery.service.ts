@@ -229,39 +229,36 @@ export class GalleryCacheService {
     }
   }
 
-  removeGridSize(cw: ContentWrapperWithError): void {
+  /** The Timeline saves its grid size apart from the folders and searches (a folder key always has a '/'). */
+  public static readonly TIMELINE_GRID_SIZE = 'timeline';
+
+  private static gridSizeKey(view: ContentWrapperWithError | typeof GalleryCacheService.TIMELINE_GRID_SIZE): string {
     let key = GalleryCacheService.GRID_SIZE_PREFIX;
-    if (cw?.searchResult?.searchQuery) {
-      key += JSON.stringify(cw.searchResult.searchQuery);
+    if (view === GalleryCacheService.TIMELINE_GRID_SIZE) {
+      key += view;
+    } else if (view?.searchResult?.searchQuery) {
+      key += JSON.stringify(view.searchResult.searchQuery);
     } else {
-      key += cw?.directory?.path + '/' + cw?.directory?.name;
+      key += view?.directory?.path + '/' + view?.directory?.name;
     }
-    localStorage.removeItem(key);
+    return key;
   }
 
-  getGridSize(cw: ContentWrapperWithError): GridSizes | null {
-    let key = GalleryCacheService.GRID_SIZE_PREFIX;
-    if (cw?.searchResult?.searchQuery) {
-      key += JSON.stringify(cw.searchResult.searchQuery);
-    } else {
-      key += cw?.directory?.path + '/' + cw?.directory?.name;
-    }
-    const tmp = localStorage.getItem(key);
+  removeGridSize(view: ContentWrapperWithError | typeof GalleryCacheService.TIMELINE_GRID_SIZE): void {
+    localStorage.removeItem(GalleryCacheService.gridSizeKey(view));
+  }
+
+  getGridSize(view: ContentWrapperWithError | typeof GalleryCacheService.TIMELINE_GRID_SIZE): GridSizes | null {
+    const tmp = localStorage.getItem(GalleryCacheService.gridSizeKey(view));
     if (tmp != null) {
       return parseInt(tmp);
     }
     return null;
   }
 
-  setGridSize(cw: ContentWrapperWithError, gs: GridSizes) {
+  setGridSize(view: ContentWrapperWithError | typeof GalleryCacheService.TIMELINE_GRID_SIZE, gs: GridSizes) {
     try {
-      let key = GalleryCacheService.GRID_SIZE_PREFIX;
-      if (cw?.searchResult?.searchQuery) {
-        key += JSON.stringify(cw.searchResult.searchQuery);
-      } else {
-        key += cw?.directory?.path + '/' + cw?.directory?.name;
-      }
-      localStorage.setItem(key, gs.toString());
+      localStorage.setItem(GalleryCacheService.gridSizeKey(view), gs.toString());
     } catch (e) {
       this.reset();
       console.error(e);

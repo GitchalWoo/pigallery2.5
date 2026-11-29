@@ -53,8 +53,8 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | G3 | Timeouts on outbound requests (done, #82) | XS | — | Resource limits |
 | G4 | `knip` audit of dependencies and fork-owned code (done, #82) | S | — | — |
 | G5 | ESLint 10 (done, #82) | XS | G1 | — |
-| G6 | `knip` CI gate, parallel CI jobs (#83) | S | G4 | — |
-| UX1 | Grid size menu on the Timeline | S–M | S0, G1–G5 | — |
+| G6 | `knip` CI gate, parallel CI jobs (done, #83) | S | G4 | — |
+| UX1 | Grid size menu on the Timeline (done) | S–M | S0, G1–G5 | — |
 | U1 | Search query builder Add icon; icon names built at runtime | S | — | — |
 | U2 | Translations from upstream's `.xlf` files | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
@@ -70,7 +70,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
 
-S0 (#81) and G1–G5 (#82) are done. Suggested order: UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83) and UX1 are done. Suggested order: U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 can go any time (its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 still comes before any other feature work.
@@ -281,6 +281,8 @@ Today the menu is written inline in the gallery navigator ([navigator.gallery.co
 | Saved size | `GalleryNavigatorService` and `GalleryCacheService` | A Timeline key next to the folder and search keys (e.g. `GRID_SIZE:timeline`) and a way for the Timeline to read and set its size through the service, without writing the last folder's key. Returning to a folder or search must show that view's own size again; if the content stream does not emit again on return, restore the size when the gallery route is entered. |
 | Grid | `GalleryGridComponent.keepFirstVisibleMedia()` and the Timeline's `keepContentAnchor` | Check that a size change keeps the same photo on screen, also next to grey placeholder days and while the scrubber is in use. |
 | Labels | The existing `EnumTranslations` strings | None. U2 brings upstream's Polish (and other) translations of "Grid size" and the five sizes; check them in the Polish build. |
+
+**Done.** `GridSizeMenuComponent` (`app/ui/utils/grid-size-menu/`) is the dropdown of both bars; its `aria-labelledby` now names its own button (it named the sorting button). `GalleryNavigatorService.showTimeline()` (Timeline constructor) and `showContent()` (gallery page constructor) pick which saved size applies, and content updates are ignored while the Timeline is shown. `GalleryCacheService` builds every grid size key in one place, with `GRID_SIZE:timeline` for the Timeline. The Timeline bar ends where the photos end, left of the scrubber (`timeline-navbar-rail`); the Prism button size rule covers `.collection-navbar`. Checked with headless Cypress screenshots: Classic and Prism, 1280 and 390 px wide.
 
 Tests: Vitest for the menu component (render, active item, output), for the navigator still using it, and for the Timeline's saved size (default, saved, not written to a folder key). Cypress: change the size on the Timeline, open a folder and come back; each view keeps its own size, also after a reload. Gates: `ng lint` (template accessibility: the items stay buttons), `npm run build-en`, the Classic and Prism themes at phone and desktop width.
 

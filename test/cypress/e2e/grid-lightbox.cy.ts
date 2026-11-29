@@ -153,4 +153,48 @@ describe('Grid and lightbox navigation', () => {
     cy.get('app-gallery-grid-photo a').first().click();
     cy.location('search').should('match', /[?&]at=2026-\d{2}/).and('match', /[?&]p=/);
   });
+
+  it('keeps a grid size of its own on the Timeline, apart from the folders', () => {
+    cy.viewport(1200, 800);
+    cy.clearLocalStorage();
+    cy.request('/pgapi/gallery/content/');
+    cy.visit('/gallery/');
+    const galleryToggle = 'app-gallery-navbar #button-grid-size';
+    const timelineToggle = '.timeline-navbar #button-grid-size';
+    cy.get('app-gallery-grid-photo', {timeout: 15000}).should('exist');
+    cy.get(galleryToggle).should('have.class', 'btn-outline-secondary');
+
+    // the Timeline is not a default navbar link
+    cy.visit('/timeline');
+    cy.get('app-gallery-grid-photo', {timeout: 15000}).first().invoke('outerWidth').then(before => {
+      cy.get(timelineToggle).should('have.class', 'btn-outline-secondary').click();
+      cy.get('#grid-size-dropdown button[role="menuitem"]').should('have.length', 5).last().click();
+      cy.get(timelineToggle).should('have.class', 'btn-secondary');
+      cy.get('app-gallery-grid-photo').first().invoke('outerWidth').should('be.greaterThan', before as number);
+    });
+    // the menu stays left of the scrubber
+    cy.get('.timeline-scrubber').then(scrubber => {
+      cy.get(timelineToggle).should(toggle => {
+        expect(toggle[0].getBoundingClientRect().right).to.be.at.most(scrubber[0].getBoundingClientRect().left);
+      });
+    });
+    cy.window().then(win => {
+      expect(win.localStorage.getItem('GRID_SIZE:timeline')).to.equal('50');
+    });
+
+    // the folder keeps its own (default) size, and the Timeline's choice is not saved for it
+    cy.get('app-frame a.navbar-brand').click();
+    cy.location('pathname').should('match', /^\/gallery/);
+    cy.get(galleryToggle, {timeout: 15000}).should('have.class', 'btn-outline-secondary');
+    cy.window().then(win => {
+      expect(Object.keys(win.localStorage).filter(k => k.startsWith('GRID_SIZE:'))).to.deep.equal(['GRID_SIZE:timeline']);
+    });
+
+    cy.go('back');
+    cy.location('pathname').should('equal', '/timeline');
+    cy.get(timelineToggle).should('have.class', 'btn-secondary');
+    cy.reload();
+    cy.get(timelineToggle, {timeout: 15000}).should('have.class', 'btn-secondary');
+    cy.get('app-gallery-navbar').should('not.exist');
+  });
 });

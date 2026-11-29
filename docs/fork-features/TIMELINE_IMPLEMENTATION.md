@@ -44,6 +44,13 @@ photo app:
   `LightboxGrid.hasPrevious` / `loadPrevious()` load the day above the run, as
   `loadMore()` loads the day below.
 - Loaded days stay in memory for the session (Techdebt T10).
+- **Grid size (UX1).** The Timeline bar (the frame's `navbar-appendix`, as on
+  the Albums page) has the gallery's grid size menu (`GridSizeMenuComponent`).
+  The Timeline keeps its own size (`GRID_SIZE:timeline`):
+  `GalleryNavigatorService.showTimeline()` / `showContent()` switch between it
+  and the size of the loaded folder or search, so the Timeline never saves to
+  the last folder's key. A size change keeps the first photo on the screen
+  (`keepFirstVisibleMedia()`).
 
 ## Goal
 

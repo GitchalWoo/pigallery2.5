@@ -226,7 +226,7 @@ html[data-gallery-design="prism"] :is(app-gallery-navbar, app-faces-navbar, .col
 html[data-gallery-design="prism"] :is(app-gallery-navbar, app-faces-navbar, .collection-navbar) nav { gap: .5rem; }
 html[data-gallery-design="prism"] :is(app-gallery-navbar, app-faces-navbar, .collection-navbar) .breadcrumb { font-size: .85rem; }
 html[data-gallery-design="prism"] app-gallery-navbar .photos-count { color: var(--bs-secondary-color); font-size: .8rem; font-variant-numeric: tabular-nums; }
-html[data-gallery-design="prism"] app-gallery-navbar .btn-navigator { min-width: 2.5rem; min-height: 2.5rem; border-radius: .75rem; }
+html[data-gallery-design="prism"] :is(app-gallery-navbar, .collection-navbar) .btn-navigator { min-width: 2.5rem; min-height: 2.5rem; border-radius: .75rem; }
 html[data-gallery-design="prism"] app-gallery-navbar .divider { border-color: var(--pg-stroke); }
 
 
