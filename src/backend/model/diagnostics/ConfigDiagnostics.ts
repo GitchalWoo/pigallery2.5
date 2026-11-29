@@ -40,6 +40,29 @@ import {MediaRendererInput, PhotoWorker, ThumbnailSourceType} from '../fileacces
 
 const LOG_TAG = '[ConfigDiagnostics]';
 
+/**
+ * Startup retry for a MySQL/MariaDB server that is not reachable yet: 1 s, 2 s, 4 s, 8 s, then 10 s,
+ * waiting about a minute in total (9 attempts). This stays within the image HEALTHCHECK's 60 s start period.
+ */
+export const DATABASE_STARTUP_RETRY = {
+  initialDelayMs: 1000,
+  maxDelayMs: 10000,
+  maxTotalWaitMs: 60000,
+};
+
+// mysql2 and Node network error codes of a server that is starting, restarting or not up yet.
+const TRANSIENT_DATABASE_ERROR_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'PROTOCOL_CONNECTION_LOST',
+  'ER_SERVER_SHUTDOWN',
+]);
+
 export class ConfigDiagnostics {
   private static adjustConfigWarn = 'To fix it, edit the setting on this admin page, or edit config.json directly (or delete config.json to let the app recreate it with default values).';
 
@@ -77,6 +100,80 @@ export class ConfigDiagnostics {
           'Cannot read or write sqlite storage file: ' +
           SQLConnection.getSQLiteDB(databaseConfig)
         );
+      }
+    }
+  }
+
+  /**
+   * True for errors that a MySQL/MariaDB server still starting up (or not yet reachable) causes.
+   * A wrong password or a missing database is not one of them: retrying would only hide the mistake.
+   */
+  static isTransientDatabaseError(err: unknown): boolean {
+    const seen = new Set<unknown>();
+    const check = (e: unknown): boolean => {
+      if (typeof e !== 'object' || e === null || seen.has(e)) {
+        return false;
+      }
+      seen.add(e);
+      if ('code' in e && typeof e.code === 'string' && TRANSIENT_DATABASE_ERROR_CODES.has(e.code)) {
+        return true;
+      }
+      // Node reports a failed connection to every address of a host as an AggregateError.
+      if ('errors' in e && Array.isArray(e.errors) && e.errors.some(check)) {
+        return true;
+      }
+      return 'cause' in e && check(e.cause);
+    };
+    return check(err);
+  }
+
+  /** The message, or the code of an error without one (Node's AggregateError for `localhost`). */
+  static describeError(err: unknown): string {
+    const message = errorMessage(err);
+    if (message) {
+      return message;
+    }
+    return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string' ? err.code : String(err);
+  }
+
+  /**
+   * Tests the database at server startup. A MySQL/MariaDB server that is still starting up
+   * (for example a database container started together with this one) gets retried with a
+   * growing delay, for at most `DATABASE_STARTUP_RETRY.maxTotalWaitMs`; any other error fails at once.
+   */
+  static async waitForDatabase(
+    databaseConfig: ServerDataBaseConfig,
+    deps: {
+      test: (config: ServerDataBaseConfig) => Promise<void>,
+      sleep: (ms: number) => Promise<void>
+    } = {
+      test: (config) => ConfigDiagnostics.testDatabase(config),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    }
+  ): Promise<void> {
+    let waited = 0;
+    let delay = DATABASE_STARTUP_RETRY.initialDelayMs;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await deps.test(databaseConfig);
+        if (attempt > 1) {
+          Logger.info(LOG_TAG, `Database is reachable (attempt ${attempt}).`);
+        }
+        return;
+      } catch (err) {
+        if (databaseConfig.type !== DatabaseType.mysql ||
+          !ConfigDiagnostics.isTransientDatabaseError(err) ||
+          waited + delay > DATABASE_STARTUP_RETRY.maxTotalWaitMs) {
+          if (attempt > 1) {
+            Logger.warn(LOG_TAG, `Database is still unreachable after ${attempt} attempts.`);
+          }
+          throw err;
+        }
+        Logger.warn(LOG_TAG, `Database is not reachable yet (attempt ${attempt}): ${ConfigDiagnostics.describeError(err)}. ` +
+          `Retrying in ${delay / 1000}s.`);
+        await deps.sleep(delay);
+        waited += delay;
+        delay = Math.min(delay * 2, DATABASE_STARTUP_RETRY.maxDelayMs);
       }
     }
   }
@@ -456,7 +553,11 @@ export class ConfigDiagnostics {
   }
 
 
-  static async runDiagnostics(): Promise<void> {
+  /**
+   * @param options.waitForDatabase retry a MySQL/MariaDB server that is still starting up
+   * (server startup only: a settings save or `--run-diagnostics` should answer at once)
+   */
+  static async runDiagnostics(options: { waitForDatabase?: boolean } = {}): Promise<void> {
 
     if (process.env['NODE_ENV'] === 'debug') {
       NotificationManager.warning('You are running the application with NODE_ENV=debug. This exposes a lot of debug information that can be a security vulnerability. Set NODE_ENV=production, when you finished debugging.');
@@ -469,9 +570,13 @@ export class ConfigDiagnostics {
     }
 
     try {
-      await ConfigDiagnostics.testDatabase(Config.Database);
+      if (options.waitForDatabase) {
+        await ConfigDiagnostics.waitForDatabase(Config.Database);
+      } else {
+        await ConfigDiagnostics.testDatabase(Config.Database);
+      }
     } catch (ex) {
-      Logger.warn(LOG_TAG, '[SQL error]', String(ex));
+      Logger.warn(LOG_TAG, '[SQL error]', ConfigDiagnostics.describeError(ex));
       Logger.error(
         LOG_TAG,
         'Error during initializing SQL DB, check DB connection and settings'

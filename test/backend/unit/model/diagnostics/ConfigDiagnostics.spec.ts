@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import {ConfigDiagnostics} from '../../../../../src/backend/model/diagnostics/ConfigDiagnostics';
 import {ProjectPath} from '../../../../../src/backend/ProjectPath';
-import {ServerLogConfig} from '../../../../../src/common/config/private/PrivateConfig';
+import {DatabaseType, ServerDataBaseConfig, ServerLogConfig} from '../../../../../src/common/config/private/PrivateConfig';
 import {
   NavBarConfig,
   NavigationLinkConfig,
@@ -18,6 +18,8 @@ import {PrivateConfigClass} from '../../../../../src/common/config/private/Priva
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {MediaRendererInput, PhotoWorker} from '../../../../../src/backend/model/fileaccess/PhotoWorker';
+import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
+import * as net from 'node:net';
 
 declare const describe: any;
 declare const it: any;
@@ -290,6 +292,116 @@ describe('ConfigDiagnostics', () => {
       const err = await ConfigDiagnostics.testImageFolder(dir).then((): unknown => null, (e: unknown) => e);
       expect(err).to.be.instanceOf(Error);
       expect((err as Error).message).to.contain('read access');
+    });
+  });
+
+  describe('waitForDatabase (FI4)', () => {
+
+    const dbConfig = (type: DatabaseType): ServerDataBaseConfig => {
+      const c = new ServerDataBaseConfig();
+      c.type = type;
+      return c;
+    };
+    const codeError = (code: string): Error => Object.assign(new Error(code), {code});
+
+    // Fails `failures` times with `error`, then succeeds; records the delays instead of sleeping.
+    const fakeDb = (failures: number, error: () => unknown) => {
+      const calls = {tests: 0, sleeps: [] as number[]};
+      return {
+        calls,
+        deps: {
+          test: async () => {
+            calls.tests++;
+            if (calls.tests <= failures) {
+              throw error();
+            }
+          },
+          sleep: async (ms: number) => {
+            calls.sleeps.push(ms);
+          }
+        }
+      };
+    };
+
+    it('connects after MySQL comes up, with a growing delay', async () => {
+      const db = fakeDb(5, () => codeError('ECONNREFUSED'));
+      await ConfigDiagnostics.waitForDatabase(dbConfig(DatabaseType.mysql), db.deps);
+      expect(db.calls.tests).to.equal(6);
+      expect(db.calls.sleeps).to.deep.equal([1000, 2000, 4000, 8000, 10000]);
+    });
+
+    it('gives up after about a minute with the last error', async () => {
+      const db = fakeDb(Infinity, () => codeError('ECONNREFUSED'));
+      let err: unknown;
+      try {
+        await ConfigDiagnostics.waitForDatabase(dbConfig(DatabaseType.mysql), db.deps);
+      } catch (e) {
+        err = e;
+      }
+      expect((err as {code: string}).code).to.equal('ECONNREFUSED');
+      expect(db.calls.sleeps).to.deep.equal([1000, 2000, 4000, 8000, 10000, 10000, 10000, 10000]);
+      expect(db.calls.tests).to.equal(9);
+    });
+
+    it('fails at once on a wrong password or a missing database', async () => {
+      for (const code of ['ER_ACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR']) {
+        const db = fakeDb(Infinity, () => codeError(code));
+        let err: unknown;
+        try {
+          await ConfigDiagnostics.waitForDatabase(dbConfig(DatabaseType.mysql), db.deps);
+        } catch (e) {
+          err = e;
+        }
+        expect((err as {code: string}).code).to.equal(code);
+        expect(db.calls.tests).to.equal(1);
+        expect(db.calls.sleeps).to.deep.equal([]);
+      }
+    });
+
+    it('does not retry SQLite', async () => {
+      const db = fakeDb(Infinity, () => codeError('ECONNREFUSED'));
+      let err: unknown;
+      try {
+        await ConfigDiagnostics.waitForDatabase(dbConfig(DatabaseType.sqlite), db.deps);
+      } catch (e) {
+        err = e;
+      }
+      expect(err).to.be.instanceOf(Error);
+      expect(db.calls.tests).to.equal(1);
+    });
+
+    it('finds the code in an AggregateError or a cause', () => {
+      expect(ConfigDiagnostics.isTransientDatabaseError(
+        new AggregateError([codeError('ECONNREFUSED'), codeError('ECONNREFUSED')]))).to.equal(true);
+      expect(ConfigDiagnostics.isTransientDatabaseError(
+        new Error('wrapped', {cause: codeError('ETIMEDOUT')}))).to.equal(true);
+      expect(ConfigDiagnostics.isTransientDatabaseError(new Error('no code'))).to.equal(false);
+      expect(ConfigDiagnostics.isTransientDatabaseError(null)).to.equal(false);
+    });
+
+    it('treats the real driver error of a closed MySQL port as transient', async () => {
+      // a port that was free a moment ago: nothing listens there
+      const port = await new Promise<number>((resolve) => {
+        const srv = net.createServer().listen(0, '127.0.0.1', () => {
+          const p = (srv.address() as net.AddressInfo).port;
+          srv.close(() => resolve(p));
+        });
+      });
+      for (const host of ['127.0.0.1', 'localhost']) {
+        const c = dbConfig(DatabaseType.mysql);
+        c.mysql!.host = host;
+        c.mysql!.port = port;
+        c.mysql!.username = 'nobody';
+        let err: unknown;
+        try {
+          await SQLConnection.tryConnection(c);
+        } catch (e) {
+          err = e;
+        }
+        expect(err, host).to.not.equal(undefined);
+        expect(ConfigDiagnostics.isTransientDatabaseError(err), host + ': ' + String(err)).to.equal(true);
+        expect(ConfigDiagnostics.describeError(err), host).to.contain('ECONNREFUSED');
+      }
     });
   });
 });
