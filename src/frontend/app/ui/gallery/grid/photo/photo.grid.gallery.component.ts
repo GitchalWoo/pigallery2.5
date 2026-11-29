@@ -80,6 +80,8 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
   searchEnabled = true;
 
   wasInView: boolean | null = null;
+  /** Whether the tile was in view when its thumbnail failed or at the last check after that (FI3 retry). */
+  private inViewSinceError: boolean | null = null;
   loaded = false;
   imageError = false;
   private destroyed = false;
@@ -356,6 +358,25 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
     if (this.wasInView !== isInView) {
       this.wasInView = isInView;
       this.thumbnail.Visible = isInView;
+    }
+  }
+
+  /**
+   * Requests a failed thumbnail again when the tile comes back into view: its source may be readable by now.
+   * The thumbnail itself allows a single retry, so an unreadable source is not requested on every scroll.
+   */
+  retryFailedThumbnail(): void {
+    if (!this.thumbnail?.Error) {
+      this.inViewSinceError = null;
+      return;
+    }
+    const isInView = this.isInView();
+    const cameIntoView = this.inViewSinceError === false && isInView;
+    this.inViewSinceError = isInView;
+    if (cameIntoView && this.thumbnail.retry()) {
+      this.inViewSinceError = null;
+      this.wasInView = null;
+      this.changeDetector.markForCheck();
     }
   }
 

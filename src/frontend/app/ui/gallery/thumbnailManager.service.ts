@@ -190,6 +190,14 @@ export class IconThumbnail extends ThumbnailBase {
 }
 
 export class Thumbnail extends ThumbnailBase {
+  /**
+   * A failed thumbnail is not requested again sooner than this: the grid renders lines just below the screen,
+   * so a tile can fail there and scroll into view a moment later, long before its source could have changed.
+   */
+  public static readonly RETRY_AFTER_MS = 5000;
+  private retried = false;
+  private failedAt = 0;
+
   constructor(
       public readonly media: Media,
       thumbnailService: ThumbnailLoaderService,
@@ -249,6 +257,23 @@ export class Thumbnail extends ThumbnailBase {
     }
   }
 
+  /**
+   * Requests a failed thumbnail once more, e.g. when its source has become readable since (FI3).
+   * Only once per Thumbnail and not within RETRY_AFTER_MS of the failure (a refused early call does not count):
+   * a source that stays unreadable is not requested in a loop.
+   * @returns whether a new request was queued
+   */
+  public retry(): boolean {
+    if (!this.error || this.retried || this.thumbnailTask != null ||
+      Date.now() - this.failedAt < Thumbnail.RETRY_AFTER_MS) {
+      return false;
+    }
+    this.retried = true;
+    this.error = false;
+    this.load();
+    return true;
+  }
+
   public load(): void {
     if (!this.media.isThumbnailAvailable() && this.thumbnailTask == null) {
       //    setTimeout(() => {
@@ -272,6 +297,7 @@ export class Thumbnail extends ThumbnailBase {
           this.thumbnailTask = null;
           this.loading = false;
           this.error = true;
+          this.failedAt = Date.now();
         },
       };
       if (this.media.isReplacementThumbnailAvailable()) {
