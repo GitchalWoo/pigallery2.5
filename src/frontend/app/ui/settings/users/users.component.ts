@@ -2,6 +2,9 @@ import {Component, type OnInit, ViewChild, ChangeDetectionStrategy} from '@angul
 import {ModalDirective} from 'ngx-bootstrap/modal';
 import {type UserDTO, UserRoles} from '../../../../../common/entities/UserDTO';
 import {AuthenticationService} from '../../../model/network/authentication.service';
+import {NavigationService} from '../../../model/navigation.service';
+import {Router} from '@angular/router';
+import {Config} from '../../../../../common/config/public/Config';
 import {NotificationService} from '../../../model/notification.service';
 import {Utils} from '../../../../../common/Utils';
 import {ErrorCodes, ErrorDTO} from '../../../../../common/entities/Error';
@@ -57,7 +60,9 @@ export class UsersComponent implements OnInit {
   constructor(
     private authService: AuthenticationService,
     private userSettings: UsersSettingsService,
-    private notification: NotificationService
+    private notification: NotificationService,
+    private navigation: NavigationService,
+    private router: Router
   ) {
   }
 
@@ -118,6 +123,15 @@ export class UsersComponent implements OnInit {
 
   get Enabled(): boolean {
     return this.authService.hasAccount() && this.authService.isAuthorized(UserRoles.Admin);
+  }
+
+  /** A visitor with the optional-login role can open the settings, but managing accounts needs a signed-in Admin. */
+  get NeedsSignIn(): boolean {
+    return !Config.Users.authenticationRequired && !this.authService.hasAccount();
+  }
+
+  login(): void {
+    this.navigation.toLogin(this.router.url).catch(console.error);
   }
 
 

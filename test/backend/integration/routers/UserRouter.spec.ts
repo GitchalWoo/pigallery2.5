@@ -158,39 +158,42 @@ describe('UserRouter', () => {
     beforeEach(setUp);
     afterEach(tearDown);
 
-    it('generates a password on an optional-login install even when the default-user warning is suppressed', async () => {
-      Config.Users.authenticationRequired = false;
-      const bootstrapFile = path.join(ProjectPath.getAbsolutePath(Config.Database.dbFolder), 'admin-bootstrap.txt');
-      fs.rmSync(bootstrapFile, {force: true});
-      await (await SQLConnection.getConnection()).getRepository(UserEntity).clear();
-      // the tests themselves get admin/admin: create the first admin as a real install does
-      const env = process.env.NODE_ENV;
-      const suppress = Config.Users.suppressDefUserWarn;
-      process.env.NODE_ENV = 'production';
-      Config.Users.suppressDefUserWarn = true;
-      try {
-        await SQLConnection.init();
-      } finally {
-        process.env.NODE_ENV = env;
-        Config.Users.suppressDefUserWarn = suppress;
-      }
+    for (const required of [true, false]) {
+      it('generates a password ' + (required ? 'when login is required' : 'on an optional-login install') +
+        ' even when the default-user warning is suppressed', async () => {
+        Config.Users.authenticationRequired = required;
+        const bootstrapFile = path.join(ProjectPath.getAbsolutePath(Config.Database.dbFolder), 'admin-bootstrap.txt');
+        fs.rmSync(bootstrapFile, {force: true});
+        await (await SQLConnection.getConnection()).getRepository(UserEntity).clear();
+        // the tests themselves get admin/admin: create the first admin as a real install does
+        const env = process.env.NODE_ENV;
+        const suppress = Config.Users.suppressDefUserWarn;
+        process.env.NODE_ENV = 'production';
+        Config.Users.suppressDefUserWarn = true;
+        try {
+          await SQLConnection.init();
+        } finally {
+          process.env.NODE_ENV = env;
+          Config.Users.suppressDefUserWarn = suppress;
+        }
 
-      const password = /^Password: (.+)$/m.exec(fs.readFileSync(bootstrapFile, 'utf8'))[1];
-      password.should.not.equal('admin');
-      const loginAs = (pw: string) => request.execute(server.Server)
-        .post(Config.Server.apiPath + '/user/login')
-        .send({loginCredential: {username: 'admin', password: pw, rememberMe: false} as LoginCredential});
+        const password = /^Password: (.+)$/m.exec(fs.readFileSync(bootstrapFile, 'utf8'))[1];
+        password.should.not.equal('admin');
+        const loginAs = (pw: string) => request.execute(server.Server)
+          .post(Config.Server.apiPath + '/user/login')
+          .send({loginCredential: {username: 'admin', password: pw, rememberMe: false} as LoginCredential});
 
-      const wrong = await loginAs('admin');
-      wrong.should.have.status(401);
-      should.equal(wrong.body.error?.code, ErrorCodes.CREDENTIAL_NOT_FOUND);
+        const wrong = await loginAs('admin');
+        wrong.should.have.status(401);
+        should.equal(wrong.body.error?.code, ErrorCodes.CREDENTIAL_NOT_FOUND);
 
-      const res = await loginAs(password);
-      res.should.have.status(200);
-      should.equal(res.body.error, null);
-      res.body.result.name.should.equal('admin');
-      res.body.result.role.should.equal(UserRoles.Admin);
-    });
+        const res = await loginAs(password);
+        res.should.have.status(200);
+        should.equal(res.body.error, null);
+        res.body.result.name.should.equal('admin');
+        res.body.result.role.should.equal(UserRoles.Admin);
+      });
+    }
   });
 
 

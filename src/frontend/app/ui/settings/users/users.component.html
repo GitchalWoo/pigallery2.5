@@ -48,6 +48,14 @@
     <ng-icon name="ionAddOutline" class="me-1"></ng-icon>
     <span i18n>Add user</span>
   </button>
+} @else if (NeedsSignIn) {
+  <div class="alert alert-info mt-2 d-flex align-items-center" role="status">
+    <span class="me-auto" i18n>Sign in as an administrator to manage users.</span>
+    <button type="button" class="btn btn-primary btn-sm ms-2" (click)="login()">
+      <ng-icon name="ionLogInOutline" class="me-1"></ng-icon>
+      <span i18n>Log in</span>
+    </button>
+  </div>
 }
 
 <!-- Modal -->
