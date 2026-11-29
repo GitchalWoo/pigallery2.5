@@ -1,0 +1,43 @@
+// Run with `npm run knip` (scripts/knip.mjs), not `npx knip`: the compiled .js files next to the
+// sources hide every import. Each exception below says why; add a new one only with a reason.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/**/*.mjs",
+    "extension/index.ts",
+    "benchmark/index.ts",
+    "test/**/*.{ts,js,cjs}",
+    // listed in tsconfig.app/spec.json: its `@angular/localize/init` import types `$localize`
+    "src/frontend/polyfills.ts"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "scripts/**/*.mjs",
+    "extension/**/*.ts",
+    "benchmark/**/*.ts",
+    "test/**/*.{ts,js,cjs}"
+  ],
+  // An export used only in its own file is part of an exported shape (e.g. the Ffprobe types).
+  "ignoreExportsUsedInFile": true,
+  // Enum members are read from config.json and URLs (LogLevel.error, FaceSortByTypes.Name).
+  "exclude": ["enumMembers"],
+  "ignoreIssues": {
+    // Upstream's `@FunctionTime` decorator, kept for server-timing debugging.
+    "src/backend/middlewares/ServerTimingMWs.ts": ["exports"],
+    // Public extension API, read by extensions outside this repository.
+    "src/backend/model/extension/IExtension.ts": ["types"]
+  },
+  "ignoreDependencies": [
+    // Pinned on purpose so the tree stays valid (AGENTS.md, dependency pins).
+    "chokidar",
+    // Run by path from scripts/translations.mjs.
+    "xlf-google-translate",
+    // Editor tooling, used by IDEs only.
+    "@angular/language-service",
+    // angular.json names it; it is installed with angular-eslint.
+    "@angular-eslint/builder",
+    // Imported for types only; @types/express-serve-static-core and @types/superagent are listed.
+    "express-serve-static-core",
+    "superagent"
+  ]
+}
