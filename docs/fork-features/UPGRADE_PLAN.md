@@ -504,3 +504,19 @@ Verification on 2026-11-29 covered the English build, strict TypeScript checks f
 | 5 openid-client 6 | `upgrade/openid-client-6` | Completed, validated |
 | 6 ffmpeg wrapper | `upgrade/ffmpeg-wrapper` | Completed, validated |
 | 7 Express 5 | `upgrade/express-5` | Completed, validated |
+
+## Notes moved from AGENTS.md (G2, 2026-11-29)
+
+History from the framework upgrades that AGENTS.md used to carry. The rules that still apply stay in AGENTS.md; these notes explain how the code got there.
+
+- **Root `tsconfig.json`**: since Step 3 it uses `NodeNext` module and resolution. The absence of a package ESM `type` keeps the backend output CommonJS.
+- **Gulp and `ts-node`**: the cleanup batch replaced `gulpfile.ts` with native Node scripts in `scripts/` and removed `ts-node`. Migrating the frontend builder did not require SSR or an ESM backend. The same batch added `test/root-hooks.cjs`; the suite then passed 740 tests on SQLite/MariaDB and exited naturally.
+- **Animations**: `@angular/animations` and `@angular/platform-browser-dynamic` were removed in favour of the Web Animations API in `GalleryLightboxComponent`. This removed deprecation warnings and cut the initial bundle transfer to 1.52 MB (`main.js` from 80 kB to 20 kB).
+- **Lazy routes**: moving the secondary routes to standalone `loadComponent` and scoping the admin, duplicate and face services to their components brought the initial bundle to 1.72 MB, under the 2.0 MB budget.
+- **Block control-flow migration** (`ng g @angular/core:control-flow`):
+  - It failed when there was stray whitespace or text between `[ngSwitch]` cases, so those nodes had to be stripped first.
+  - It could produce `track trackByIndex(i, $item)` where a `trackBy` existed. Those became `track $index` or `track item.id`.
+  - Unclosed or malformed tags, such as unclosed `<option>` tags, broke the conversion.
+  - No `*ngIf`/`*ngFor` are left. Since G1, `@angular-eslint/template/prefer-control-flow` keeps it that way.
+- **ARMv7**: official Node 24 images do not support ARMv7. The unpublished `docker/armv7/Dockerfile.experimental` uses Debian sid's ARM32 Node/libvips packages, with `release/` as its build context. QEMU smoke checks passed, including CR2. Details and production gates: [ARMv7-Docker-Experiment.md](ARMv7-Docker-Experiment.md).
+- **Sharp and libvips**: the Docker images build libvips with LibRaw (`-Draw=enabled`). Camera RAW thumbnails therefore use the embedded preview instead of `libtiff`.

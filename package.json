@@ -32,10 +32,11 @@
     "update-translation": "node scripts/translations.mjs update",
     "add-translation": "node scripts/translations.mjs add",
     "extract-locale": "node scripts/translations.mjs extract",
-    "pretest-backend": "npm run build-backend",
-    "pretest-backend-coverage": "npm run build-backend",
+    "pretest-backend": "node scripts/test-env.mjs && npm run build-backend",
+    "pretest-backend-coverage": "node scripts/test-env.mjs && npm run build-backend",
     "test-backend-coverage": "c8 mocha test",
-    "test-tooling": "node --test scripts/test/*.test.mjs"
+    "test-tooling": "node --test scripts/test/*.test.mjs",
+    "verify": "node scripts/verify.mjs"
   },
   "repository": {
     "type": "git",
