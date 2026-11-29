@@ -55,11 +55,11 @@ export class AuthenticationMWs {
     next: NextFunction
   ): Promise<void> {
     try {
-      if (!await AuthenticationMWs.restoreSession(req)) {
-        await AuthenticationMWs.establishContext(req);
+      if (await AuthenticationMWs.restoreSession(req) || await AuthenticationMWs.establishContext(req)) {
+        res.locals.pageUser = req.session.context.user;
       }
     } catch {
-      AuthenticationMWs.clearSession(req);
+      // Render without an unverified identity and keep the signed session for a retry.
     }
 
     return next();
@@ -104,7 +104,7 @@ export class AuthenticationMWs {
     const context = await managers.SessionManager.buildContext(managers.UserManager.getUnAuthenticatedUser());
     // Middleware needs the context for this request. Cookie-session only serializes
     // enumerable properties, so a visitor does not acquire a persistent identity.
-    Object.defineProperty(req.session, 'context', {value: context, configurable: true, writable: true});
+    Object.defineProperty(req.session, 'context', {value: context, configurable: true, writable: true, enumerable: false});
     return true;
   }
 
@@ -428,6 +428,8 @@ export class AuthenticationMWs {
     if (sessionUser.usedSharingKey && !stamp) {
       throw new Error('Sharing changed during authentication');
     }
+    // Replace any request-only visitor context with a serializable session.
+    delete req.session.context;
     req.session.context = context;
     req.session.stamp = stamp;
     req.session.rememberMe = rememberMe;

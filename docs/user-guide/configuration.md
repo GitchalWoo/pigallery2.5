@@ -8,10 +8,20 @@ Set `Users.authenticationRequired` to `false` to let visitors browse with the ro
 The default visitor role is `Admin`, which grants access to administration settings and
 gallery operations. Managing user accounts requires signing in as an Admin or Developer.
 
+Switching an existing installation to optional login makes its stored accounts available for
+sign-in again. If the database has no Admin or Developer account, startup creates an
+`admin` account with a random password and saves it in `admin-bootstrap.txt` in the
+database folder. `Users.suppressDefUserWarn` controls the warning for legacy default
+credentials.
+
 Visitors can open **Log in** from the gallery menu and use a local account or the configured
 OpenID Connect provider. Signing out restores the visitor role. API clients making changes
 as visitors can use `GET /pgapi/user/me` to obtain the session and CSRF cookies, then send
 the token in the `PI-GALLERY2-CSRF-TOKEN` header with the session cookie.
+
+Sharing stays disabled in optional-login mode. On a server where sharing is enabled, a
+request with an invalid, expired or password-protected share key that lacks a valid
+session receives HTTP 401. The visitor role applies to ordinary gallery requests.
 
 ## Configuration reference
 

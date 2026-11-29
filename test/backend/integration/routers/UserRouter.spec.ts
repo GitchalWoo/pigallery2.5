@@ -158,7 +158,7 @@ describe('UserRouter', () => {
     beforeEach(setUp);
     afterEach(tearDown);
 
-    it('logs in with the generated admin-bootstrap.txt password on an optional-login install', async () => {
+    it('generates a password on an optional-login install even when the default-user warning is suppressed', async () => {
       Config.Users.authenticationRequired = false;
       const bootstrapFile = path.join(ProjectPath.getAbsolutePath(Config.Database.dbFolder), 'admin-bootstrap.txt');
       fs.rmSync(bootstrapFile, {force: true});
@@ -167,7 +167,7 @@ describe('UserRouter', () => {
       const env = process.env.NODE_ENV;
       const suppress = Config.Users.suppressDefUserWarn;
       process.env.NODE_ENV = 'production';
-      Config.Users.suppressDefUserWarn = false;
+      Config.Users.suppressDefUserWarn = true;
       try {
         await SQLConnection.init();
       } finally {

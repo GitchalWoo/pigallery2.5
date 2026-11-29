@@ -1,4 +1,4 @@
-import { NgModule } from '@angular/core';
+import { inject, NgModule } from '@angular/core';
 import {
   RouterModule,
   type Routes,
@@ -112,11 +112,10 @@ const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    canMatch: [() => !Config.Users.authenticationRequired],
-    loadComponent: loadLoginComponent,
-    data: {defaultEntry: true},
+    redirectTo: ({queryParams}) => Config.Users.authenticationRequired
+      ? '/login'
+      : inject(NavigationService).optionalEntryUrl(queryParams),
   },
-  { path: '', redirectTo: '/login', pathMatch: 'full' },
   {
     path: '**',
     data: {notFound: true},

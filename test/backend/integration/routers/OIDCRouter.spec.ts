@@ -110,10 +110,17 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
       it('restores the account with urlBase ' + JSON.stringify(base) + ' and login ' + (required ? 'required' : 'optional'), async () => {
         Config.Server.urlBase = base;
         Config.Users.authenticationRequired = required;
+        const visitorBeforeLogin = required ? null : await request.execute(server.Server).get(Config.Server.apiPath + '/user/me');
+        const visitorToken = visitorBeforeLogin && RouteTestingHelper.getCsrfToken(visitorBeforeLogin);
         // 1. Hit /auth/oidc/login to initiate flow and receive session cookie
-        const loginRes = await request.execute(server.Server)
+        const login = request.execute(server.Server)
           .get(Config.Server.apiPath + '/auth/oidc/login')
           .redirects(0);
+        if (visitorBeforeLogin) {
+          visitorToken.should.not.be.empty;
+          login.set('Cookie', visitorBeforeLogin.headers['set-cookie']);
+        }
+        const loginRes = await login;
 
         loginRes.should.have.status(302);
         const sessionCookie = loginRes.headers['set-cookie'];
@@ -150,10 +157,19 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
         user.should.not.have.property('password');
 
         if (!required) {
+          const token = RouteTestingHelper.getCsrfToken(cbRes);
+          token.should.not.be.empty;
+          token.should.not.equal(visitorToken);
+          RouteTestingHelper.getCsrfToken(meRes).should.equal(token);
+          const rejected = await request.execute(server.Server)
+            .post(Config.Server.apiPath + '/user/logout')
+            .set('Cookie', updatedCookie)
+            .set(CustomHeaders.csrfToken, visitorToken);
+          rejected.should.have.status(403);
           const logout = await request.execute(server.Server)
             .post(Config.Server.apiPath + '/user/logout')
             .set('Cookie', meRes.headers['set-cookie'] || updatedCookie)
-            .set(CustomHeaders.csrfToken, RouteTestingHelper.getCsrfToken(meRes));
+            .set(CustomHeaders.csrfToken, token);
           logout.should.have.status(200);
           const visitor = await request.execute(server.Server)
             .get(Config.Server.apiPath + '/user/me')

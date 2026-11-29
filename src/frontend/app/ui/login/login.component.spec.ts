@@ -17,11 +17,11 @@ describe('LoginComponent', () => {
     navigation = {toDefault: vi.fn().mockResolvedValue(true), toAfterLogin: vi.fn().mockResolvedValue(true), rememberReturnUrl: vi.fn()};
   });
 
-  const render = <T extends LoginComponent>(component: Type<T>, queryParams: Record<string, string> = {}, defaultEntry = false): T => {
+  const render = <T extends LoginComponent>(component: Type<T>, queryParams: Record<string, string> = {}): T => {
     TestBed.configureTestingModule({
       imports: [component],
       providers: [
-        {provide: ActivatedRoute, useValue: {snapshot: {queryParamMap: convertToParamMap(queryParams), data: {defaultEntry}}}},
+        {provide: ActivatedRoute, useValue: {snapshot: {queryParamMap: convertToParamMap(queryParams)}}},
         {provide: AuthenticationService, useValue: auth},
         {provide: NavigationService, useValue: navigation},
       ]
@@ -88,12 +88,6 @@ describe('LoginComponent', () => {
     render(LoginComponent);
     expect(navigation.toAfterLogin).toHaveBeenCalled();
     expect(navigation.toDefault).not.toHaveBeenCalled();
-  });
-
-  it('opens the gallery for an optional visitor entering at the app root', () => {
-    render(LoginComponent, {}, true);
-    expect(navigation.toDefault).toHaveBeenCalledOnce();
-    expect(navigation.toAfterLogin).not.toHaveBeenCalled();
   });
 
   it('leaves the sign-in form open when a visitor opens the login URL', () => {

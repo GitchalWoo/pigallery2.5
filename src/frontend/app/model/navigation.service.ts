@@ -1,6 +1,6 @@
 import {Injectable} from '@angular/core';
 
-import {type IsActiveMatchOptions, type NavigationBehaviorOptions, RedirectCommand, Router} from '@angular/router';
+import {type IsActiveMatchOptions, type NavigationBehaviorOptions, type Params, RedirectCommand, Router, type UrlTree} from '@angular/router';
 import {Location} from '@angular/common';
 import {ShareService} from '../ui/gallery/share.service';
 import {Config} from '../../../common/config/public/Config';
@@ -8,6 +8,7 @@ import {NavigationLinkTypes} from '../../../common/config/public/ClientConfig';
 import {AuthenticationService} from './network/authentication.service';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
+import {QueryParams} from '../../../common/QueryParams';
 
 @Injectable()
 export class NavigationService {
@@ -166,57 +167,65 @@ export class NavigationService {
       const queryParams = this.isLoginPage() ? {...this.router.parseUrl(this.router.url).queryParams} : {};
       delete queryParams.sk;
       return this.router.navigate(['/share', this.shareService.getSharingKey()], {queryParams, replaceUrl: this.isLoginPage()});
-    } else {
-      const user = this.authenticationService.user.value;
-      const role = user?.role ?? (Config.Users.authenticationRequired
-        ? UserRoles.LimitedGuest
-        : Config.Users.unAuthenticatedUserRole);
-      const links = Config.Gallery.NavBar.links || [];
-      for (const link of links) {
-        const available = (() => {
-          switch (link.type) {
-            case NavigationLinkTypes.gallery:
-              return role >= UserRoles.User;
-            case NavigationLinkTypes.albums:
-              return Config.Album.enabled && role >= Config.Album.readAccessMinRole;
-            case NavigationLinkTypes.faces:
-              return Config.Faces.enabled && role >= Config.Faces.readAccessMinRole;
-            case NavigationLinkTypes.search:
-              return Config.Search.enabled && role >= UserRoles.Guest;
-            case NavigationLinkTypes.timeline:
-              return Config.Timeline.enabled &&
-                !user?.usedSharingKey &&
-                role >= Config.Timeline.readAccessMinRole;
-            default:
-              return false;
-          }
-        })();
-        if (!available) {
-          continue;
-        }
+    }
+    return this.router.navigate(this.defaultPage());
+  }
+
+  public optionalEntryUrl(queryParams: Params): UrlTree {
+    const key = queryParams[QueryParams.gallery.sharingKey_query];
+    if (Config.Sharing.enabled && typeof key === 'string' && key) {
+      return this.router.createUrlTree(['/share', key]);
+    }
+    // The OIDC callback lands on the app root with the account already in the server-rendered page.
+    const returnUrl = this.authenticationService.hasAccount() ? NavigationService.takeRememberedReturnUrl() : null;
+    return NavigationService.isReturnUrl(returnUrl)
+      ? this.router.parseUrl(returnUrl)
+      : this.router.createUrlTree(this.defaultPage());
+  }
+
+  private defaultPage(): string[] {
+    const user = this.authenticationService.user.value;
+    const role = user?.role ?? (Config.Users.authenticationRequired
+      ? UserRoles.LimitedGuest
+      : Config.Users.unAuthenticatedUserRole);
+    for (const link of Config.Gallery.NavBar.links || []) {
+      const available = (() => {
         switch (link.type) {
           case NavigationLinkTypes.gallery:
-            return this.router.navigate(['gallery', '']);
+            return role >= UserRoles.User;
           case NavigationLinkTypes.albums:
-            return this.router.navigate(['albums']);
+            return Config.Album.enabled && role >= Config.Album.readAccessMinRole;
           case NavigationLinkTypes.faces:
-            return this.router.navigate(['faces']);
+            return Config.Faces.enabled && role >= Config.Faces.readAccessMinRole;
           case NavigationLinkTypes.search:
-            // a search link without a query has nowhere to go, try the next link
-            if (link.SearchQuery) {
-              return this.router.navigate(['search', SearchQueryUtils.urlify(link.SearchQuery)]);
-            }
-            console.error('Navbar search link has no query, skipping it.');
-            continue;
+            return Config.Search.enabled && role >= UserRoles.Guest;
           case NavigationLinkTypes.timeline:
-            return this.router.navigate(['timeline']);
+            return Config.Timeline.enabled && !user?.usedSharingKey && role >= Config.Timeline.readAccessMinRole;
           default:
-            break;
+            return false;
         }
+      })();
+      if (!available) {
+        continue;
       }
-
-      return this.router.navigate(['gallery', '']);
+      switch (link.type) {
+        case NavigationLinkTypes.gallery:
+          return ['gallery', ''];
+        case NavigationLinkTypes.albums:
+          return ['albums'];
+        case NavigationLinkTypes.faces:
+          return ['faces'];
+        case NavigationLinkTypes.search:
+          if (link.SearchQuery) {
+            return ['search', SearchQueryUtils.urlify(link.SearchQuery)];
+          }
+          console.error('Navbar search link has no query, skipping it.');
+          continue;
+        case NavigationLinkTypes.timeline:
+          return ['timeline'];
+        }
     }
+    return ['gallery', ''];
   }
 
   public toVisitorView(): void {

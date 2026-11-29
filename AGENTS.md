@@ -44,7 +44,7 @@
 - Vitest setup: `src/frontend/test-setup.ts` initializes JSDOM stubs (`window.matchMedia`, `canvas.getContext('2d')`). The app still runs with Zone.js (zoneless is planned as Fork-Packs S4), but the unit tests do not depend on it: no `fakeAsync` or `ProxyZone`; async tests use native `async/await` and Vitest fake timers (`vi.advanceTimersByTimeAsync()`).
 - Type-check frontend specs with `npx tsc -p src/frontend/tsconfig.spec.json --noEmit` (templates are not checked; `npm run build-en` covers them).
 - End-to-End (Cypress):
-  - `start-e2e-server` runs on port 8090 (`node ./test/folder-reset test/e2e && DISABLE_RATE_LIMITING=true node ./src/backend/index --config-path=test/e2e/config.json --Database-dbFolder=test/e2e --Server-port=8090 --Users.suppressDefUserWarn=true`).
+  - `npm run start-e2e-server` runs the fixture on port 8090 with `NODE_ENV=test`, which provisions the test-only `admin/admin` account.
   - **`ELECTRON_RUN_AS_NODE=1` gotcha**: The assistant environment sets `ELECTRON_RUN_AS_NODE=1`. When Cypress runs Electron, it treats Electron as raw Node.js and crashes on flags like `--no-sandbox`. **Always prefix Cypress commands with `unset ELECTRON_RUN_AS_NODE &&`**.
   - **Sandbox / Xvfb gotcha**: Cypress headless requires X11/Xvfb display support (`spawn Xvfb ENOENT` occurs inside sandboxes). Use the tool's sandbox escalation option (`sandbox_permissions: "require_escalated"` with `exec_command`).
   - **Port collisions**: Port 8090 is configured as the standard E2E port to avoid colliding with default services on 8080 (such as searxng or other dev servers). Override `CYPRESS_baseUrl` if running against another port.

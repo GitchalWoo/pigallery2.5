@@ -35,7 +35,7 @@ export class UserRouter {
         RateLimiter.loginLimiter,
         AuthenticationMWs.inverseAuthenticate,
         AuthenticationMWs.login,
-        CSRFProtection.issueToken,
+        CSRFProtection.rotateToken,
         ServerTimingMWs.addServerTiming,
         RenderingMWs.renderSessionUser
     );

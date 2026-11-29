@@ -31,6 +31,9 @@ declare global {
     interface Response {
       tpl?: Record<string, any>;
     }
+    interface Locals {
+      pageUser?: UserDTO;
+    }
   }
 }
 
@@ -96,21 +99,16 @@ export class PublicRouter {
     };
 
     const addTPl = (req: Request, res: Response, next: NextFunction) => {
-
       res.tpl = {};
-
-      res.tpl.user = null;
-      if (req.session.context?.user) {
-        res.tpl.user = {
-          id: req.session.context.user.id,
-          name: req.session.context.user.name,
-          role: req.session.context.user.role,
-          usedSharingKey: req.session.context.user.usedSharingKey,
-          ...(req.session.context.user.usedSharingKey ? {preventDownload: req.session.context.user.preventDownload === true} : {}),
-          projectionKey: req.session.context.user.projectionKey,
-        } as UserDTO;
-
-      }
+      const user = res.locals.pageUser;
+      res.tpl.user = user ? {
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        usedSharingKey: user.usedSharingKey,
+        ...(user.usedSharingKey ? {preventDownload: user.preventDownload === true} : {}),
+        projectionKey: user.projectionKey,
+      } satisfies UserDTO : null;
       const confCopy = Config.getClientConfig();
       // Escaping html tags, like <script></script>
       confCopy.Server.customHTMLHead =
@@ -130,8 +128,6 @@ export class PublicRouter {
 
       return CSRFProtection.issueToken(req, res, next);
     };
-
-    app.use(addTPl);
 
     app.get('/heartbeat', (req: Request, res: Response) => {
       res.sendStatus(200);
@@ -317,17 +313,9 @@ export class PublicRouter {
 
     app.get(
       [
-        '/error'
-      ],
-      addTPl, // add template after authentication was successful
-      setLocale,
-      renderIndex
-    );
-
-    app.get(
-      [
         '/',
         '/login',
+        '/error',
         /^\/gallery(?:\/.*)?$/,
         '/share/:' + QueryParams.gallery.sharingKey_params,
         '/shareLogin',

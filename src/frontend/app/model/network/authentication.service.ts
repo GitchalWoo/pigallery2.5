@@ -28,9 +28,8 @@ export class AuthenticationService {
     private shareService: ShareService
   ) {
     // The server has already checked its HttpOnly session cookie when rendering the page.
-    this.user = new BehaviorSubject(typeof ServerInject === 'undefined'
-      ? this.visitor()
-      : ServerInject.user);
+    const pageUser = typeof ServerInject === 'undefined' ? null : ServerInject.user;
+    this.user = new BehaviorSubject(pageUser ?? this.visitor());
 
     networkService.addGlobalErrorHandler((error: ErrorDTO) => {
       if (error.code === ErrorCodes.NOT_AUTHENTICATED) {
@@ -46,7 +45,9 @@ export class AuthenticationService {
       return false;
     });
 
-    void this.getSessionUser();
+    if (!pageUser) {
+      void this.getSessionUser();
+    }
 
     // TODO: refactor architecture remove shareService dependency
     window.setTimeout(() => {

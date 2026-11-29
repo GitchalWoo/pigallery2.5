@@ -42,6 +42,8 @@ DBTestHelper.describe()('Optional login', (db) => {
         expect(visitor.status).to.equal(200);
         expect(visitor.body.result).to.include({name: UserRoles[role], role});
         expect(visitor.body.result).not.to.have.property('id');
+        const visitorToken = RouteTestingHelper.getCsrfToken(visitor);
+        expect(visitorToken).not.to.be.empty;
         expect((await agent.get(api('/user/list'))).status).to.equal(403);
 
         const login = await agent.post(api('/user/login')).send({loginCredential: credentials});
@@ -53,6 +55,8 @@ DBTestHelper.describe()('Optional login', (db) => {
 
         expect((await agent.post(api('/user/logout'))).status).to.equal(403);
         const token = RouteTestingHelper.getCsrfToken(login);
+        expect(token).not.to.equal(visitorToken);
+        expect((await agent.post(api('/user/logout')).set(CustomHeaders.csrfToken, visitorToken)).status).to.equal(403);
         expect((await agent.post(api('/user/logout')).set(CustomHeaders.csrfToken, token)).status).to.equal(200);
         expect((await agent.get(api('/user/me'))).body.result).to.deep.equal(visitor.body.result);
         expect((await agent.get(api('/user/list'))).status).to.equal(403);
@@ -140,12 +144,14 @@ DBTestHelper.describe()('Optional login', (db) => {
     const share = '?' + QueryParams.gallery.sharingKey_query + '=' + sharing.sharingKey;
     const agent = request.agent(server.Server);
     try {
+      const visitor = await agent.get(api('/user/me'));
       const missing = await agent.get(api('/user/me') + share);
       expect(missing.status).to.equal(401);
       expect(missing.body.error.code).to.equal(ErrorCodes.NOT_AUTHENTICATED_SHARING);
 
       const login = await agent.post(api('/share/login') + share).send({password: 'share-password'});
       expect(login.status).to.equal(200);
+      expect(RouteTestingHelper.getCsrfToken(login)).not.to.equal(RouteTestingHelper.getCsrfToken(visitor));
       const me = await agent.get(api('/user/me') + share);
       expect(me.body.result).to.include({usedSharingKey: sharing.sharingKey, role: UserRoles.LimitedGuest, preventDownload: true});
     } finally {

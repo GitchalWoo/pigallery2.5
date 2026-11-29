@@ -6,6 +6,8 @@ import {BehaviorSubject} from 'rxjs';
 import {NavigationService} from './navigation.service';
 import {ShareService} from '../ui/gallery/share.service';
 import {AuthenticationService} from './network/authentication.service';
+import {Config} from '../../../common/config/public/Config';
+import {NavigationLinkTypes} from '../../../common/config/public/ClientConfig';
 
 @Component({template: ''})
 class PageComponent {
@@ -16,9 +18,11 @@ describe('NavigationService return url', () => {
   let router: Router;
   let service: NavigationService;
   let sharing: boolean;
+  let account: boolean;
 
   beforeEach(() => {
     sharing = false;
+    account = false;
     sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
@@ -31,7 +35,7 @@ describe('NavigationService return url', () => {
         ]),
         NavigationService,
         {provide: ShareService, useValue: {wait: () => Promise.resolve(), isSharing: () => sharing, getSharingKey: () => 'key'}},
-        {provide: AuthenticationService, useValue: {user: new BehaviorSubject(null)}},
+        {provide: AuthenticationService, useValue: {user: new BehaviorSubject(null), hasAccount: () => account}},
       ]
     });
     router = TestBed.inject(Router);
@@ -102,6 +106,22 @@ describe('NavigationService return url', () => {
   });
 
   describe('OIDC login', () => {
+    it('redirects optional visitors from the root and only uses the stored deep link for an account', async () => {
+      const originalLinks = Config.Gallery.NavBar.links;
+      try {
+        Config.Gallery.NavBar.links = [{type: NavigationLinkTypes.gallery}];
+        await loginWith('/gallery/deep/folder');
+        service.rememberReturnUrl();
+
+        expect(router.serializeUrl(service.optionalEntryUrl({}))).toBe('/gallery/');
+        expect(sessionStorage.length).toBe(1);
+        account = true;
+        expect(router.serializeUrl(service.optionalEntryUrl({}))).toBe('/gallery/deep/folder');
+        expect(sessionStorage.length).toBe(0);
+      } finally {
+        Config.Gallery.NavBar.links = originalLinks;
+      }
+    });
     it('keeps the deep link while the browser visits the provider', async () => {
       await loginWith('/albums');
       service.rememberReturnUrl();

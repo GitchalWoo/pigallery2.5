@@ -157,4 +157,17 @@ describe('AuthenticationService', () => {
       Config.Users.unAuthenticatedUserRole = originalRole;
     }
   });
+
+  it('uses the verified page identity without requesting it again', () => {
+    const pageUser = {id: 1, name: 'server-user', role: UserRoles.Admin};
+    vi.stubGlobal('ServerInject', {user: pageUser});
+    try {
+      const request = vi.spyOn(TestBed.inject(UserService), 'getSessionUser');
+      const auth = TestBed.inject(AuthenticationService);
+      expect(auth.user.value).toBe(pageUser);
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
