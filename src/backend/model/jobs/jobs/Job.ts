@@ -173,7 +173,10 @@ export abstract class Job<T extends Record<string, unknown> = Record<string, unk
         Logger.error(this.LOG_TAG, 'Job failed with:');
         Logger.error(this.LOG_TAG, e);
         if (this.progress) {
-          this.progress.log('Failed with: ' + (e instanceof Error ? e.toString() : JSON.stringify(e)));
+          const reason = typeof (e as {toString?: unknown} | null)?.toString === 'function'
+            ? String(e)
+            : JSON.stringify(e);
+          this.progress.log('Failed with: ' + reason);
           this.progress.State = JobProgressStates.failed;
         }
       }
