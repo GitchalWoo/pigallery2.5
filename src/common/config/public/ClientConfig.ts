@@ -1775,6 +1775,8 @@ export class ClientUserConfig {
     },
     description: $localize`Applies to visitors who browse without logging in.`,
   })
+  // Admin on purpose (upstream default): a gallery without required login may have no account yet,
+  // and the visitor must still be able to set it up. Guest browsing sets this to Guest explicitly.
   unAuthenticatedUserRole: UserRoles = UserRoles.Admin;
 
   @ConfigProperty({

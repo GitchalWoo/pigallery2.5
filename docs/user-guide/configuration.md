@@ -6,7 +6,10 @@ pigallery2 uses [typeconfig](https://github.com/bpatrik/typeconfig) for configur
 Set `Users.authenticationRequired` to `false` to let visitors browse with the role in
 `Users.unAuthenticatedUserRole`. Set the visitor role to `Guest` for read-only access.
 The default visitor role is `Admin`, which grants access to administration settings and
-gallery operations. Managing user accounts requires signing in as an Admin or Developer.
+gallery operations. It stays the default on purpose: a gallery without required login may
+have no account yet, and its visitor must still be able to set it up. For guest browsing,
+set the role to `Guest` and sign in to administer. Managing user accounts requires signing
+in as an Admin or Developer.
 
 Switching an existing installation to optional login makes its stored accounts available for
 sign-in again. If the database has no Admin or Developer account, startup creates an
