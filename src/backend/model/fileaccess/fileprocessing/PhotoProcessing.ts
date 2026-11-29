@@ -23,6 +23,20 @@ export class PhotoProcessing {
     return this.taskQueInstance;
   }
   private static readonly CONVERTED_EXTENSION = '.webp';
+  /**
+   * Formats that can hold an animation, rendered animated when `Media.Photo.animateGif` is on.
+   * Other multi-page formats (e.g. TIFF) render their first page.
+   */
+  private static readonly ANIMATABLE_EXTENSIONS = ['.gif', '.webp'];
+
+  /**
+   * Tells if the derivative of this file is rendered animated (and its name gets the `anim` tag).
+   * An animation above the PhotoWorker limits still renders only its first frame.
+   */
+  public static isAnimated(mediaPath: string): boolean {
+    return Config.Media.Photo.animateGif &&
+      PhotoProcessing.ANIMATABLE_EXTENSIONS.includes(path.extname(mediaPath).toLowerCase());
+  }
 
   public static init(): void {
     if (this.initDone === true) {
@@ -140,7 +154,7 @@ export class PhotoProcessing {
 
   public static generateConvertedPath(mediaPath: string, size: number): string {
     const file = path.basename(mediaPath);
-    const animated = Config.Media.Photo.animateGif && path.extname(mediaPath).toLowerCase() == '.gif';
+    const animated = PhotoProcessing.isAnimated(mediaPath);
     const relDir = ProjectPath.getRelativePathToImages(path.dirname(mediaPath));
     const safeRelDir = SafePath.resolve(ProjectPath.TranscodedFolder, relDir);
     return path.join(
@@ -230,8 +244,7 @@ export class PhotoProcessing {
     nextIndex += qualityStr.length;
 
 
-    const lowerExt = path.extname(origFilePath).toLowerCase();
-    const shouldBeAnimated = Config.Media.Photo.animateGif && lowerExt == '.gif';
+    const shouldBeAnimated = PhotoProcessing.isAnimated(origFilePath);
     if (shouldBeAnimated) {
       if (convertedPath.substring(
         nextIndex,
@@ -322,7 +335,7 @@ export class PhotoProcessing {
       quality: Config.Media.Photo.quality,
       smartSubsample: Config.Media.Photo.smartSubsample,
       sharpOptions: Config.Media.Photo.sharpOptions,
-      animate: Config.Media.Photo.animateGif
+      animate: PhotoProcessing.isAnimated(mediaPath)
     } as MediaRendererInput;
 
     const outDir = path.dirname(outPath);
