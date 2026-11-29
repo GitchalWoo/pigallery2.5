@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import * as path from 'path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {request} from 'chai-http';
 import {Config} from '../../../../src/common/config/private/Config';
@@ -10,23 +11,32 @@ import {UserRoles} from '../../../../src/common/entities/UserDTO';
 import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {Server} from '../../../../src/backend/server';
+import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {DBTestHelper} from '../../DBTestHelper';
 import {RouteTestingHelper} from './RouteTestingHelper';
 
 DBTestHelper.describe()('Optional login', (db) => {
   let server: Server;
   const credentials = {username: 'optional-account', password: 'optional-test-password'};
-  const api = (path: string) => Config.Server.apiPath + path;
+  const api = (p: string) => Config.Server.apiPath + p;
 
   beforeEach(async () => {
     await db.initDB();
     RateLimiter.reset();
     Config.Users.authenticationRequired = false;
     Config.Users.unAuthenticatedUserRole = UserRoles.Guest;
+    // other specs leave a temporary media folder behind; the gallery requests here need an existing one
+    Config.Media.folder = path.join(__dirname, '../../assets');
+    ProjectPath.reset();
     server = new Server(false);
     await server.onStarted.wait();
   });
-  afterEach(db.clearDB);
+  afterEach(async () => {
+    // later specs expect required login
+    Config.Users.authenticationRequired = true;
+    Config.Users.unAuthenticatedUserRole = UserRoles.Admin;
+    await db.clearDB();
+  });
 
   const createAccount = (role: UserRoles) => ObjectManagers.getInstance().UserManager.createUser({
     id: null, name: credentials.username, password: credentials.password, role,
