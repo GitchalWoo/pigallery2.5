@@ -1,7 +1,10 @@
 import {Config} from '../../../common/config/private/Config';
 import {ExtensionListItem} from '../../../common/entities/extension/ExtensionListItem';
+import {IdleTimeout} from '../IdleTimeout';
 
 export class ExtensionRepository {
+  /** The repository list is a small file: the whole request must finish in this time. */
+  public static FETCH_TIMEOUT_MS = 30_000;
 
   extensionsList: ExtensionListItem[] = [];
   lastUpdate = 0;
@@ -66,7 +69,18 @@ export class ExtensionRepository {
   }
 
   public async fetchList(): Promise<ExtensionListItem[]> {
-    const res = await (await fetch(Config.Extensions.repositoryUrl)).text();
+    const url = Config.Extensions.repositoryUrl;
+    const timeout = new IdleTimeout(ExtensionRepository.FETCH_TIMEOUT_MS, `Extension repository ${url}`);
+    let res: string;
+    try {
+      const response = await fetch(url, {signal: timeout.signal});
+      if (!response.ok) {
+        throw new Error(`Extension repository ${url} answered ${response.status} ${response.statusText}`);
+      }
+      res = await response.text();
+    } finally {
+      timeout.clear();
+    }
     this.extensionsList = this.repoMD(res);
     this.lastUpdate = new Date().getTime();
     return this.extensionsList;
