@@ -62,7 +62,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | U2 | Translations from upstream's `.xlf` files (done, #85) | M | — | — |
 | FI1 | HTTP hardening: security headers, CSP, origin check (done, #74) | M | — | **Yes** |
 | FI2 | Access regression tests (album delete, covers) (done, #77) | S | — | **Yes** |
-| FI3 | Thumbnail processing limits | S–M | — | Resource limits |
+| FI3 | Thumbnail processing limits (done) | S–M | — | Resource limits |
 | FI4 | MySQL/MariaDB startup readiness | S | — | — |
 | FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
 | S1a | Runtime dependency catch-up | S | — | Mail and zip output |
@@ -71,9 +71,9 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` | M | — | Cookie handling |
 | S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors | L | S3 | — |
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
-| T9 | Language in every lazy chunk name (Techdebt T9) | M | — | — |
+| T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84) and U1–U2 (#85) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86) and FI3 are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -105,14 +105,21 @@ Branch `fork/fi2-access-tests`. Mostly tests; fix only what a test finds.
 - Folder covers respect the session projection, `Users.allowDirectoryList` / `blockDirectoryList` (P03) and folder shares: a cover never comes from a hidden folder or a filtered medium, also for parent folders and through the projection cache (`ProjectedCacheManager`).
 - Docs cleanup in [Fork-Inclusions.md](Fork-Inclusions.md).
 
-### FI3 — Thumbnail processing limits (S–M)
+### FI3 — Thumbnail processing limits (S–M, done)
 
-Branch `fork/fi3-thumbnail-limits`. Source idea: pigallery2plus `PhotoProcessing.ts` (implementation reference only).
+Branch `fork/fi3-thumbnail-limits`. Source idea: pigallery2plus `PhotoProcessing.ts` (implementation reference only; it could not be retrieved during the review, so FI3 follows this fork's code and Sharp's documented behaviour).
 
 | Item | Scope | Notes |
 | --- | --- | --- |
 | Animated images | Limit frames and total pixels for animated GIF/WebP before Sharp decodes them | Fall back to a still first frame above the limit. Test with a large generated animation. |
 | Failed thumbnails | A thumbnail that failed (unreadable source) is generated again once the source can be read | Check what the frontend and `PhotoWorker` keep today; no endless retry loop. |
+
+Done:
+
+- `ImageRendererFactory.isAnimationWithinLimits` reads the frame count and size from the header (no pixels decoded) and animates a GIF/WebP only within `MAX_ANIMATION_FRAMES` (100) and `MAX_ANIMATION_PIXELS` (32 million: width × frame height × frames); above either, the derivative is the first frame. `sharpOptions.pages` cannot override it.
+- `PhotoProcessing.isAnimated` decides both the `animate` flag and the `anim` tag in the derivative name, for `.gif` and `.webp`. Animated WebP sources were already decoded animated but named without the tag, so changing `animateGif` served stale files; their existing derivatives are now regenerated once (the old names fail `isValidConvertedPath`). Other multi-page formats (TIFF) are no longer decoded as an animation.
+- `writeAtomically` renders every derivative (photos, SVG icons, video frames, person thumbnails) under a temporary name next to the target and renames it into place only after a successful encode, so a failed or interrupted render leaves no file that later requests would serve as cached.
+- The frontend kept a failed thumbnail's error for as long as the tile stayed mounted. `Thumbnail.retry()` requests it once more, at most once per mounted tile, when the tile comes back into view at least 5 s after the failure (`Thumbnail.RETRY_AFTER_MS`: the grid renders lines just below the screen, so a tile can fail there and scroll into view a moment later) (`GalleryPhotoComponent.retryFailedThumbnail`, called on every grid scroll whether or not `enableOnScrollThumbnailPrioritising` is on). A source that stays unreadable shows the warning again; reopening the folder gives it a new chance.
 
 Same-path refresh of changed files (upstream issue #1178) is **not planned**: it does not occur in this deployment (user decision, 2026-11-28).
 
