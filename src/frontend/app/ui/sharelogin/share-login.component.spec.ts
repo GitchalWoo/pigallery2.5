@@ -13,7 +13,7 @@ describe('ShareLoginComponent', () => {
   it('identifies the share password for autofill', () => {
     TestBed.configureTestingModule({
       providers: [
-        {provide: AuthenticationService, useValue: {user: new BehaviorSubject(null), isAuthenticated: () => false}},
+        {provide: AuthenticationService, useValue: {user: new BehaviorSubject(null), hasSession: () => false}},
         {provide: NavigationService, useValue: {}},
         {provide: ShareService, useValue: {sharingIsValid: new BehaviorSubject(true)}},
       ],
@@ -33,7 +33,7 @@ describe('ShareLoginComponent', () => {
       reloadPublicSharing: vi.fn().mockResolvedValue(valid ? {sharingKey: 'new'} : null),
       sharingIsValid: new BehaviorSubject(valid),
     };
-    const auth = {user: new BehaviorSubject({usedSharingKey: 'previous'}), isAuthenticated: () => true,
+    const auth = {user: new BehaviorSubject({usedSharingKey: 'previous'}), hasSession: () => true,
       shareLogin: vi.fn().mockRejectedValue({code: ErrorCodes.CREDENTIAL_NOT_FOUND})};
     const navigation = {toGallery: vi.fn(), toShareProblem: vi.fn().mockResolvedValue(true)};
     const component = new ShareLoginComponent(sharing as any, auth as any, navigation as any);

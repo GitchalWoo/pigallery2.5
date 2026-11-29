@@ -29,6 +29,11 @@ export class CSRFProtection {
     return next();
   }
 
+  public static rotateToken(req: Request, res: Response, next: NextFunction): void {
+    delete req.session.csrfSecret;
+    CSRFProtection.issueToken(req, res, next);
+  }
+
   /**
    * Validates CSRF token on mutating requests (POST, PUT, DELETE, PATCH).
    * Token can be provided via header (PI-GALLERY2-CSRF-TOKEN or X-CSRF-TOKEN) or body (_csrf).

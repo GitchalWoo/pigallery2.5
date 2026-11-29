@@ -3,20 +3,20 @@ import {Server} from '../../../../src/backend/server';
 import {UserRoles} from '../../../../src/common/entities/UserDTO';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
-import {DatabaseType} from '../../../../src/common/config/private/PrivateConfig';
 import * as chai from 'chai';
 import {default as chaiHttp, request} from 'chai-http';
 import {DBTestHelper} from '../../DBTestHelper';
 import {MockOIDCServer} from '../../unit/middlewares/MockOIDCServer';
 import {OIDCAuthService} from '../../../../src/backend/middlewares/user/OIDCAuthService';
 import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
+import {CustomHeaders} from '../../../../src/common/CustomHeaders';
+import {RouteTestingHelper} from './RouteTestingHelper';
 
 process.env.NODE_ENV = 'test';
 const should = chai.should();
 chai.use(chaiHttp);
 
-describe('OIDCRouter', () => {
-  const sqlHelper = new DBTestHelper(DatabaseType.sqlite);
+DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
   const mockOidc = new MockOIDCServer();
   let server: Server;
   let issuerUrl: string;
@@ -105,13 +105,22 @@ describe('OIDCRouter', () => {
       res.headers.should.have.property('set-cookie');
     });
 
-    for (const [base, redirect] of [['', '/'], ['/photos/family/', '/photos/family/']]) {
-      it('logs in and authenticates the session with urlBase ' + JSON.stringify(base), async () => {
+    for (const [base, redirect, required] of [['', '/', true], ['/photos/family/', '/photos/family/', true],
+      ['', '/', false], ['/photos/family/', '/photos/family/', false]] as const) {
+      it('restores the account with urlBase ' + JSON.stringify(base) + ' and login ' + (required ? 'required' : 'optional'), async () => {
         Config.Server.urlBase = base;
+        Config.Users.authenticationRequired = required;
+        const visitorBeforeLogin = required ? null : await request.execute(server.Server).get(Config.Server.apiPath + '/user/me');
+        const visitorToken = visitorBeforeLogin && RouteTestingHelper.getCsrfToken(visitorBeforeLogin);
         // 1. Hit /auth/oidc/login to initiate flow and receive session cookie
-        const loginRes = await request.execute(server.Server)
+        const login = request.execute(server.Server)
           .get(Config.Server.apiPath + '/auth/oidc/login')
           .redirects(0);
+        if (visitorBeforeLogin) {
+          visitorToken.should.not.be.empty;
+          login.set('Cookie', visitorBeforeLogin.headers['set-cookie']);
+        }
+        const loginRes = await login;
 
         loginRes.should.have.status(302);
         const sessionCookie = loginRes.headers['set-cookie'];
@@ -144,7 +153,31 @@ describe('OIDCRouter', () => {
         const user = meRes.body.result;
         user.should.have.property('name', 'oidc_route_user');
         user.should.have.property('role', UserRoles.Guest);
+        user.should.have.property('id').that.is.a('number');
         user.should.not.have.property('password');
+
+        if (!required) {
+          const token = RouteTestingHelper.getCsrfToken(cbRes);
+          token.should.not.be.empty;
+          token.should.not.equal(visitorToken);
+          RouteTestingHelper.getCsrfToken(meRes).should.equal(token);
+          const rejected = await request.execute(server.Server)
+            .post(Config.Server.apiPath + '/user/logout')
+            .set('Cookie', updatedCookie)
+            .set(CustomHeaders.csrfToken, visitorToken);
+          rejected.should.have.status(403);
+          const logout = await request.execute(server.Server)
+            .post(Config.Server.apiPath + '/user/logout')
+            .set('Cookie', meRes.headers['set-cookie'] || updatedCookie)
+            .set(CustomHeaders.csrfToken, token);
+          logout.should.have.status(200);
+          const visitor = await request.execute(server.Server)
+            .get(Config.Server.apiPath + '/user/me')
+            .set('Cookie', logout.headers['set-cookie']);
+          visitor.should.have.status(200);
+          visitor.body.result.should.include({name: 'Guest', role: UserRoles.Guest});
+          visitor.body.result.should.not.have.property('id');
+        }
       });
     }
   });

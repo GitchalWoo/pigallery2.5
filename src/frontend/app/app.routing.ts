@@ -1,4 +1,4 @@
-import { NgModule } from '@angular/core';
+import { inject, NgModule } from '@angular/core';
 import {
   RouterModule,
   type Routes,
@@ -12,6 +12,7 @@ import { AdminGuard, AuthGuard } from './model/network/helper/auth.guard';
 import { ErrorComponent } from './ui/error/error.component';
 import {ShareGuard} from './model/network/helper/share.guard';
 import {NavigationService} from './model/navigation.service';
+import {Config} from '../../common/config/public/Config';
 
 export function galleryMatcherFunction(
   segments: UrlSegment[]
@@ -108,7 +109,13 @@ const routes: Routes = [
     canActivate: [ShareGuard],
     runGuardsAndResolvers: 'paramsOrQueryParamsChange',
   },
-  { path: '', redirectTo: '/login', pathMatch: 'full' },
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: ({queryParams}) => Config.Users.authenticationRequired
+      ? '/login'
+      : inject(NavigationService).optionalEntryUrl(queryParams),
+  },
   {
     path: '**',
     data: {notFound: true},

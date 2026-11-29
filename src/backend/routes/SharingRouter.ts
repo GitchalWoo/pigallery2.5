@@ -8,6 +8,7 @@ import {QueryParams} from '../../common/QueryParams';
 import {ServerTimingMWs} from '../middlewares/ServerTimingMWs';
 import {Config} from '../../common/config/private/Config';
 import {RateLimiter} from '../middlewares/RateLimiter';
+import {CSRFProtection} from '../middlewares/CSRFProtection';
 
 export class SharingRouter {
   public static route(app: express.Express): void {
@@ -27,6 +28,7 @@ export class SharingRouter {
       RateLimiter.shareLoginLimiter,
       AuthenticationMWs.inverseShareAuthenticate,
       AuthenticationMWs.shareLogin,
+      CSRFProtection.rotateToken,
       ServerTimingMWs.addServerTiming,
       RenderingMWs.renderSessionUser
     );

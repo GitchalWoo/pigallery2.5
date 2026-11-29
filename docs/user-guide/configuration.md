@@ -1,6 +1,38 @@
 # Pigallery 2 man page
 pigallery2 uses [typeconfig](https://github.com/bpatrik/typeconfig) for configuration
 
+## Optional login
+
+Set `Users.authenticationRequired` to `false` to let visitors browse with the role in
+`Users.unAuthenticatedUserRole`. Set the visitor role to `Guest` for read-only access.
+The default visitor role is `Admin`, which grants access to administration settings and
+gallery operations. It stays the default on purpose: a gallery without required login may
+have no account yet, and its visitor must still be able to set it up. For guest browsing,
+set the role to `Guest` and sign in to administer. Managing user accounts requires signing
+in as an Admin or Developer.
+
+Switching an existing installation to optional login makes its stored accounts available for
+sign-in again. If the database has no Admin or Developer account, startup creates an
+`admin` account with a random password and saves it in `admin-bootstrap.txt` in the
+database folder.
+
+`Users.suppressDefUserWarn` only hides the warning about the default user. It no longer
+gives the initial `admin` account the fixed password `admin`: every new database gets a
+random password, also with login required. Scripted setups or demos that logged in as
+`admin`/`admin` must read the password from `admin-bootstrap.txt` (or the startup log)
+instead.
+
+Visitors can open **Log in** from the gallery menu and use a local account or the configured
+OpenID Connect provider. Signing out restores the visitor role. API clients making changes
+as visitors can use `GET /pgapi/user/me` to obtain the session and CSRF cookies, then send
+the token in the `PI-GALLERY2-CSRF-TOKEN` header with the session cookie.
+
+Sharing stays disabled in optional-login mode. On a server where sharing is enabled, a
+request with an invalid, expired or password-protected share key that lacks a valid
+session receives HTTP 401. The visitor role applies to ordinary gallery requests.
+
+## Configuration reference
+
 `npm start -- --help` prints the following:
 
 ```
@@ -52,8 +84,8 @@ App CLI options:
   --Server-Log-sqlLevel                                                     Logging level for SQL queries. (default: 'error')
   --Server-Log-file                                                         If set, the app also writes its log to this file inside the configured DB/data folder (e.g. "logs/pigallery2.log"), e.g. for Fail2Ban. Paths outside the data folder are rejected. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console. (default: '')
   --Server-Log-logServerTiming                                              If enabled, the app adds "Server-Timing" http header to the response. (default: false)
-  --Users-authenticationRequired                                            Enables user management with login to password protect the gallery. (default: true)
-  --Users-unAuthenticatedUserRole                                           Default user right when password protection is disabled. (default: 'Admin')
+  --Users-authenticationRequired                                            Requires visitors to log in. When disabled, visitors can browse with the default user right and still log in. (default: true)
+  --Users-unAuthenticatedUserRole                                           Applies to visitors who browse without logging in. (default: 'Admin')
   --Users-oidc-enabled                                                       (default: false)
   --Users-oidc-displayName                                                  Shown on the login button (client-visible). (default: '')
   --Users-oidc-issuerUrl                                                    OIDC provider Issuer URL (default: '')
@@ -254,8 +286,8 @@ Environmental variables:
   Server-Log-sqlLevel                                                   Logging level for SQL queries. (default: 'error')
   Server-Log-file                                                       If set, the app also writes its log to this file inside the configured DB/data folder (e.g. "logs/pigallery2.log"), e.g. for Fail2Ban. Paths outside the data folder are rejected. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console. (default: '')
   Server-Log-logServerTiming                                            If enabled, the app adds "Server-Timing" http header to the response. (default: false)
-  Users-authenticationRequired                                          Enables user management with login to password protect the gallery. (default: true)
-  Users-unAuthenticatedUserRole                                         Default user right when password protection is disabled. (default: 'Admin')
+  Users-authenticationRequired                                          Requires visitors to log in. When disabled, visitors can browse with the default user right and still log in. (default: true)
+  Users-unAuthenticatedUserRole                                         Applies to visitors who browse without logging in. (default: 'Admin')
   Users-oidc-enabled                                                     (default: false)
   Users-oidc-displayName                                                Shown on the login button (client-visible). (default: '')
   Users-oidc-issuerUrl                                                  OIDC provider Issuer URL (default: '')
@@ -499,9 +531,9 @@ Environmental variables:
         }
     },
     "Users": {
-        "//[authenticationRequired]": "Enables user management with login to password protect the gallery.",
+        "//[authenticationRequired]": "Requires visitors to log in. When disabled, visitors can browse with the default user right and still log in.",
         "authenticationRequired": true,
-        "//[unAuthenticatedUserRole]": "Default user right when password protection is disabled.",
+        "//[unAuthenticatedUserRole]": "Applies to visitors who browse without logging in.",
         "unAuthenticatedUserRole": "Admin",
         "//[oidc]": "Setup SSO with external authentication apps like Authentik or Authelia",
         "oidc": {

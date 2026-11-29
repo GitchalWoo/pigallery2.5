@@ -9,11 +9,11 @@ import {LanguageComponent} from '../language/language.component';
 import {ActivatedRoute, convertToParamMap} from '@angular/router';
 
 describe('LoginComponent', () => {
-  let auth: { isAuthenticated: () => boolean, login: ReturnType<typeof vi.fn> };
+  let auth: { hasSession: () => boolean, login: ReturnType<typeof vi.fn> };
   let navigation: { toDefault: ReturnType<typeof vi.fn>, toAfterLogin: ReturnType<typeof vi.fn>, rememberReturnUrl: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
-    auth = {isAuthenticated: () => false, login: vi.fn().mockRejectedValue({code: ErrorCodes.CREDENTIAL_NOT_FOUND})};
+    auth = {hasSession: () => false, login: vi.fn().mockRejectedValue({code: ErrorCodes.CREDENTIAL_NOT_FOUND})};
     navigation = {toDefault: vi.fn().mockResolvedValue(true), toAfterLogin: vi.fn().mockResolvedValue(true), rememberReturnUrl: vi.fn()};
   });
 
@@ -84,10 +84,16 @@ describe('LoginComponent', () => {
   });
 
   it('should open the page the login was opened for when already logged in', () => {
-    auth.isAuthenticated = () => true;
+    auth.hasSession = () => true;
     render(LoginComponent);
     expect(navigation.toAfterLogin).toHaveBeenCalled();
     expect(navigation.toDefault).not.toHaveBeenCalled();
+  });
+
+  it('leaves the sign-in form open when a visitor opens the login URL', () => {
+    render(LoginComponent, {returnUrl: '/gallery/folder'});
+    expect(navigation.toDefault).not.toHaveBeenCalled();
+    expect(navigation.toAfterLogin).not.toHaveBeenCalled();
   });
 
   // #1422, on the legacy and on the Prism login page

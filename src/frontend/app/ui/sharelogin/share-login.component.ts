@@ -40,7 +40,7 @@ export class ShareLoginComponent implements OnInit {
 
   ngOnInit(): void {
     const usedKey = this.authService.user.value?.usedSharingKey;
-    if (this.authService.isAuthenticated() && (!usedKey || usedKey === this.shareService.getSharingKey())) {
+    if (this.authService.hasSession() && (!usedKey || usedKey === this.shareService.getSharingKey())) {
       this.navigation.toGallery();
     }
   }

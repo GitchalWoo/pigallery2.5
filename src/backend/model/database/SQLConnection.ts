@@ -149,9 +149,6 @@ export class SQLConnection {
   public static async init(): Promise<void> {
     const connection = await this.getConnection();
 
-    if (Config.Users.authenticationRequired !== true) {
-      return;
-    }
     // Adding enforced users to the db
     const userRepository = connection.getRepository(UserEntity);
     if (
@@ -178,10 +175,9 @@ export class SQLConnection {
     if (admins.length === 0 && devs.length === 0) {
       const a = new UserEntity();
       a.name = 'admin';
-      let adminPassword = 'admin';
-      const isTestEnv = process.env.NODE_ENV === 'test' || Config.Users.suppressDefUserWarn === true;
+      const isTestEnv = process.env.NODE_ENV === 'test';
+      const adminPassword = isTestEnv ? 'admin' : crypto.randomBytes(12).toString('base64url');
       if (!isTestEnv) {
-        adminPassword = crypto.randomBytes(12).toString('base64url');
         Logger.warn(LOG_TAG, '=======================================================');
         Logger.warn(LOG_TAG, 'NO ADMINISTRATOR ACCOUNT FOUND - GENERATING INITIAL ADMIN:');
         Logger.warn(LOG_TAG, 'Username: admin');
@@ -195,8 +191,6 @@ export class SQLConnection {
         } catch (err) {
           Logger.warn(LOG_TAG, 'Could not write admin-bootstrap.txt: ' + (err as Error).toString());
         }
-      } else {
-        adminPassword = 'admin';
       }
       a.password = PasswordHelper.cryptPassword(adminPassword);
       a.role = UserRoles.Admin;

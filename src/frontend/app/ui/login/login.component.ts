@@ -48,7 +48,7 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.authService.isAuthenticated()) {
+    if (this.authService.hasSession()) {
       this.navigation.toAfterLogin().catch(console.error);
     }
   }

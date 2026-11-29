@@ -1762,7 +1762,7 @@ export class ClientUserConfig {
       uiResetNeeded: {server: true},
       name: $localize`Password protection`,
     },
-    description: $localize`Enables user management with login to password protect the gallery.`,
+    description: $localize`Requires visitors to log in. When disabled, visitors can browse with the default user right and still log in.`,
   })
   authenticationRequired: boolean = true;
 
@@ -1773,8 +1773,10 @@ export class ClientUserConfig {
       uiResetNeeded: {server: true},
       relevant: (c: any) => c.authenticationRequired === false
     },
-    description: $localize`Default user right when password protection is disabled.`,
+    description: $localize`Applies to visitors who browse without logging in.`,
   })
+  // Admin on purpose (upstream default): a gallery without required login may have no account yet,
+  // and the visitor must still be able to set it up. Guest browsing sets this to Guest explicitly.
   unAuthenticatedUserRole: UserRoles = UserRoles.Admin;
 
   @ConfigProperty({

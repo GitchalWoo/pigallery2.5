@@ -1,6 +1,6 @@
 import {Brackets} from 'typeorm';
 import {expect} from 'chai';
-import {NextFunction, Request} from 'express';
+import {NextFunction, Request, Response} from 'express';
 import {AuthenticationMWs} from '../../../../../src/backend/middlewares/user/AuthenticationMWs';
 import {ErrorCodes, ErrorDTO} from '../../../../../src/common/entities/Error';
 import {UserDTO, UserRoles} from '../../../../../src/common/entities/UserDTO';
@@ -365,7 +365,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
 
     const authenticate = async (session: any, sharingKey?: string) => {
       const req: any = {
-        session, sessionOptions: {}, params: {},
+        method: 'GET', session, sessionOptions: {}, params: {},
         query: sharingKey ? {[QueryParams.gallery.sharingKey_query]: sharingKey} : {}
       };
       let status: number = null;
@@ -452,6 +452,48 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       const session = await expectAlive(loginSession);
       // still valid when served from the cache
       await expectAlive(toCookie(session));
+    });
+
+    it('keeps the signed session during a transient page authentication failure', async () => {
+      await createUser('temporary-db-error');
+      const session = await login('temporary-db-error');
+      const req = {session, sessionOptions: {}, params: {}, query: {}} as unknown as Request;
+      const res = {locals: {}} as Response;
+      const manager = ObjectManagers.getInstance().SessionManager;
+      const getSessionStamp = manager.getSessionStamp;
+      try {
+        manager.getSessionStamp = async (): Promise<string> => { throw new Error('Database temporarily unavailable'); };
+        await AuthenticationMWs.tryAuthenticate(req, res, err => { expect(err).to.be.undefined; });
+        expect(res.locals.pageUser).to.be.undefined;
+        expect(req.session.context).to.equal(session.context);
+        expect(req.session.stamp).to.equal(session.stamp);
+      } finally {
+        manager.getSessionStamp = getSessionStamp;
+      }
+      await AuthenticationMWs.tryAuthenticate(req, res, err => { expect(err).to.be.undefined; });
+      expect(res.locals.pageUser.name).to.equal('temporary-db-error');
+    });
+
+    it('keeps the visitor context out of the cookie and serializes the account after sign-in', async () => {
+      await createUser('visitor-to-account');
+      Config.Users.authenticationRequired = false;
+      try {
+        const req = {
+          session: {}, sessionOptions: {}, params: {}, query: {},
+          body: {loginCredential: {username: 'visitor-to-account', password: 'pass'}},
+        } as unknown as Request;
+        const res = {locals: {}} as Response;
+        const next: NextFunction = err => { expect(err).to.be.undefined; };
+        await AuthenticationMWs.tryAuthenticate(req, res, next);
+        expect(req.session.context.user.role).to.equal(Config.Users.unAuthenticatedUserRole);
+        expect(Object.keys(req.session)).not.to.include('context');
+
+        await AuthenticationMWs.login(req, res, next);
+        expect(Object.keys(req.session)).to.include('context');
+        expect(toCookie(req.session).context.user.name).to.equal('visitor-to-account');
+      } finally {
+        Config.Users.authenticationRequired = true;
+      }
     });
 
     it('ends the session of a deleted user', async () => {

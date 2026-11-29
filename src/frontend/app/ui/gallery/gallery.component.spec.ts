@@ -62,6 +62,7 @@ class MockAuthenticationService {
   preventDownload = false;
   user = new BehaviorSubject({role: UserRoles.Admin} as any);
   isAuthenticated = vi.fn().mockReturnValue(true);
+  hasSession = vi.fn().mockReturnValue(true);
   canSearch = vi.fn().mockReturnValue(true);
   isAuthorized = vi.fn().mockReturnValue(true);
   logout = vi.fn();

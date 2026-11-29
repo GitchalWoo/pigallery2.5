@@ -2,6 +2,7 @@ import {ANIMATION_MODULE_TYPE, enableProdMode, importProvidersFrom, inject, prov
 import {environment} from './environments/environment';
 import {HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi, withXhr} from '@angular/common/http';
 import {ErrorInterceptor} from './app/model/network/helper/error.interceptor';
+import {AccountInterceptor} from './app/model/network/helper/account.interceptor';
 import {DefaultUrlSerializer, Router, UrlSerializer, UrlTree} from '@angular/router';
 import {reloadOnStaleChunks} from './app/model/lazy-loading';
 import {bootstrapApplication, BrowserModule} from '@angular/platform-browser';
@@ -211,6 +212,7 @@ bootstrapApplication(AppComponent, {
       ModalModule, CollapseModule, PopoverModule,
       BsDropdownModule, BsDatepickerModule, TimepickerModule),
     provideMarkdown({loader: HttpClient}),
+    {provide: HTTP_INTERCEPTORS, useClass: AccountInterceptor, multi: true},
     {provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true},
     {provide: UrlSerializer, useClass: CustomUrlSerializer},
     StringifySortingMethod,

@@ -42,7 +42,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | FI2 | Access regression tests (album delete, covers) (done, #77) | S | — | **Yes** |
 | FI3 | Thumbnail processing limits | S–M | — | Resource limits |
 | FI4 | MySQL/MariaDB startup readiness | S | — | — |
-| FI5 | Optional login (`authenticationRequired = false` keeps login available) | S–M | — | **Yes** |
+| FI5 | Optional login (`authenticationRequired = false` keeps login available) (done) | S–M | — | **Yes** |
 | S1a | Runtime dependency catch-up | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up | M | S1a | — |
 | S2 | Node 26 everywhere | S–M | S1a, S1b | Docker images |
@@ -50,7 +50,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S4a | Signals for shared state (zoneless plan phases 0–5) | L | S3 | — |
 | S4b | Zoneless cutover (phase 6) | M | S4a | — |
 
-Suggested order: **FI5 next**, then **S0**, then UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S and U tracks do not depend on each other. FI5 is small and needed immediately; S0 follows so every later pack compiles under strict TypeScript. U1 and U2 are small, user-visible fixes; each gets its own PR. UX1 follows S0 by user decision (2026-11-29), so its new code is written under strict.
+Suggested order: **S0 next** (FI5 is done), then UX1 → U1 → U2 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. The FI, S and U tracks do not depend on each other. S0 comes first so every later pack compiles under strict TypeScript. U1 and U2 are small, user-visible fixes; each gets its own PR. UX1 follows S0 by user decision (2026-11-29), so its new code is written under strict.
 
 ---
 
@@ -99,6 +99,8 @@ Branch `fork/fi4-db-startup`.
 ### FI5 — Optional login (S–M, security)
 
 Branch `fork/fi5-optional-login`. Candidate to offer upstream.
+
+**Done.** Decisions taken during the pack: sharing stays unavailable with optional login (`ConfigDiagnostics.testSharingConfig` still refuses it), the initial `admin` account always gets a random password outside `NODE_ENV=test`, and the CSRF token is rotated after local, share and OIDC sign-in.
 
 - **Backend**: when `Users.authenticationRequired === false`, `AuthenticationMWs.authenticate` and `tryAuthenticate` check `restoreSession(req)` (and sharing) first, falling back to `getUnAuthenticatedUser()` only when no session is active. Keep `POST /user/login`, `POST /user/logout`, OIDC login, and Admin user management available instead of returning `404`. Existing `unAuthenticatedUserRole: Admin` defaults continue to work unchanged.
 - **Security**: keep signed `httpOnly` `SameSite=Lax` cookies, `CSRFProtection`, `HTTPSecurity` origin/Fetch-Metadata checks, rate limits, and fail2ban logging active on login and authenticated writes; ensure `CSRFProtection` also covers any mutating requests allowed for the unauthenticated role. No reverse-proxy header or gateway JWT auth.

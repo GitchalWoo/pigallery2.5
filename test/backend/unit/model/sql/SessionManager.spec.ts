@@ -376,7 +376,7 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
 
     afterEach(sqlHelper.clearDB);
 
-    it('should return unauthenticated session when authenticationRequired is false', async () => {
+    it('includes the visitor projection alongside account projections when login is optional', async () => {
       const sm = new SessionManager();
 
       // Backup and override config
@@ -394,14 +394,15 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
 
       (om.UserManager as any).getUnAuthenticatedUser = () => unauthUser;
 
-      // Also ensure find() would not be used (defensive)
       const originalFind = (om.UserManager as any).find;
-      (om.UserManager as any).find = () => { throw new Error('find() should not be called when auth is disabled'); };
+      const account = {id: 1, name: 'admin', role: UserRoles.Admin, password: ''};
+      om.UserManager.find = async () => [account];
 
       try {
         const sessions = await sm.getAvailableUserSessions();
-        expect(sessions).to.have.lengthOf(1);
+        expect(sessions).to.have.lengthOf(2);
         expect(sessions[0].user).to.eql(unauthUser);
+        expect(sessions[1].user).to.include(account);
         expect(sessions[0].projectionQuery).to.be.undefined;
         expect(sessions[0].user.projectionKey).to.be.a('string').and.not.empty;
       } finally {

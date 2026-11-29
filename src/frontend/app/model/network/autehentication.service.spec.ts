@@ -1,6 +1,7 @@
 import {inject, TestBed} from '@angular/core/testing';
 import {UserService} from './user.service';
-import {UserDTO} from '../../../../common/entities/UserDTO';
+import {UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
+import {Config} from '../../../../common/config/public/Config';
 import {LoginCredential} from '../../../../common/entities/LoginCredential';
 import {AuthenticationService} from './authentication.service';
 import {NetworkService} from './network.service';
@@ -15,7 +16,7 @@ class MockUserService {
   }
 
   public login(_credential: LoginCredential): Promise<UserDTO> {
-    return Promise.resolve({name: 'testUserName'} as UserDTO);
+    return Promise.resolve({id: 1, name: 'testUserName', role: UserRoles.Admin});
   }
 
   public async getSessionUser(): Promise<UserDTO> {
@@ -126,5 +127,47 @@ describe('AuthenticationService', () => {
     await authService.logout();
     await authService.login({} as any);
     expect(authService.loggedOutByUser).toBe(false);
+  });
+
+  it('restores the configured visitor after an optional account logs out', async () => {
+    const original = Config.Users.authenticationRequired;
+    const originalRole = Config.Users.unAuthenticatedUserRole;
+    try {
+      Config.Users.authenticationRequired = false;
+      Config.Users.unAuthenticatedUserRole = UserRoles.Admin;
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      expect(auth.isAuthenticated()).toBe(true);
+      expect(auth.hasSession()).toBe(false);
+
+      const account = await auth.login({} as LoginCredential);
+      expect(auth.user.value).toEqual(account);
+      expect(auth.hasSession()).toBe(true);
+      const visitor = {name: 'Admin', role: UserRoles.Admin, projectionKey: 'public'} as UserDTO;
+      vi.spyOn(userService, 'getSessionUser').mockResolvedValue(visitor);
+      const logout = vi.spyOn(userService, 'logout');
+      await Promise.all([auth.logout(), auth.logout()]);
+
+      expect(logout).toHaveBeenCalledOnce();
+      expect(auth.user.value).toEqual(visitor);
+      expect(auth.hasSession()).toBe(false);
+      expect(auth.isAuthenticated()).toBe(true);
+    } finally {
+      Config.Users.authenticationRequired = original;
+      Config.Users.unAuthenticatedUserRole = originalRole;
+    }
+  });
+
+  it('uses the verified page identity without requesting it again', () => {
+    const pageUser = {id: 1, name: 'server-user', role: UserRoles.Admin};
+    vi.stubGlobal('ServerInject', {user: pageUser});
+    try {
+      const request = vi.spyOn(TestBed.inject(UserService), 'getSessionUser');
+      const auth = TestBed.inject(AuthenticationService);
+      expect(auth.user.value).toBe(pageUser);
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
