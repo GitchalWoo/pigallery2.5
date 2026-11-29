@@ -18,6 +18,20 @@ describe('NotificationService', () => {
     return {info, service, user};
   };
 
+  it('accepts no user while the visitor counts as authenticated (optional login)', () => {
+    const getJson = vi.fn().mockResolvedValue([]);
+    const user = new BehaviorSubject<UserDTO>({name: 'Guest', role: UserRoles.Guest} as UserDTO);
+    new NotificationService(
+      {info: vi.fn()} as unknown as ToastrService,
+      {getJson} as unknown as NetworkService,
+      {user, isAuthenticated: () => true} as unknown as AuthenticationService
+    );
+    expect(() => user.next(undefined)).not.toThrow();
+    expect(() => user.next(null)).not.toThrow();
+    user.next({id: 1, name: 'admin', role: UserRoles.Admin});
+    expect(getJson).toHaveBeenCalledOnce();
+  });
+
   it('can be closed using a button while the user scrolls or selects message text', () => {
     const {info, service} = setUp();
     service.info('Long message', 'Server info');

@@ -58,7 +58,7 @@ export class AuthenticationService {
   }
 
   public async login(credential: LoginCredential): Promise<UserDTO> {
-    const user = await this.userService.login(credential);
+    const user = AuthenticationService.loggedIn(await this.userService.login(credential));
     this.sessionVersion++;
     this.loggedOutByUser = false;
     this.user.next(user);
@@ -66,9 +66,21 @@ export class AuthenticationService {
   }
 
   public async shareLogin(password: string): Promise<UserDTO> {
-    const user = await this.userService.shareLogin(password);
+    const user = AuthenticationService.loggedIn(await this.userService.shareLogin(password));
     this.sessionVersion++;
     this.user.next(user);
+    return user;
+  }
+
+  /**
+   * NetworkService resolves a request with no result when a global error handler took its error
+   * (e.g. NOT_AUTHORISED: a 403 of the origin check behind a misconfigured reverse proxy).
+   * A login without a user did not start a session: keep the current user and let the page tell it.
+   */
+  private static loggedIn(user: UserDTO): UserDTO {
+    if (!user) {
+      throw new ErrorDTO(ErrorCodes.NOT_AUTHORISED, 'The login was refused');
+    }
     return user;
   }
 

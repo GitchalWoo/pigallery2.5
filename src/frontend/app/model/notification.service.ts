@@ -27,16 +27,17 @@ export class NotificationService {
       private networkService: NetworkService,
       private authService: AuthenticationService
   ) {
-    this.authService.user.subscribe(() => {
+    this.authService.user.subscribe((user) => {
+      // no user: login required and nobody signed in
       if (
+          user &&
           this.authService.isAuthenticated() &&
-          (!this.lastUser ||
-              this.lastUser.id !== this.authService.user.value.id) &&
-          this.authService.user.value.role >= UserRoles.User
+          (!this.lastUser || this.lastUser.id !== user.id) &&
+          user.role >= UserRoles.User
       ) {
         this.getServerNotifications();
       }
-      this.lastUser = this.authService.user.value;
+      this.lastUser = user ?? null;
     });
   }
 

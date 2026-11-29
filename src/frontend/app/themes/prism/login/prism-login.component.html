@@ -18,6 +18,9 @@
         <div class="error-message" [hidden]="loginError===false" i18n>
           Wrong username or password
         </div>
+        <div class="error-message" [hidden]="!loginFailed" i18n>
+          The server refused the login. If it keeps happening, tell the administrator.
+        </div>
         @if (oidcError === 'denied') {
           <div class="error-message" i18n>Access denied. Ask the administrator to give you access.</div>
         } @else if (oidcError === 'failed') {
