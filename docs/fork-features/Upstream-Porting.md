@@ -120,7 +120,7 @@ git cherry-pick -x <commit>
   # (adapted from commit <full 40-char upstream hash>)
   ```
 - Restore `.xlf` churn: `git checkout HEAD -- src/frontend/translate/`.
-- Apply frontend behavior in the fork's component style: constructor injection, RxJS, `ChangeDetectionStrategy.Eager`. Do not migrate components to signals.
+- Apply frontend behavior in the fork's component style: constructor injection, `ChangeDetectionStrategy.Eager`, and since S4a signal inputs, outputs and queries, with signals for the state a template shows (AGENTS.md, Signals). RxJS stays where it orchestrates streams.
 - Config additions update `docs/user-guide/configuration.md` in the same commit (the fork has no `ConfigTypes.snapshot.json`).
 - Replace upstream Playwright tests with Vitest (frontend) or Mocha (backend) tests of the same behavior.
 - Fork-only follow-ups (docs, ledger updates, fork-specific config) get their own commit under the user's name.
