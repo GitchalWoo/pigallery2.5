@@ -67,13 +67,13 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
 | S1a | Runtime dependency catch-up (done, #89) | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up (done, #90) | M | S1a | — |
-| S2 | Node 26 everywhere (done) | S–M | S1a, S1b | Docker images |
+| S2 | Node 26 everywhere (done, #91) | S–M | S1a, S1b | Docker images |
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` | M | — | Cookie handling |
 | S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors | L | S3 | — |
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90) and S2 are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90) and S2 (#91) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -224,7 +224,7 @@ mocha 11 → 12, chai 5 → 6, deep-equal-in-any-order 2.2, jsdom 31 (ESLint 10 
 - The `.xlf` files were not regenerated. A merge with xlf-google-translate 2 matches units by source text: three Chinese translations whose stored source still has misplaced placeholders fell back to English, and 41 Chinese targets got a `.` after `。`. Version 1 did the same and also moved every placeholder to the end. AGENTS.md now says not to use `npm run merge-new-translation`.
 - Results: Mocha 1972 passing on SQLite and MariaDB 11.4 (as before), Vitest 675/675, Cypress 68 passing and 15 pending in Brave.
 
-### S2 — Node 26 everywhere (S–M, done)
+### S2 — Node 26 everywhere (S–M, done, #91)
 
 Branch `port/upstream-s2-node26`. Adapted from #1295 (`0879fc39`, `6277afeb`, `5b7a9d8a`).
 
