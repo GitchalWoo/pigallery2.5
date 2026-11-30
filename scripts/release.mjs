@@ -3,7 +3,7 @@ import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {parseArgs} from 'node:util';
-import archiver from 'archiver';
+import {ZipArchive} from 'archiver';
 import {buildFrontend, root, runTool} from './tooling.mjs';
 import {createBuildInfo} from './build-info.mjs';
 
@@ -46,7 +46,7 @@ export async function createRelease(options = {}) {
     return;
   }
 
-  const archive = archiver('zip', {zlib: {level: 9}});
+  const archive = new ZipArchive({zlib: {level: 9}});
   const output = pipeline(archive, createWriteStream(path.join(root, 'pigallery2.zip')));
   archive.glob('**/*', {cwd: releaseDir, dot: true, nodir: true});
   await Promise.all([output, archive.finalize()]);

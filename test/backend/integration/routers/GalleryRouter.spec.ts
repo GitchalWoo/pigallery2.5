@@ -13,7 +13,8 @@ import {ErrorCodes} from '../../../../src/common/entities/Error';
 import {UserRoles} from '../../../../src/common/entities/UserDTO';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {SearchQueryUtils} from '../../../../src/common/SearchQueryUtils';
-import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {ORSearchQuery, SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import AdmZip from 'adm-zip';
 import * as fs from 'node:fs';
 import {mock} from 'node:test';
 import {Logger} from '../../../../src/backend/Logger';
@@ -495,6 +496,51 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
       } finally {
         fs.rmSync(tmpMedia, {recursive: true, force: true});
       }
+    });
+
+    const getZipBody = (query: SearchQueryDTO): Promise<{ status: number, headers: Record<string, string>, body: Buffer }> =>
+      getZip(query)
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        }) as unknown as Promise<{ status: number, headers: Record<string, string>, body: Buffer }>;
+
+    it('should zip the search result with unique file names', async () => {
+      // the search needs the folders in the DB
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory('.', true);
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory('sidecar', true);
+
+      const result = await getZipBody({
+        type: SearchQueryTypes.OR,
+        list: [
+          {type: SearchQueryTypes.file_name, value: 'Chars'} as TextSearch,
+          {type: SearchQueryTypes.file_name, value: 'öüóőúéáű'} as TextSearch
+        ]
+      } as ORSearchQuery);
+
+      (result.should as any).have.status(200);
+      expect(result.headers['content-type']).to.equal('application/zip');
+      expect(result.headers['content-disposition']).to.equal('attachment; filename=SearchResults.zip');
+
+      const entries = new AdmZip(result.body).getEntries();
+      expect(entries.map(e => e.entryName).sort()).to.deep.equal([
+        'Chars.jpg', 'Chars_2.jpg', 'Chars_exiftool.jpg', 'Chars_exiftool_2.jpg', 'test image öüóőúéáű-.,.jpg'
+      ]);
+      const assets = path.join(__dirname, '../../assets');
+      const sources = ['Chars.jpg', 'Chars_exiftool.jpg', 'sidecar/Chars.jpg', 'sidecar/Chars_exiftool.jpg', 'test image öüóőúéáű-.,.jpg']
+        .map(f => fs.readFileSync(path.join(assets, f)));
+      for (const e of entries) {
+        expect(sources.some(s => s.equals(e.getData())), e.entryName).to.be.true;
+      }
+    });
+
+    it('should not zip an empty search result', async () => {
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory('.', true);
+      const result = await getZipBody({type: SearchQueryTypes.file_name, value: 'no_such_file'} as TextSearch);
+      expect(result.headers['content-type']).to.contain('application/json');
+      expect(JSON.parse(result.body.toString('utf8')).error.code).to.equal(ErrorCodes.INPUT_ERROR);
     });
   });
 
