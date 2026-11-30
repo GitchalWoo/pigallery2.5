@@ -5,7 +5,6 @@ export default defineConfig({
 
   e2e: {
     baseUrl: 'http://localhost:8090',
-    allowCypressEnv: false,
     supportFile: 'test/cypress/support/e2e.ts',
     specPattern: 'test/cypress/e2e/**/*.cy.ts',
     fixturesFolder: false,
