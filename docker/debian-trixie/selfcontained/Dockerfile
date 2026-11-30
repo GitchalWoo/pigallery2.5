@@ -1,8 +1,8 @@
 #-----------------BUILDER-----------------
 #-----------------------------------------
-FROM node:24.21.0-trixie AS builder
+FROM node:26-trixie AS builder
 
-RUN npm install --global npm@11.19.0
+RUN npm install --global npm@11.20.0
 # LABEL maintainer="Patrik J. Braun"
 
 ENV SHARP_FORCE_GLOBAL_LIBVIPS=1 \
@@ -25,7 +25,7 @@ RUN npm ci
 COPY . /build
 RUN npm run create-release
 WORKDIR /build/release
-RUN npm install --no-package-lock node-addon-api@8.5.0 node-gyp@11.5.0 && \
+RUN npm install --no-package-lock node-addon-api@8.9.2 node-gyp@13.1.0 && \
     npm run build --prefix node_modules/sharp && \
     mkdir -p /build/release/data/config \
              /build/release/data/db \
@@ -34,7 +34,7 @@ RUN npm install --no-package-lock node-addon-api@8.5.0 node-gyp@11.5.0 && \
 
 #-----------------MAIN--------------------
 #-----------------------------------------
-FROM node:24.21.0-trixie-slim AS main
+FROM node:26-trixie-slim AS main
 WORKDIR /app
 ENV NODE_ENV=production \
     LD_LIBRARY_PATH=/usr/local/lib \

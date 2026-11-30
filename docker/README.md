@@ -20,7 +20,7 @@ again; users and sharing links of the old SQLite database are not carried over.
 
 Published fork images remain amd64/arm64-only. An isolated ARM32 experiment
 using Debian's Node 24 packages passed application and media smoke checks,
-including a Canon CR2 thumbnail. See the [test report and reproduction steps](../docs/fork-features/ARMv7-Docker-Experiment.md).
+including a Canon CR2 thumbnail (not repeated on Node 26). See the [test report and reproduction steps](../docs/fork-features/ARMv7-Docker-Experiment.md).
 
 The [experimental Dockerfile](armv7/Dockerfile.experimental) expects `release/`
 as its build context, not the repository root. It is not a production image.
