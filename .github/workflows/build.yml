@@ -52,6 +52,13 @@ jobs:
       run: npx tsc -p src/frontend/tsconfig.spec.json --noEmit # Vitest compiles with esbuild, which does not type-check
     - name: unused code and dependencies (knip)
       run: npm run knip
+    - name: install scripts (allowScripts)
+      # npm 11.20 silently skips an install script that allowScripts does not cover.
+      # The lockfile check sees every platform; `npm install-scripts ls` lists what this install skipped.
+      run: |
+        npm run check-install-scripts
+        skipped=$(npm install-scripts ls --json | node -e 'console.log(JSON.parse(require("fs").readFileSync(0, "utf8")).allowScripts.length)')
+        if [ "$skipped" != "0" ]; then npm install-scripts ls; echo "::error::npm skipped install scripts that allowScripts does not cover"; exit 1; fi
     - name: tooling tests
       run: npm run test-tooling
     - name: frontend tests (Vitest)

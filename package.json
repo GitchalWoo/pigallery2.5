@@ -37,6 +37,7 @@
     "pretest-backend-coverage": "node scripts/test-env.mjs && npm run build-backend",
     "test-backend-coverage": "c8 mocha test",
     "test-tooling": "node --test scripts/test/*.test.mjs",
+    "check-install-scripts": "node scripts/check-install-scripts.mjs",
     "verify": "node scripts/verify.mjs"
   },
   "repository": {
@@ -169,6 +170,7 @@
     "cypress@16.4.0": true,
     "esbuild@0.28.2": true,
     "ffmpeg-static": true,
+    "fsevents": false,
     "lmdb@3.5.9": true,
     "msgpackr-extract@3.0.7": true
   }
