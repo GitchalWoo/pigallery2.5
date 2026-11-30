@@ -68,12 +68,12 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S1a | Runtime dependency catch-up (done, #89) | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up (done, #90) | M | S1a | — |
 | S2 | Node 26 everywhere (done, #91) | S–M | S1a, S1b | Docker images |
-| S3 | Drop `ngx-cookie-service` and `ngx-toastr` | M | — | Cookie handling |
+| S3 | Drop `ngx-cookie-service` and `ngx-toastr` (done, #92) | M | — | Cookie handling |
 | S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors | L | S3 | — |
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90) and S2 (#91) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90), S2 (#91) and S3 (#92) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -240,13 +240,22 @@ Branch `port/upstream-s2-node26`. Adapted from #1295 (`0879fc39`, `6277afeb`, `5
 - npm moved to 11.20.0, the npm of Node 26 (CI, Docker, `engines`, `packageManager`). It skips every dependency install script that `allowScripts` does not cover. **New check** (user decision): `npm run check-install-scripts` fails when a package with an install script in `package-lock.json` has no `allowScripts` entry or an entry matches nothing (a pinned `name@version` after an update); CI also fails when `npm install-scripts ls` lists a skipped script. `fsevents` (macOS only, ships its binary) is denied explicitly.
 - Already in the fork: `better-sqlite3` 12.11.1, `allowScripts`, the exifr `stat()` workaround (#1408), no armv7 image and no `--unsafe-perm`. Upstream's Node 24 + 26 CI matrix was not taken (Node 26 only). `node-addon-api` 8.9.2 and `node-gyp` 13.1.0 build sharp in the images, as upstream.
 
-### S3 — Drop `ngx-cookie-service` and `ngx-toastr` (M)
+### S3 — Drop `ngx-cookie-service` and `ngx-toastr` (M, done, #92)
 
 Branch `port/upstream-s3-drop-libraries`. Adapted from `6c976a37` (#1239) and `faf4d5c4` (#1240), both inside #1262.
 
 - `ngx-cookie-service` → a small cookie helper. The CSRF cookie must still be read and sent by `NetworkService`. Upstream's removal of the session-cookie check in `AuthenticationService` applies too (the session cookie is `httpOnly`).
 - `ngx-toastr` → a small notification service and component. This removes the Angular peer override in `package.json`. Keep the fork's session-ended toast, the P15b server-notification layout and the P11 error toasts; restyle for the Classic and Prism themes.
 - Fork already has its own clipboard and device services (Techdebt R2, R3). Take upstream's hidden-textarea fallback for plain HTTP, where `navigator.clipboard` does not exist; the fork's `ClipboardService` has none.
+
+**Done.** Differences from the plan (impact report approved 2026-12-01, with its four recommended answers):
+
+- **Toasts**: upstream's current toast system (`78ed0401`, `68ca3a26`: cards with an icon, title, text, close button and countdown bar; more than 3 notifications collapse into a summary card) instead of the small first version of `faf4d5c4`. Without its upload parts (progress, cancel, retry, the bottom-right stack): the fork keeps its uploader cards (P02). Moving the uploader into toasts would be a separate UX pack.
+- **Everybody sees toasts** (user decision): upstream shows them only to logged-in users. Visitors (optional login) and share guests copy links and see errors too. When a session ends, every toast closes except those with `keepOnLogout` (the "session ended" warning).
+- Kept from the fork: server notifications close only with their button (`closeOnClick: false`, as toastr's `tapToDismiss: false`), so a long text can be scrolled or selected; cards are at most `min(18rem, 45vh)` high (upstream: `80vh - 2rem`).
+- **Security**: toast texts are bound as text, never HTML (Vitest checks an `<img onerror>` text). The settings cookies get `Secure` on HTTPS (ngx-cookie-service did not set it); names, paths and `SameSite=Lax` are unchanged. The server still checks the CSRF token; the frontend only reads it.
+- **Clipboard**: the hidden-textarea fallback went into the fork's `ClipboardService`; upstream's `appCopy` directive was not taken. The share dialog copies by itself only with the clipboard API, since the fallback needs a click.
+- Upstream's session-cookie check removal was already in the fork (it reads `ServerInject.user`).
 
 ### S4a — Signals for shared state (L)
 
