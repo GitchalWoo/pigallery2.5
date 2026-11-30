@@ -66,14 +66,14 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | FI4 | MySQL/MariaDB startup readiness (done, #88) | S | — | — |
 | FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
 | S1a | Runtime dependency catch-up (done, #89) | S | — | Mail and zip output |
-| S1b | Test and lint tooling catch-up | M | S1a | — |
+| S1b | Test and lint tooling catch-up (done) | M | S1a | — |
 | S2 | Node 26 everywhere | S–M | S1a, S1b | Docker images |
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` | M | — | Cookie handling |
 | S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors | L | S3 | — |
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88) and S1a (#89) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89) and S1b are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -213,6 +213,16 @@ Compare upstream's tests of `da27bf81` (email, zip and `index.html` before the u
 Branch `port/upstream-s1b-test-tooling`. Adapted from `d08f1559` (#1296) and `5b98e12f` (#1265).
 
 mocha 11 → 12, chai 5 → 6, deep-equal-in-any-order 2.2, jsdom 31 (ESLint 10 moved to G5), xlf-google-translate 2, Cypress 15 → 16. Keep c8, `test/root-hooks.cjs` and the Chokidar 6 pin; run `npm ls --all` after the lockfile changes. The full Mocha suite (both engines), Vitest, Cypress and `ng lint` must pass unchanged.
+
+**Done.** Differences from the plan (impact report approved 2026-11-30; the Cypress browser and the `diff` override were decided during the work, the same day):
+
+- Sources: jsdom 31 comes from `785390f2` (#1277), xlf-google-translate 2 from `396a6eb4` (#1279) and deep-equal-in-any-order 2.2 from `b3cf5d16` (#1281), not from `d08f1559`. c8 had already replaced nyc in the fork; only the `.nyc_output/` ignore line was left to remove.
+- Newer patches than upstream: Cypress 16.4.0 (upstream 16.2.1) and jsdom 31.0.1 (upstream 31.0.0), pinned exactly.
+- **CI runs Cypress in Chrome, not Electron** (user decision). Under Cypress 16 the headless Electron window renders no frames (cypress-io/cypress#35508, open): screenshots time out, the ngx-bootstrap datepicker stays hidden and an animated `scrollTo` hangs. The plan had kept Electron until S2. In Chromium (Brave 158) the full suite passes without spec changes; Cypress 16's native network interception, faster typing, `checkVisibility()` visibility check and query-style `getCookie()` needed none.
+- `allowCypressEnv` left `cypress.config.ts` (Cypress 16 removed it with `Cypress.env()`).
+- The `diff: 8.0.3` override was removed (user decision): mocha 12, its only user, asks for `diff` ^9 and now gets 9.0.0, newer than the advisory fix. The `glob` 14.0.6 override stays.
+- The `.xlf` files were not regenerated. A merge with xlf-google-translate 2 matches units by source text: three Chinese translations whose stored source still has misplaced placeholders fell back to English, and 41 Chinese targets got a `.` after `。`. Version 1 did the same and also moved every placeholder to the end. AGENTS.md now says not to use `npm run merge-new-translation`.
+- Results: Mocha 1972 passing on SQLite and MariaDB 11.4 (as before), Vitest 675/675, Cypress 68 passing and 15 pending in Brave.
 
 ### S2 — Node 26 everywhere (S–M)
 
