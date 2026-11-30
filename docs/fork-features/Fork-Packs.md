@@ -271,7 +271,7 @@ Split into five PRs (impact report approved 2026-12-01), each passing its exit r
 
 | PR | Upstream reference | Scope | Status |
 | --- | --- | --- | --- |
-| S4a-1 | `11aee6f0` (E1) | Zoneless test harness (phase 0); `AuthenticationService.user`, `ShareService`, `NotificationService` state as signals; functional interceptors; app shell, frame, login, share login, language menu, loading bar | This PR |
+| S4a-1 | `11aee6f0` (E1) | Zoneless test harness (phase 0); `AuthenticationService.user`, `ShareService`, `NotificationService` state as signals; functional interceptors; app shell, frame, login, share login, language menu, loading bar | #93 |
 | S4a-2 | `874c5152` (E2), gallery hunks of `516486d8`/`ed93fc37` (E5) | Gallery content pipeline, thumbnails (phase 1), grid, navigator, filter, share dialog, Timeline | — |
 | S4a-3 | `28994f9b` (E3), `2cacf685` (E5) | Settings and admin | — |
 | S4a-4 | `6a4b1df0` (E4), rest of `516486d8`/`ed93fc37` (E5) | Theme, version, albums, duplicates, faces, map, search, pickers; `CssUrlPipe` replaces three `bypassSecurityTrustStyle` calls | — |
