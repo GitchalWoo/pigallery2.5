@@ -1,6 +1,6 @@
 #-----------------BUILDER-----------------
 #-----------------------------------------
-FROM node:26-alpine3.23 AS builder
+FROM node:26-alpine3.24 AS builder
 
 RUN npm install --global npm@11.20.0
 
@@ -51,7 +51,7 @@ RUN mkdir -p /app/data/config && \
 
 #-----------------MAIN--------------------
 #-----------------------------------------
-FROM node:26-alpine3.23 AS main
+FROM node:26-alpine3.24 AS main
 WORKDIR /app
 ENV NODE_ENV=production \
     LD_LIBRARY_PATH=/usr/local/lib \
