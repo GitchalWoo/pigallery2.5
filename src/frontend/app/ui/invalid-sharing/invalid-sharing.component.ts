@@ -31,7 +31,7 @@ export class InvalidSharingComponent {
   }
 
   get canOpenGallery(): boolean {
-    const user = this.authentication.user.value;
+    const user = this.authentication.user();
     return !!user && !user.usedSharingKey;
   }
 

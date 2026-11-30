@@ -1,4 +1,4 @@
-import {BehaviorSubject} from 'rxjs';
+import {fakeUser} from '../testing/fake-user';
 import {AppComponent} from './app.component';
 import {UserDTO, UserRoles} from '../../common/entities/UserDTO';
 import {Config} from '../../common/config/public/Config';
@@ -6,9 +6,10 @@ import {Config} from '../../common/config/public/Config';
 // #1306: the login page knows where to go back to
 describe('AppComponent', () => {
   const setUp = async (options: { navigated?: boolean, loginPage?: boolean, sessionEndedNotice?: boolean } = {}) => {
-    const user = new BehaviorSubject<UserDTO>({id: 1, name: 'u', role: UserRoles.Admin});
+    const user = fakeUser({id: 1, name: 'u', role: UserRoles.Admin});
     const authenticationService = {
-      user,
+      user: user.signal,
+      userChanges: user.changes,
       hasSession: () => !!user.value?.id,
       loggedOutByUser: false
     };

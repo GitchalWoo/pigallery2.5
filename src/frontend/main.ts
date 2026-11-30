@@ -1,8 +1,8 @@
 import {ANIMATION_MODULE_TYPE, enableProdMode, importProvidersFrom, inject, provideAppInitializer, provideZoneChangeDetection} from '@angular/core';
 import {environment} from './environments/environment';
-import {HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi, withXhr} from '@angular/common/http';
-import {ErrorInterceptor} from './app/model/network/helper/error.interceptor';
-import {AccountInterceptor} from './app/model/network/helper/account.interceptor';
+import {HttpClient, provideHttpClient, withInterceptors, withXhr} from '@angular/common/http';
+import {errorInterceptor} from './app/model/network/helper/error.interceptor';
+import {accountInterceptor} from './app/model/network/helper/account.interceptor';
 import {DefaultUrlSerializer, Router, UrlSerializer, UrlTree} from '@angular/router';
 import {reloadOnStaleChunks} from './app/model/lazy-loading';
 import {bootstrapApplication, BrowserModule} from '@angular/platform-browser';
@@ -210,8 +210,6 @@ bootstrapApplication(AppComponent, {
       ModalModule, CollapseModule, PopoverModule,
       BsDropdownModule, BsDatepickerModule, TimepickerModule),
     provideMarkdown({loader: HttpClient}),
-    {provide: HTTP_INTERCEPTORS, useClass: AccountInterceptor, multi: true},
-    {provide: HTTP_INTERCEPTORS, useClass: ErrorInterceptor, multi: true},
     {provide: UrlSerializer, useClass: CustomUrlSerializer},
     StringifySortingMethod,
     NetworkService,
@@ -247,7 +245,8 @@ bootstrapApplication(AppComponent, {
     FileSizePipe,
     DatePipe,
     DurationPipe,
-    provideHttpClient(withXhr(), withInterceptorsFromDi()),
+    // the account header first, then the error handling (it logs out on the 401 of that account)
+    provideHttpClient(withXhr(), withInterceptors([accountInterceptor, errorInterceptor])),
     {provide: ANIMATION_MODULE_TYPE, useValue: 'NoopAnimations'}
   ]
 })

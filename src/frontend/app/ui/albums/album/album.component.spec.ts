@@ -1,6 +1,6 @@
+import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
-import {BehaviorSubject} from 'rxjs';
 import {BsModalRef, BsModalService} from 'ngx-bootstrap/modal';
 import {NgIconsModule} from '@ng-icons/core';
 import {ionLockClosedOutline, ionTrashOutline} from '@ng-icons/ionicons';
@@ -24,7 +24,7 @@ class MockAlbumsService {
 }
 
 class MockAuthenticationService {
-  user = new BehaviorSubject({role: UserRoles.Admin});
+  user = signal({role: UserRoles.Admin});
 }
 
 class MockBsModalService {

@@ -1,6 +1,6 @@
-import {Injectable} from '@angular/core';
+import {Injectable, type Signal, signal, type WritableSignal} from '@angular/core';
 import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
-import {BehaviorSubject} from 'rxjs';
+import {BehaviorSubject, type Observable} from 'rxjs';
 import {UserService} from './user.service';
 import {LoginCredential} from '../../../../common/entities/LoginCredential';
 import {Config} from '../../../../common/config/public/Config';
@@ -16,7 +16,17 @@ declare namespace ServerInject {
 
 @Injectable({providedIn: 'root'})
 export class AuthenticationService {
-  public readonly user: BehaviorSubject<UserDTO | null>;
+  /** The signed-in user, the visitor of a gallery with optional login, or null (nobody signed in). */
+  public readonly user: Signal<UserDTO | null>;
+  /**
+   * Every change of the user, synchronously and also when the same user is set again; replays the current one.
+   * For the code that must react before the next request (the gallery cache owner, the Timeline's cached days)
+   * or to each session transition (the login redirect, closing toasts): an effect would run only on the next
+   * change detection and see just the last of several changes.
+   */
+  public readonly userChanges: Observable<UserDTO | null>;
+  private readonly currentUser: WritableSignal<UserDTO | null>;
+  private readonly userSubject: BehaviorSubject<UserDTO | null>;
   // the user logged out (not: the session ended), so the login page does not take them back to where they were
   public loggedOutByUser = false;
   private sessionVersion = 0;
@@ -29,12 +39,15 @@ export class AuthenticationService {
   ) {
     // The server has already checked its HttpOnly session cookie when rendering the page.
     const pageUser = typeof ServerInject === 'undefined' ? null : ServerInject.user;
-    this.user = new BehaviorSubject(pageUser ?? this.visitor());
+    this.currentUser = signal(pageUser ?? this.visitor());
+    this.user = this.currentUser.asReadonly();
+    this.userSubject = new BehaviorSubject(this.currentUser());
+    this.userChanges = this.userSubject.asObservable();
 
     networkService.addGlobalErrorHandler((error: ErrorDTO) => {
       if (error.code === ErrorCodes.NOT_AUTHENTICATED) {
         if (!this.logoutRequest) {
-          this.user.next(this.visitor());
+          this.setUser(this.visitor());
         }
         return true;
       }
@@ -51,8 +64,8 @@ export class AuthenticationService {
 
     // TODO: refactor architecture remove shareService dependency
     window.setTimeout(() => {
-      this.user.subscribe((u) => {
-        this.shareService.onNewUser(u);
+      this.userChanges.subscribe((u) => {
+        void this.shareService.onNewUser(u);
       });
     }, 0);
   }
@@ -61,14 +74,14 @@ export class AuthenticationService {
     const user = AuthenticationService.loggedIn(await this.userService.login(credential));
     this.sessionVersion++;
     this.loggedOutByUser = false;
-    this.user.next(user);
+    this.setUser(user);
     return user;
   }
 
   public async shareLogin(password: string): Promise<UserDTO> {
     const user = AuthenticationService.loggedIn(await this.userService.shareLogin(password));
     this.sessionVersion++;
-    this.user.next(user);
+    this.setUser(user);
     return user;
   }
 
@@ -86,20 +99,21 @@ export class AuthenticationService {
 
   /** Whether the current visitor can enter the ordinary gallery routes. */
   public isAuthenticated(): boolean {
-    return !Config.Users.authenticationRequired || !!this.user.value;
+    return !Config.Users.authenticationRequired || !!this.user();
   }
 
   public hasSession(): boolean {
-    const user = this.user.value;
+    const user = this.user();
     return this.hasAccount() || !!user?.usedSharingKey;
   }
 
   public hasAccount(): boolean {
-    return typeof this.user.value?.id === 'number';
+    return typeof this.user()?.id === 'number';
   }
 
   public isAuthorized(role: UserRoles): boolean {
-    return !!this.user.value && this.user.value.role >= role;
+    const user = this.user();
+    return !!user && user.role >= role;
   }
 
   public canSearch(): boolean {
@@ -107,7 +121,7 @@ export class AuthenticationService {
   }
 
   public get preventDownload(): boolean {
-    return this.user.value?.preventDownload === true;
+    return this.user()?.preventDownload === true;
   }
 
   /**
@@ -133,15 +147,15 @@ export class AuthenticationService {
       this.shareService.dropSharing();
     }
     if (resumeSharing && this.shareService.isSharing()) {
-      this.user.next(null);
+      this.setUser(null);
       await this.getSessionUser();
     } else if (!this.shareService.isSharing() && Config.Users.authenticationRequired === false) {
       const visitor = await this.getSessionUser();
       if (!visitor) {
-        this.user.next(this.visitor());
+        this.setUser(this.visitor());
       }
     } else {
-      this.user.next(null);
+      this.setUser(null);
     }
   }
 
@@ -150,7 +164,7 @@ export class AuthenticationService {
     try {
       const user = await this.userService.getSessionUser();
       if (version === this.sessionVersion) {
-        this.user.next(user ?? this.visitor());
+        this.setUser(user ?? this.visitor());
       }
       return user;
     } catch (error) {
@@ -159,6 +173,11 @@ export class AuthenticationService {
       }
       return null;
     }
+  }
+
+  private setUser(user: UserDTO | null): void {
+    this.currentUser.set(user);
+    this.userSubject.next(user);
   }
 
   private visitor(): UserDTO | null {

@@ -1,3 +1,4 @@
+import {type FakeUser, fakeUser} from '../../../testing/fake-user';
 import {BehaviorSubject} from 'rxjs';
 import {TimelineStore} from './timeline.store';
 import {MediaDTO} from '../../../../common/entities/MediaDTO';
@@ -54,7 +55,7 @@ const summaryOf = (days: [number, number][]): TimelineSummaryDTO => ({years: [],
 describe('TimelineStore', () => {
   let requests: { url: string; query: Record<string, number>; response: Deferred<TimelinePageDTO> }[];
   let summaryRequests: Deferred<TimelineSummaryDTO>[];
-  let user: BehaviorSubject<UserDTO>;
+  let user: FakeUser;
   let version: BehaviorSubject<string>;
   let store: TimelineStore;
 
@@ -64,7 +65,7 @@ describe('TimelineStore', () => {
   beforeEach(() => {
     requests = [];
     summaryRequests = [];
-    user = new BehaviorSubject<UserDTO>({id: 1, name: 'u', role: UserRoles.User} as UserDTO);
+    user = fakeUser({id: 1, name: 'u', role: UserRoles.User} as UserDTO);
     version = new BehaviorSubject<string>('v1');
     const network = {
       getJson: (url: string, query: Record<string, number>) => {
@@ -78,7 +79,7 @@ describe('TimelineStore', () => {
         return response.promise;
       }
     };
-    store = new TimelineStore(network as never, {version} as never, {user} as never);
+    store = new TimelineStore(network as never, {version} as never, {user: user.signal, userChanges: user.changes} as never);
   });
 
   const loadSummary = async (days: [number, number][]): Promise<void> => {

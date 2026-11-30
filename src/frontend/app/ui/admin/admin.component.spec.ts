@@ -1,5 +1,5 @@
 import {ViewportScroller} from '@angular/common';
-import {Component, CUSTOM_ELEMENTS_SCHEMA} from '@angular/core';
+import {Component, CUSTOM_ELEMENTS_SCHEMA, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {NgIconComponent} from '@ng-icons/core';
 import {BehaviorSubject} from 'rxjs';
@@ -26,7 +26,7 @@ describe('AdminComponent build identity popover', () => {
     TestBed.configureTestingModule({
       providers: [
         {provide: ViewportScroller, useValue: {}},
-        {provide: NotificationService, useValue: {countedNotifications: []}},
+        {provide: NotificationService, useValue: {countedNotifications: signal([])}},
         {provide: PiTitleService, useValue: {setTitle: vi.fn()}},
         {provide: SettingsService, useValue: {settings, configPriority: 1, configStyle: ConfigStyle.compact}},
       ],

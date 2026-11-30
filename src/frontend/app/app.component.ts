@@ -42,7 +42,7 @@ export class AppComponent implements OnInit, OnDestroy {
     // The share guard handles the first unauthenticated entry, before Router has committed the URL.
     const guardHandlesEntry = this.shareService.isSharing() && !this.authenticationService.hasSession();
     let hadSession = this.authenticationService.hasSession();
-    this.subscription = this.authenticationService.user.pipe(skip(guardHandlesEntry ? 1 : 0)).subscribe((): void => {
+    this.subscription = this.authenticationService.userChanges.pipe(skip(guardHandlesEntry ? 1 : 0)).subscribe((): void => {
       const hasSession = this.authenticationService.hasSession();
       const sessionEnded = hadSession && !hasSession;
       hadSession = hasSession;

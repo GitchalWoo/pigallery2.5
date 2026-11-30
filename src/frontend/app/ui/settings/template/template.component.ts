@@ -117,7 +117,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
 
     if (
       !this.authService.isAuthenticated() ||
-      (this.authService.user.value?.role ?? 0) < UserRoles.Admin
+      (this.authService.user()?.role ?? 0) < UserRoles.Admin
     ) {
       this.navigation.toLogin();
       return;

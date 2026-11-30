@@ -1,4 +1,5 @@
-import {BehaviorSubject, Subject} from 'rxjs';
+import {Subject} from 'rxjs';
+import {signal} from '@angular/core';
 import {ShareService} from './share.service';
 import {NavigationService} from '../../model/navigation.service';
 import {AuthenticationService} from '../../model/network/authentication.service';
@@ -23,16 +24,16 @@ describe('ShareService public sharing info', () => {
     const {networkService, service} = setUp({sharingKey: 'key1', passwordProtected: true});
     await (service as any).checkSharing('key1');
     expect(networkService.getJson).toHaveBeenCalledWith('/share/key1/publicInfo');
-    expect(service.sharingIsValid.value).toBe(true);
-    expect(service.publicSharingSubject.value).toEqual({sharingKey: 'key1', passwordProtected: true});
+    expect(service.sharingIsValid()).toBe(true);
+    expect(service.publicSharing()).toEqual({sharingKey: 'key1', passwordProtected: true});
   });
 
   it('drops the public info of an invalid sharing', async () => {
     const {service} = setUp({sharingKey: 'other', passwordProtected: false});
-    service.publicSharingSubject.next({sharingKey: 'key1', passwordProtected: true});
+    service.publicSharing.set({sharingKey: 'key1', passwordProtected: true});
     await (service as any).checkSharing('key1');
-    expect(service.sharingIsValid.value).toBe(false);
-    expect(service.publicSharingSubject.value).toBeNull();
+    expect(service.sharingIsValid()).toBe(false);
+    expect(service.publicSharing()).toBeNull();
   });
   it('does not restore public metadata when a response arrives after dropping the share', async () => {
     const {networkService, service} = setUp({sharingKey: 'key1', passwordProtected: true});
@@ -40,8 +41,8 @@ describe('ShareService public sharing info', () => {
     service.dropSharing();
     await expect(loading).resolves.toBeNull();
     expect(networkService.getJson).toHaveBeenCalledTimes(1);
-    expect(service.sharingIsValid.value).toBeNull();
-    expect(service.sharingSubject.value).toBeNull();
+    expect(service.sharingIsValid()).toBeNull();
+    expect(service.sharing()).toBeNull();
   });
 
   it('distinguishes a missing share from a retryable public-info failure', async () => {
@@ -49,10 +50,10 @@ describe('ShareService public sharing info', () => {
     await service.getPublicSharing();
     networkService.getJson.mockRejectedValueOnce({code: ErrorCodes.GENERAL_ERROR});
     await expect(service.reloadPublicSharing()).resolves.toBeNull();
-    expect(service.sharingIsValid.value).toBeNull();
+    expect(service.sharingIsValid()).toBeNull();
     networkService.getJson.mockRejectedValueOnce({code: ErrorCodes.SHARING_NOT_FOUND});
     await expect(service.reloadPublicSharing()).resolves.toBeNull();
-    expect(service.sharingIsValid.value).toBe(false);
+    expect(service.sharingIsValid()).toBe(false);
   });
 
   it('uses an explicit default, then search, then the folder represented by a directory query', () => {
@@ -84,7 +85,7 @@ describe('NavigationService.toLogin of a sharing', () => {
       getSharingKey: () => 'key1',
       getPublicSharing: vi.fn().mockResolvedValue({sharingKey: 'key1', passwordProtected})
     };
-    const authenticationService = {user: new BehaviorSubject(null)};
+    const authenticationService = {user: signal(null)};
     const service = new NavigationService(router, shareService as any, authenticationService as any, TestBed.inject(Location));
     return {navigateByUrl, service};
   };
@@ -123,7 +124,7 @@ describe('AuthenticationService.logout of a sharing', () => {
     await service.logout();
     expect(userService.logout).toHaveBeenCalled();
     expect(userService.getSessionUser).toHaveBeenCalled();
-    expect(service.user.value).toEqual({name: 'Guest', role: UserRoles.LimitedGuest});
+    expect(service.user()).toEqual({name: 'Guest', role: UserRoles.LimitedGuest});
   });
 
   it('leaves a passwordless sharing before publishing the logged-out state', async () => {
@@ -131,7 +132,7 @@ describe('AuthenticationService.logout of a sharing', () => {
     await service.logout();
     expect(shareService.dropSharing).toHaveBeenCalledOnce();
     expect(userService.getSessionUser).not.toHaveBeenCalled();
-    expect(service.user.value).toBeNull();
+    expect(service.user()).toBeNull();
   });
 
   it('does not log in again when the sharing needs its password (no logout loop)', async () => {
@@ -139,7 +140,7 @@ describe('AuthenticationService.logout of a sharing', () => {
     await service.logout(ErrorCodes.NOT_AUTHENTICATED_SHARING);
     expect(userService.logout).toHaveBeenCalled();
     expect(userService.getSessionUser).not.toHaveBeenCalled();
-    expect(service.user.value).toBeNull();
+    expect(service.user()).toBeNull();
   });
 });
 

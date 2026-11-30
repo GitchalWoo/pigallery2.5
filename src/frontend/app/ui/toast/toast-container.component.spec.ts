@@ -1,3 +1,4 @@
+import {signal} from '@angular/core';
 import {type ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideIcons} from '@ng-icons/core';
 import {
@@ -8,7 +9,7 @@ import {
   ionInformationCircleOutline,
   ionWarningOutline
 } from '@ng-icons/ionicons';
-import {BehaviorSubject} from 'rxjs';
+import {of} from 'rxjs';
 import {ToastContainerComponent} from './toast-container.component';
 import {ToastService} from './toast.service';
 import {AuthenticationService} from '../../model/network/authentication.service';
@@ -28,7 +29,7 @@ describe('ToastContainerComponent', () => {
           ionAlertCircle, ionCheckmarkCircle, ionChevronDownOutline, ionChevronUpOutline,
           ionInformationCircleOutline, ionWarningOutline
         }),
-        {provide: AuthenticationService, useValue: {user: new BehaviorSubject(null), hasSession: (): boolean => false}}
+        {provide: AuthenticationService, useValue: {user: signal(null), userChanges: of(null), hasSession: (): boolean => false}}
       ]
     });
     fixture = TestBed.createComponent(ToastContainerComponent);

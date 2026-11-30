@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core';
 import {LoadingBarService} from '../../model/loading-bar.service';
 
 @Component({
@@ -9,20 +9,17 @@ import {LoadingBarService} from '../../model/loading-bar.service';
   imports: []
 })
 export class TopLoadingBarComponent {
-  @Input() active?: boolean;
-  @Input() suppressed = false;
-  @Input() zIndex?: number;
+  readonly active = input<boolean>();
+  readonly suppressed = input(false);
+  readonly zIndex = input<number>();
 
-  constructor(public loadingBarService: LoadingBarService) {}
-
-  get isBarActive(): boolean {
-    if (this.suppressed) {
+  readonly isBarActive = computed((): boolean => {
+    if (this.suppressed()) {
       return false;
     }
-    if (this.active !== undefined) {
-      return this.active;
-    }
-    return this.loadingBarService.isLoading();
-  }
+    return this.active() ?? this.loadingBarService.isLoading();
+  });
+
+  constructor(public loadingBarService: LoadingBarService) {}
 }
 

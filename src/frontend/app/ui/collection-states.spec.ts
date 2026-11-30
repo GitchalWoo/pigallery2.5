@@ -1,8 +1,7 @@
-import {CUSTOM_ELEMENTS_SCHEMA} from '@angular/core';
+import {CUSTOM_ELEMENTS_SCHEMA, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {provideIcons} from '@ng-icons/core';
 import {ionAddOutline, ionAlbumsOutline, ionPeopleOutline, ionWarningOutline} from '@ng-icons/ionicons';
-import {BehaviorSubject} from 'rxjs';
 import {BsModalService} from 'ngx-bootstrap/modal';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {AuthenticationService} from '../model/network/authentication.service';
@@ -32,7 +31,7 @@ describe('Collection page states', () => {
         {provide: NetworkService, useValue: {getJson}},
         {provide: BsModalService, useValue: {}},
         {provide: AuthenticationService, useValue: {
-          user: new BehaviorSubject({role: UserRoles.Admin}),
+          user: signal({role: UserRoles.Admin}),
           isAuthenticated: () => true,
         }},
         {provide: ShareService, useValue: {wait: () => Promise.resolve()}},

@@ -1,8 +1,8 @@
-import {CUSTOM_ELEMENTS_SCHEMA} from '@angular/core';
+import {CUSTOM_ELEMENTS_SCHEMA, type EnvironmentProviders, signal, type WritableSignal} from '@angular/core';
+import {provideZonelessTesting, rendered} from '../../../testing/zoneless';
 import {TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
 import {NgIconComponent} from '@ng-icons/core';
-import {BehaviorSubject} from 'rxjs';
 import {UserRoles} from '../../../../common/entities/UserDTO';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {NotificationService} from '../../model/notification.service';
@@ -18,13 +18,16 @@ import {Config} from '../../../../common/config/public/Config';
 import {NavigationService} from '../../model/navigation.service';
 
 describe('FrameComponent navbar', () => {
-  function render(session = new BehaviorSubject({id: 1, role: UserRoles.Admin}), navigation = {toLogin: vi.fn().mockResolvedValue(true)}) {
+  function render(session = signal<{id: number | undefined; role: UserRoles; name?: string}>({id: 1, role: UserRoles.Admin}),
+                  navigation = {toLogin: vi.fn().mockResolvedValue(true)},
+                  {notifications = signal(0), extraProviders = []}: {notifications?: WritableSignal<number>, extraProviders?: EnvironmentProviders[]} = {}) {
     TestBed.configureTestingModule({
       providers: [
+        ...extraProviders,
         provideRouter([]),
-        {provide: AuthenticationService, useValue: {user: session, hasSession: () => !!session.value.id}},
+        {provide: AuthenticationService, useValue: {user: session, hasSession: () => !!session().id}},
         {provide: NavigationService, useValue: navigation},
-        {provide: NotificationService, useValue: {numberOfNotifications: new BehaviorSubject(0)}},
+        {provide: NotificationService, useValue: {numberOfNotifications: notifications}},
         {provide: QueryService, useValue: {getParams: () => ({})}},
         {provide: ThemeService, useValue: {toggleMode: vi.fn()}},
         {provide: GalleryService, useValue: {autoPollInterval: 0}},
@@ -44,7 +47,7 @@ describe('FrameComponent navbar', () => {
     const original = Config.Users.authenticationRequired;
     try {
       Config.Users.authenticationRequired = false;
-      const session = new BehaviorSubject({id: undefined as unknown as number, role: UserRoles.Admin});
+      const session = signal<{id: number | undefined; role: UserRoles}>({id: undefined, role: UserRoles.Admin});
       const navigation = {toLogin: vi.fn().mockResolvedValue(true)};
       const fixture = render(session, navigation);
       const toggle = fixture.nativeElement.querySelector('#button-frame-menu') as HTMLButtonElement;
@@ -58,7 +61,7 @@ describe('FrameComponent navbar', () => {
       loginButton!.click();
       expect(navigation.toLogin).toHaveBeenCalledWith('/');
 
-      session.next({id: 1, role: UserRoles.Admin});
+      session.set({id: 1, role: UserRoles.Admin});
       fixture.detectChanges();
       expect(menu!.textContent).not.toContain('Log in');
       expect(menu!.textContent).toContain('Logout');
@@ -89,15 +92,37 @@ describe('FrameComponent navbar', () => {
     const toolsMenu = menu!.querySelector<HTMLElement>('#dropdown-frame-tools');
     expect(toolsMenu!.classList.contains('show')).toBe(true);
     toolsMenu!.click();
-    expect(fixture.componentInstance.dropdown.isOpen).toBe(true);
+    expect(fixture.componentInstance.dropdown().isOpen).toBe(true);
 
     document.body.click();
-    expect(fixture.componentInstance.dropdown.isOpen).toBe(false);
+    expect(fixture.componentInstance.dropdown().isOpen).toBe(false);
 
     const reopened = await open();
     expect(reopened!.querySelector('#dropdown-frame-tools')!.classList.contains('show')).toBe(false);
     reopened!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
-    expect(fixture.componentInstance.dropdown.isOpen).toBe(false);
+    expect(fixture.componentInstance.dropdown().isOpen).toBe(false);
     expect(document.activeElement).toBe(toggle);
+  });
+
+  // S4a: the user and the notification count come from services, not from an event of this view
+  it('follows the signed-in user and the notification count without Zone.js', async () => {
+    const original = Config.Users.authenticationRequired;
+    try {
+      Config.Users.authenticationRequired = true;
+      const session = signal<{id: number | undefined; role: UserRoles; name?: string}>({id: 1, role: UserRoles.Admin, name: 'first'});
+      const notifications = signal(0);
+      const fixture = render(session, undefined, {notifications, extraProviders: [provideZonelessTesting()]});
+      let element = await rendered(fixture);
+      expect(element.textContent).toContain('first');
+      expect(element.querySelector('.navbar-badge')).toBeNull();
+
+      session.set({id: 2, role: UserRoles.Admin, name: 'second'});
+      notifications.set(3);
+      element = await rendered(fixture);
+      expect(element.textContent).toContain('second');
+      expect(element.querySelector('.navbar-badge')!.textContent).toContain('3');
+    } finally {
+      Config.Users.authenticationRequired = original;
+    }
   });
 });

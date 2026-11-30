@@ -1,9 +1,8 @@
 import {Location} from '@angular/common';
-import {Component} from '@angular/core';
+import {Component, signal, type WritableSignal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
 import {RouterTestingHarness} from '@angular/router/testing';
-import {BehaviorSubject} from 'rxjs';
 import {NavigationService} from '../../navigation.service';
 import {ShareService} from '../../../ui/gallery/share.service';
 import {AuthenticationService} from '../authentication.service';
@@ -14,9 +13,9 @@ import {ShareGuard} from './share.guard';
 class Placeholder {}
 
 describe('ShareGuard', () => {
-  let sharing: {wait: () => Promise<void>; sharingIsValid: BehaviorSubject<boolean>; getPublicSharing: ReturnType<typeof vi.fn>};
+  let sharing: {wait: () => Promise<void>; sharingIsValid: WritableSignal<boolean | null>; getPublicSharing: ReturnType<typeof vi.fn>};
   let authentication: {
-    user: BehaviorSubject<{usedSharingKey: string}>;
+    user: WritableSignal<{usedSharingKey: string} | null>;
     hasSession: ReturnType<typeof vi.fn>;
     getSessionUser: ReturnType<typeof vi.fn>;
   };
@@ -25,11 +24,11 @@ describe('ShareGuard', () => {
     sharing = {
       wait: () => Promise.resolve(),
       getPublicSharing: vi.fn().mockResolvedValue(null),
-      sharingIsValid: new BehaviorSubject(false),
+      sharingIsValid: signal<boolean | null>(false),
       ...{getSharingKey: () => 'key'},
     };
     authentication = {
-      user: new BehaviorSubject<null>(null) as never,
+      user: signal<{usedSharingKey: string} | null>(null),
       hasSession: vi.fn().mockReturnValue(false),
       getSessionUser: vi.fn().mockResolvedValue(null),
     };
@@ -55,7 +54,7 @@ describe('ShareGuard', () => {
   });
 
   it('offers a retry after a transient failure', async () => {
-    sharing.sharingIsValid.next(null!);
+    sharing.sharingIsValid.set(null);
     await RouterTestingHarness.create('/share/key');
     expect(TestBed.inject(Router).url).toBe('/invalidSharing?retry=1');
     expect(TestBed.inject(Location).path()).toBe('/share/key');
@@ -78,7 +77,7 @@ describe('ShareGuard', () => {
   it('checks the new share when the guest still has an earlier share session', async () => {
     sharing.getPublicSharing.mockResolvedValue({passwordProtected: true});
     authentication.hasSession.mockReturnValue(true);
-    authentication.user.next({usedSharingKey: 'different'});
+    authentication.user.set({usedSharingKey: 'different'});
     await RouterTestingHarness.create('/share/key');
     expect(authentication.getSessionUser).toHaveBeenCalledOnce();
     expect(TestBed.inject(Router).url).toBe('/shareLogin?sk=key');

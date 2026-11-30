@@ -1,6 +1,6 @@
+import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
-import {BehaviorSubject} from 'rxjs';
 import {NgIconsModule} from '@ng-icons/core';
 import {ionChevronDownOutline, ionSaveOutline, ionSearchOutline, ionTrashOutline, ionAddOutline} from '@ng-icons/ionicons';
 import {GallerySearchComponent} from './search.gallery.component';
@@ -29,7 +29,7 @@ describe('GallerySearchComponent - Enter key of phone keyboards (#1214)', () => 
         SearchQueryParserService,
         provideRouter([]),
         {provide: AlbumsService, useValue: {}},
-        {provide: AuthenticationService, useValue: {user: new BehaviorSubject({role: UserRoles.Admin})}},
+        {provide: AuthenticationService, useValue: {user: signal({role: UserRoles.Admin})}},
       ],
     });
     TestBed.overrideComponent(GallerySearchFieldBaseComponent, {

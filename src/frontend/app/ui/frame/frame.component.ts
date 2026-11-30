@@ -1,10 +1,8 @@
-import {Component, ElementRef, HostListener, Input, ViewChild, ViewEncapsulation, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ElementRef, HostListener, input, viewChild, ViewEncapsulation, ChangeDetectionStrategy} from '@angular/core';
 import {Router, RouterLink} from '@angular/router';
-import {AsyncPipe} from '@angular/common';
 import {AuthenticationService} from '../../model/network/authentication.service';
-import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
+import {UserRoles} from '../../../../common/entities/UserDTO';
 import {Config} from '../../../../common/config/public/Config';
-import {BehaviorSubject} from 'rxjs';
 import {NotificationService} from '../../model/notification.service';
 import {QueryService} from '../../model/query.service';
 import {NavigationLinkTypes, ScrollUpModes, ThemeModes} from '../../../../common/config/public/ClientConfig';
@@ -36,7 +34,6 @@ import {NavigationService} from '../../model/navigation.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     RouterLink,
-    AsyncPipe,
     IconComponent,
     GallerySearchComponent,
     GalleryShareComponent,
@@ -50,9 +47,9 @@ import {NavigationService} from '../../model/navigation.service';
 ],
 })
 export class FrameComponent {
-  @Input() showSearch = false;
-  @Input() showShare = false;
-  public readonly user: BehaviorSubject<UserDTO | null>;
+  readonly showSearch = input(false);
+  readonly showShare = input(false);
+  public readonly user;
   public readonly authenticationRequired = Config.Users.authenticationRequired;
   public readonly title = Config.Server.applicationTitle;
   public readonly navbarLinks = Config.Gallery.NavBar.links;
@@ -65,10 +62,10 @@ export class FrameComponent {
   public navbarKeepTop = true;
   public animateNavbar = false;
   public fixNavbarOnTop = false;
-  @ViewChild('navContainer', {static: true}) navContainer!: ElementRef;
-  @ViewChild('dropdown', {static: true}) dropdown!: BsDropdownDirective;
-  @ViewChild('menuToggle', {static: true}) private menuToggle!: ElementRef<HTMLButtonElement>;
-  @ViewChild('languageSelector', {static: true}) languageSelector!: LanguageComponent;
+  readonly navContainer = viewChild.required<ElementRef<HTMLElement>>('navContainer');
+  readonly dropdown = viewChild.required<BsDropdownDirective>('dropdown');
+  private readonly menuToggle = viewChild.required<ElementRef<HTMLButtonElement>>('menuToggle');
+  private readonly languageSelector = viewChild.required<LanguageComponent>('languageSelector');
   ThemeModes = ThemeModes;
   public readonly enableScrollUpButton: boolean;
   /* sticky top navbar */
@@ -94,31 +91,32 @@ export class FrameComponent {
     this.user = this.authService.user;
   }
 
+  private hasRole(role: UserRoles): boolean {
+    return (this.user()?.role ?? -1) >= role;
+  }
+
   isAdmin(): boolean {
-    return !!this.user.value && this.user.value.role >= UserRoles.Admin;
+    return this.hasRole(UserRoles.Admin);
   }
 
   isFacesAvailable(): boolean {
     return (
       Config.Faces.enabled &&
-      !!this.user.value &&
-      this.user.value.role >= Config.Faces.readAccessMinRole
+      this.hasRole(Config.Faces.readAccessMinRole)
     );
   }
 
 
   isGalleryAvailable(): boolean {
     return (
-      !!this.user.value &&
-      this.user.value.role >= UserRoles.User
+      this.hasRole(UserRoles.User)
     );
   }
 
 
   isCustomLinksAvailable(): boolean {
     return (
-      !!this.user.value &&
-      this.user.value.role >= UserRoles.User
+      this.hasRole(UserRoles.User)
     );
   }
 
@@ -154,15 +152,13 @@ export class FrameComponent {
 
   isAlbumsAvailable(): boolean {
     return Config.Album.enabled &&
-      !!this.user.value &&
-      this.user.value.role >= Config.Album.readAccessMinRole;
+      this.hasRole(Config.Album.readAccessMinRole);
   }
 
   isTimelineAvailable(): boolean {
     return Config.Timeline.enabled &&
-      !!this.user.value &&
-      !this.user.value.usedSharingKey &&
-      this.user.value.role >= Config.Timeline.readAccessMinRole;
+      !this.user()?.usedSharingKey &&
+      this.hasRole(Config.Timeline.readAccessMinRole);
   }
 
 
@@ -174,7 +170,7 @@ export class FrameComponent {
     const upDelay = up && this.lastScroll.down > scrollPosition + window.innerHeight * Config.Gallery.NavBar.NavbarShowDelay;
     const downDelay = down && this.lastScroll.up < scrollPosition - window.innerHeight * Config.Gallery.NavBar.NavbarHideDelay;
     // We are the top where the navbar by default lives
-    if (this.navContainer.nativeElement.offsetHeight > scrollPosition) {
+    if (this.navContainer().nativeElement.offsetHeight > scrollPosition) {
       // do not force move navbar up when we are scrolling up from bottom
       if (this.shouldHideNavbar != false || scrollPosition <= 0) {
         this.navbarKeepTop = true;
@@ -189,8 +185,8 @@ export class FrameComponent {
       this.navbarKeepTop = false;
 
       if (downDelay) { // scroll down
-        this.dropdown.hide();
-        this.languageSelector.dropdown.hide();
+        this.dropdown().hide();
+        this.languageSelector().dropdown().hide();
       }
     }
 
@@ -215,16 +211,16 @@ export class FrameComponent {
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
-    if (this.dropdown?.isOpen && !this.isMenuEvent(event)) {
-      this.dropdown.hide();
+    if (this.dropdown().isOpen && !this.isMenuEvent(event)) {
+      this.dropdown().hide();
     }
   }
 
   @HostListener('document:keydown.escape', ['$event'])
   onMenuEscape(event: Event): void {
-    if (this.dropdown?.isOpen && this.isMenuEvent(event)) {
-      this.dropdown.hide();
-      this.menuToggle.nativeElement.focus();
+    if (this.dropdown().isOpen && this.isMenuEvent(event)) {
+      this.dropdown().hide();
+      this.menuToggle().nativeElement.focus();
     }
   }
 

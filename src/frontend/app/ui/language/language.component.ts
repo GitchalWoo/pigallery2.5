@@ -1,4 +1,4 @@
-import {Component, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Config} from '../../../../common/config/public/Config';
 import {CookieNames} from '../../../../common/CookieNames';
 import {CookieHelper} from '../../model/cookie.helper';
@@ -27,7 +27,7 @@ export class LanguageComponent {
     return Config.Server.getAppUrl(language, this.router.url);
   }
 
-  @ViewChild('dropdown', {static: true}) dropdown!: BsDropdownDirective;
+  readonly dropdown = viewChild.required<BsDropdownDirective>('dropdown');
 
   constructor(private router: Router) {
     this.languages = (Config.Server.languages ?? []).sort();

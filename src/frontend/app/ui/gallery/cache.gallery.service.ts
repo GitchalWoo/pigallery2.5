@@ -59,11 +59,11 @@ export class GalleryCacheService {
       }
     };
     this.versionService.version.subscribe(onNewVersion);
-    this.authenticationService.user.subscribe(() => this.updateMediaCacheOwner());
+    this.authenticationService.userChanges.subscribe(() => this.updateMediaCacheOwner());
   }
 
   private updateMediaCacheOwner(): void {
-    const user = this.authenticationService.user.value;
+    const user = this.authenticationService.user();
     const shareKey = this.shareService.getSharingKey();
     const scope = JSON.stringify([
       user?.id, user?.name, user?.role, user?.usedSharingKey ?? null, shareKey, user?.projectionKey ?? null

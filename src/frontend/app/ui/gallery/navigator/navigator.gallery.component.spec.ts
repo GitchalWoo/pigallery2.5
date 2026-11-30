@@ -1,3 +1,4 @@
+import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
 import {BehaviorSubject, firstValueFrom} from 'rxjs';
@@ -19,6 +20,8 @@ import {GridSizes} from '../../../../../common/entities/GridSizes';
 import {GridSizeMenuComponent} from '../../utils/grid-size-menu/grid-size-menu.component';
 
 class MockAuthenticationService {
+  user = signal(null);
+
   canSearch() {
     return true;
   }
@@ -137,7 +140,7 @@ describe('GalleryNavigatorComponent directory parents', () => {
     } as ContentWrapperWithError);
     const router = {navigate: vi.fn().mockResolvedValue(true)};
     const component = new GalleryNavigatorComponent(
-      {user: {value: {role: UserRoles.LimitedGuest}}} as any, {getParams: () => ({sk: 'share'})} as any,
+      {user: () => ({role: UserRoles.LimitedGuest})} as any, {getParams: () => ({sk: 'share'})} as any,
       {content} as any, null!, null!, null!, router as any, null!
     );
 
@@ -160,7 +163,7 @@ describe('GalleryNavigatorComponent directory parents', () => {
     } as ContentWrapperWithError);
     const router = {navigate: vi.fn().mockResolvedValue(true)};
     const component = new GalleryNavigatorComponent(
-      {user: {value: {role: UserRoles.Admin}}} as never, {getParams: () => ({})} as never,
+      {user: () => ({role: UserRoles.Admin})} as never, {getParams: () => ({})} as never,
       {content} as never, null!, null!, null!, router as never, null!
     );
 
@@ -311,7 +314,7 @@ describe('GalleryNavigatorComponent grid size menu', () => {
     await TestBed.configureTestingModule({
       imports: [GalleryNavigatorComponent],
       providers: [
-        {provide: AuthenticationService, useValue: {canSearch: () => true, isAuthenticated: () => true, user: new BehaviorSubject({role: UserRoles.Admin})}},
+        {provide: AuthenticationService, useValue: {canSearch: () => true, isAuthenticated: () => true, user: signal({role: UserRoles.Admin})}},
         {provide: QueryService, useClass: MockQueryService},
         {provide: ContentLoaderService, useClass: MockContentLoaderService},
         {provide: FilterService, useClass: MockFilterService},

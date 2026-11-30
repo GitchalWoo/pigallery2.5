@@ -1,4 +1,4 @@
-import {Component, ElementRef, type OnInit, ChangeDetectionStrategy, ViewChild} from '@angular/core';
+import {Component, ElementRef, type OnInit, ChangeDetectionStrategy, signal, viewChild} from '@angular/core';
 import {LoginCredential} from '../../../../common/entities/LoginCredential';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {ErrorCodes, getErrorCode} from '../../../../common/entities/Error';
@@ -24,17 +24,17 @@ import {ActivatedRoute} from '@angular/router';
 ]
 })
 export class LoginComponent implements OnInit {
-  @ViewChild('passwordInput') passwordInput!: ElementRef<HTMLInputElement>;
+  readonly passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
   loginCredential: LoginCredential;
-  loginError = false;
+  readonly loginError = signal(false);
   title: string;
-  inProgress = false;
+  readonly inProgress = signal(false);
   oidcEnabled = false;
   oidcDisplayName = 'OpenID login';
   // a failed OIDC login comes back to the login page with the reason (#1422); unknown values are ignored
-  oidcError: 'denied' | 'failed' | null = null;
+  readonly oidcError = signal<'denied' | 'failed' | null>(null);
   // any other failure than a wrong password (e.g. the server refused the request)
-  loginFailed = false;
+  readonly loginFailed = signal(false);
 
   constructor(
     private authService: AuthenticationService,
@@ -46,7 +46,7 @@ export class LoginComponent implements OnInit {
     this.oidcEnabled = !!Config.Users.oidc?.enabled;
     this.oidcDisplayName = Config.Users.oidc?.displayName || 'OpenID login';
     const oidcError = route.snapshot?.queryParamMap.get('oidcError');
-    this.oidcError = oidcError === 'denied' || oidcError === 'failed' ? oidcError : null;
+    this.oidcError.set(oidcError === 'denied' || oidcError === 'failed' ? oidcError : null);
   }
 
   ngOnInit(): void {
@@ -56,25 +56,25 @@ export class LoginComponent implements OnInit {
   }
 
   async onLogin(): Promise<void> {
-    this.loginError = false;
-    this.loginFailed = false;
-    this.oidcError = null;
+    this.loginError.set(false);
+    this.loginFailed.set(false);
+    this.oidcError.set(null);
 
-    this.inProgress = true;
+    this.inProgress.set(true);
     try {
       await this.authService.login(this.loginCredential);
     } catch (error) {
       if (getErrorCode(error) === ErrorCodes.CREDENTIAL_NOT_FOUND) {
-        this.loginError = true;
+        this.loginError.set(true);
         // a fresh start for the next try
         this.loginCredential.password = '';
-        this.passwordInput?.nativeElement.focus();
+        this.passwordInput()?.nativeElement.focus();
       } else {
-        this.loginFailed = true;
+        this.loginFailed.set(true);
       }
     }
 
-    this.inProgress = false;
+    this.inProgress.set(false);
   }
 
   get oidcLoginUrl(): string {

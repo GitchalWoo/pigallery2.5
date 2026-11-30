@@ -15,7 +15,7 @@ describe('UsersComponent OIDC unlink', () => {
     const remaining = {id: 2, name: 'linked', role: UserRoles.User};
     const network = {deleteJson: vi.fn().mockResolvedValue(undefined), getJson: vi.fn().mockResolvedValue([remaining])};
     const service = new UsersSettingsService(network as unknown as NetworkService);
-    const auth = {user: {value: current}} as unknown as AuthenticationService;
+    const auth = {user: () => current} as unknown as AuthenticationService;
     const component = new UsersComponent(auth, service, null!, null!, null!);
 
     expect(component.canUnlinkOidc(linked)).toBe(true);
@@ -32,7 +32,7 @@ describe('UsersComponent OIDC unlink', () => {
 
   it('shows an error when unlinking fails', async () => {
     const user: UserDTO = {id: 2, name: 'linked', role: UserRoles.User, oidcSubject: '123'};
-    const auth = {user: {value: {id: 1, name: 'manager', role: UserRoles.Admin}}} as unknown as AuthenticationService;
+    const auth = {user: () => ({id: 1, name: 'manager', role: UserRoles.Admin})} as unknown as AuthenticationService;
     const service = {unlinkOidc: vi.fn().mockRejectedValue(new Error('Failed'))} as unknown as UsersSettingsService;
     const notification = {error: vi.fn()};
     const component = new UsersComponent(auth, service, notification as unknown as NotificationService, null!, null!);
@@ -45,7 +45,7 @@ describe('UsersComponent OIDC unlink', () => {
     const service = {getUsers} as unknown as UsersSettingsService;
     for (const [hasAccount, role] of [[false, UserRoles.Admin], [true, UserRoles.User], [true, UserRoles.Admin]] as const) {
       const auth = {
-        user: {value: {role}},
+        user: () => ({role}),
         hasAccount: () => hasAccount,
         isAuthorized: (minimumRole: UserRoles) => role >= minimumRole,
       } as unknown as AuthenticationService;

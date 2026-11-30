@@ -74,7 +74,7 @@ export class TimelineStore {
     private versionService: VersionService,
     authService: AuthenticationService
   ) {
-    authService.user.subscribe((user): void => {
+    authService.userChanges.subscribe((user): void => {
       const key = TimelineStore.getUserKey(user);
       if (key !== this.userKey) {
         this.userKey = key;

@@ -76,7 +76,7 @@ export class GallerySearchComponent implements OnDestroy {
   get CanCreateAlbum(): boolean {
     return (
       Config.Album.enabled &&
-      (this.authenticationService.user.getValue()?.role ?? 0) >= UserRoles.Admin
+      (this.authenticationService.user()?.role ?? 0) >= UserRoles.Admin
     );
   }
 

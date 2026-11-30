@@ -3,7 +3,6 @@ import {TopLoadingBarComponent} from './top-loading-bar.component';
 import {LoadingBarService} from '../../model/loading-bar.service';
 
 describe('TopLoadingBarComponent', () => {
-  let component: TopLoadingBarComponent;
   let fixture: ComponentFixture<TopLoadingBarComponent>;
   let loadingBarService: LoadingBarService;
 
@@ -15,7 +14,6 @@ describe('TopLoadingBarComponent', () => {
 
     loadingBarService = TestBed.inject(LoadingBarService);
     fixture = TestBed.createComponent(TopLoadingBarComponent);
-    component = fixture.componentInstance;
   });
 
   it('should not render progressbar when idle', () => {
@@ -46,7 +44,7 @@ describe('TopLoadingBarComponent', () => {
 
   it('should respect suppressed input even when service is loading', () => {
     loadingBarService.start();
-    component.suppressed = true;
+    fixture.componentRef.setInput('suppressed', true);
     fixture.detectChanges();
 
     const el = fixture.nativeElement.querySelector('.top-loading-bar');
@@ -54,20 +52,20 @@ describe('TopLoadingBarComponent', () => {
   });
 
   it('should support explicit active input override', () => {
-    component.active = true;
+    fixture.componentRef.setInput('active', true);
     fixture.detectChanges();
 
     const el = fixture.nativeElement.querySelector('.top-loading-bar');
     expect(el).not.toBeNull();
 
-    component.active = false;
+    fixture.componentRef.setInput('active', false);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.top-loading-bar')).toBeNull();
   });
 
   it('should apply custom zIndex when provided', () => {
     loadingBarService.start();
-    component.zIndex = 10000;
+    fixture.componentRef.setInput('zIndex', 10000);
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement.querySelector('.top-loading-bar');

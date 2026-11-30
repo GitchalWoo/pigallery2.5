@@ -1,8 +1,7 @@
-import {BehaviorSubject} from 'rxjs';
 import {ErrorCodes} from '../../../../common/entities/Error';
 import {ShareLoginComponent} from './share-login.component';
 import {TestBed} from '@angular/core/testing';
-import {CUSTOM_ELEMENTS_SCHEMA} from '@angular/core';
+import {CUSTOM_ELEMENTS_SCHEMA, signal} from '@angular/core';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {NavigationService} from '../../model/navigation.service';
 import {ShareService} from '../gallery/share.service';
@@ -13,9 +12,9 @@ describe('ShareLoginComponent', () => {
   it('identifies the share password for autofill', () => {
     TestBed.configureTestingModule({
       providers: [
-        {provide: AuthenticationService, useValue: {user: new BehaviorSubject(null), hasSession: () => false}},
+        {provide: AuthenticationService, useValue: {user: signal(null), hasSession: () => false}},
         {provide: NavigationService, useValue: {}},
-        {provide: ShareService, useValue: {sharingIsValid: new BehaviorSubject(true)}},
+        {provide: ShareService, useValue: {sharingIsValid: signal(true)}},
       ],
     }).overrideComponent(ShareLoginComponent, {
       remove: {imports: [LanguageComponent, NgIconComponent]},
@@ -31,12 +30,12 @@ describe('ShareLoginComponent', () => {
     const sharing = {
       getSharingKey: () => 'new',
       reloadPublicSharing: vi.fn().mockResolvedValue(valid ? {sharingKey: 'new'} : null),
-      sharingIsValid: new BehaviorSubject(valid),
+      sharingIsValid: signal(valid),
     };
-    const auth = {user: new BehaviorSubject({usedSharingKey: 'previous'}), hasSession: () => true,
+    const auth = {user: signal({usedSharingKey: 'previous'}), hasSession: () => true,
       shareLogin: vi.fn().mockRejectedValue({code: ErrorCodes.CREDENTIAL_NOT_FOUND})};
     const navigation = {toGallery: vi.fn(), toShareProblem: vi.fn().mockResolvedValue(true)};
-    const component = new ShareLoginComponent(sharing as any, auth as any, navigation as any);
+    const component = TestBed.runInInjectionContext(() => new ShareLoginComponent(sharing as any, auth as any, navigation as any));
     return {component, navigation};
   };
 
@@ -49,11 +48,11 @@ describe('ShareLoginComponent', () => {
   it('reports a wrong password on a valid link and redirects for an expired link', async () => {
     const valid = setup(true);
     await valid.component.onLogin();
-    expect(valid.component.loginError).toBe(true);
+    expect(valid.component.loginError()).toBe(true);
     expect(valid.navigation.toShareProblem).not.toHaveBeenCalled();
     const expired = setup(false);
     await expired.component.onLogin();
-    expect(expired.component.loginError).toBe(false);
+    expect(expired.component.loginError()).toBe(false);
     expect(expired.navigation.toShareProblem).toHaveBeenCalledWith(false);
   });
   it('tells when the server refused the login, without treating it as a wrong password', async () => {
@@ -62,8 +61,8 @@ describe('ShareLoginComponent', () => {
       .mockRejectedValue({code: ErrorCodes.NOT_AUTHORISED});
     component.password = 'secret';
     await component.onLogin();
-    expect(component.loginFailed).toBe(true);
-    expect(component.loginError).toBe(false);
+    expect(component.loginFailed()).toBe(true);
+    expect(component.loginError()).toBe(false);
     expect(component.password).toBe('secret');
     expect(navigation.toShareProblem).not.toHaveBeenCalled();
   });
@@ -73,7 +72,8 @@ describe('ShareLoginComponent', () => {
     const {component} = setup(true);
     const focus = vi.fn();
     component.password = 'wrong';
-    component.passwordInput = {nativeElement: {focus}} as any;
+    // the component is created without its view: stands in for the password field
+    Object.assign(component, {passwordInput: () => ({nativeElement: {focus}})});
     await component.onLogin();
     expect(component.password).toBe('');
     expect(focus).toHaveBeenCalled();

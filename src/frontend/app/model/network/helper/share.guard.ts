@@ -25,12 +25,12 @@ export class ShareGuard implements CanActivate {
     await this.sharing.wait();
     const info = await this.sharing.getPublicSharing();
     if (!info) {
-      return this.navigation.shareProblemRedirect(this.sharing.sharingIsValid.value !== false, state.url);
+      return this.navigation.shareProblemRedirect(this.sharing.sharingIsValid() !== false, state.url);
     }
     if (login) {
       return true;
     }
-    const previousKey = this.authentication.user.value?.usedSharingKey;
+    const previousKey = this.authentication.user()?.usedSharingKey;
     const differentShare = previousKey && previousKey !== key;
     if (this.authentication.hasSession() && !differentShare) {
       return true;

@@ -1,6 +1,6 @@
+import {signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {ActivatedRoute, convertToParamMap} from '@angular/router';
-import {BehaviorSubject} from 'rxjs';
 import {UserRoles} from '../../../../common/entities/UserDTO';
 import {NavigationService} from '../../model/navigation.service';
 import {AuthenticationService} from '../../model/network/authentication.service';
@@ -9,7 +9,7 @@ import {InvalidSharingComponent} from './invalid-sharing.component';
 
 describe('InvalidSharingComponent', () => {
   const setup = (retry: boolean, usedSharingKey?: string) => {
-    const user = new BehaviorSubject({name: 'user', role: UserRoles.User, usedSharingKey});
+    const user = signal({name: 'user', role: UserRoles.User, usedSharingKey});
     const dropSharing = vi.fn();
     const toDefault = vi.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({

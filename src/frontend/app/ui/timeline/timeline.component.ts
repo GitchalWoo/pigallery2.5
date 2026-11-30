@@ -300,7 +300,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
   }
 
   private isAvailable(): boolean {
-    const user = this.authService.user.value;
+    const user = this.authService.user();
     return Config.Timeline.enabled &&
       !!user &&
       !user.usedSharingKey &&

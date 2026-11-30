@@ -69,7 +69,7 @@ export class ToastService implements OnDestroy {
   constructor(authService: AuthenticationService) {
     // e.g. no toasts of the user left on the login page after a logout
     let hadSession = authService.hasSession();
-    this.subscription = authService.user.subscribe(() => {
+    this.subscription = authService.userChanges.subscribe(() => {
       const hasSession = authService.hasSession();
       if (hadSession && !hasSession) {
         this.clear(true);

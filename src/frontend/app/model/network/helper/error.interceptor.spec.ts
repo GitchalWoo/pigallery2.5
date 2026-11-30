@@ -1,9 +1,20 @@
-import {HttpErrorResponse, HttpRequest} from '@angular/common/http';
-import {BehaviorSubject, firstValueFrom, throwError} from 'rxjs';
-import {ErrorInterceptor} from './error.interceptor';
+import {HttpClient, HttpErrorResponse, type HttpHandlerFn, HttpRequest, provideHttpClient, withInterceptors} from '@angular/common/http';
+import {provideHttpClientTesting, HttpTestingController} from '@angular/common/http/testing';
+import {Injector, runInInjectionContext, signal} from '@angular/core';
+import {TestBed} from '@angular/core/testing';
+import {firstValueFrom, throwError} from 'rxjs';
+import {errorInterceptor, SessionErrorHandler} from './error.interceptor';
+import {accountInterceptor} from './account.interceptor';
+import {AuthenticationService} from '../authentication.service';
+import {NavigationService} from '../../navigation.service';
+import {ShareService} from '../../../ui/gallery/share.service';
+import {ToastService} from '../../../ui/toast/toast.service';
+import {Config} from '../../../../../common/config/public/Config';
+import {CustomHeaders} from '../../../../../common/CustomHeaders';
+import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {ErrorCodes} from '../../../../../common/entities/Error';
 
-describe('ErrorInterceptor', () => {
+describe('errorInterceptor', () => {
   const setUp = (authenticated: boolean) => {
     const authenticationService = {hasSession: () => authenticated, logout: vi.fn().mockResolvedValue(undefined)};
     const navigationService = {toError: vi.fn(), toShareProblem: vi.fn().mockResolvedValue(true)};
@@ -11,7 +22,7 @@ describe('ErrorInterceptor', () => {
       isSharing: vi.fn().mockReturnValue(false),
       getSharingKey: vi.fn().mockReturnValue('key'),
       reloadPublicSharing: vi.fn().mockResolvedValue(null),
-      sharingIsValid: new BehaviorSubject(false)
+      sharingIsValid: signal<boolean | null>(false)
     };
     // like ToastService: finds a shown toast by its text
     const shown: string[] = [];
@@ -19,10 +30,12 @@ describe('ErrorInterceptor', () => {
       open: vi.fn((options: {text: string}) => shown.push(options.text)),
       isShown: vi.fn((text: string) => shown.includes(text))
     };
-    const interceptor = new ErrorInterceptor(authenticationService as any, navigationService as any, shareService as any, toasts as any);
+    const handler = new SessionErrorHandler(authenticationService as any, navigationService as any, shareService as any, toasts as any);
+    const injector = Injector.create({providers: [{provide: SessionErrorHandler, useValue: handler}]});
     const fail = async (url: string, error: HttpErrorResponse) => {
-      const next = {handle: () => throwError(() => error)};
-      await firstValueFrom(interceptor.intercept(new HttpRequest('GET', url), next as any)).catch((): void => undefined);
+      const next: HttpHandlerFn = () => throwError(() => error);
+      await firstValueFrom(runInInjectionContext(injector, () => errorInterceptor(new HttpRequest('GET', url), next)))
+        .catch((): void => undefined);
     };
     return {authenticationService, navigationService, shareService, toasts, fail};
   };
@@ -75,7 +88,7 @@ describe('ErrorInterceptor', () => {
 
     const retry = setUp(true);
     retry.shareService.isSharing.mockReturnValue(true);
-    retry.shareService.sharingIsValid.next(null!);
+    retry.shareService.sharingIsValid.set(null);
     await retry.fail('/api/gallery/content/?sk=key', unauthorized(ErrorCodes.NOT_AUTHENTICATED_SHARING));
     expect(retry.navigationService.toShareProblem).toHaveBeenCalledWith(true);
     expect(retry.authenticationService.logout).not.toHaveBeenCalled();
@@ -142,5 +155,26 @@ describe('ErrorInterceptor', () => {
     shareService.isSharing.mockReturnValue(true);
     await fail('/api/gallery/content/?sk=key', unauthorized(ErrorCodes.NOT_AUTHENTICATED_SHARING));
     expect(toasts.open).not.toHaveBeenCalled();
+  });
+
+  it('runs after accountInterceptor, as main.ts orders them: the 401 of the named account logs it out', async () => {
+    const logout = vi.fn().mockResolvedValue(undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([accountInterceptor, errorInterceptor])),
+        provideHttpClientTesting(),
+        {provide: AuthenticationService, useValue: {user: signal({id: 7, name: 'admin', role: UserRoles.Admin}), hasSession: () => true, logout}},
+        {provide: NavigationService, useValue: {toError: vi.fn()}},
+        {provide: ShareService, useValue: {isSharing: () => false}},
+        {provide: ToastService, useValue: {open: vi.fn(), isShown: () => false}},
+      ]
+    });
+    const request = firstValueFrom(TestBed.inject(HttpClient).get(Config.Server.getApiUrl('/gallery/content/')))
+      .catch((e: unknown) => e);
+    const sent = TestBed.inject(HttpTestingController).expectOne(Config.Server.getApiUrl('/gallery/content/'));
+    expect(sent.request.headers.get(CustomHeaders.account)).toBe('7');
+    sent.flush({error: {code: ErrorCodes.NOT_AUTHENTICATED, message: 'ended'}}, {status: 401, statusText: 'Unauthorized'});
+    expect(await request).toEqual({code: ErrorCodes.NOT_AUTHENTICATED, message: 'ended'});
+    expect(logout).toHaveBeenCalledExactlyOnceWith(ErrorCodes.NOT_AUTHENTICATED, true);
   });
 });

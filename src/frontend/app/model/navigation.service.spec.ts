@@ -1,4 +1,4 @@
-import {BehaviorSubject} from 'rxjs';
+import {signal} from '@angular/core';
 import {NavigationService} from './navigation.service';
 import {Config} from '../../../common/config/public/Config';
 import {type NavigationLinkConfig, NavigationLinkTypes} from '../../../common/config/public/ClientConfig';
@@ -24,7 +24,7 @@ describe('NavigationService.toDefault', () => {
   const setUp = () => {
     const router = {navigate: vi.fn().mockResolvedValue(true)};
     const shareService = {wait: () => Promise.resolve(), isSharing: () => false};
-    const authenticationService = {user: new BehaviorSubject({name: 'u', role: UserRoles.User})};
+    const authenticationService = {user: signal({name: 'u', role: UserRoles.User})};
     const service = new NavigationService(router as any, shareService as any, authenticationService as any, null!);
     return {router, service};
   };

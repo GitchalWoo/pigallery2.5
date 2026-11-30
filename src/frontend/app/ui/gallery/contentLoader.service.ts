@@ -173,7 +173,7 @@ export class ContentLoaderService implements OnDestroy {
    * The sharing loads in parallel with the folder content, so the folder's 404 can arrive first.
    */
   private async loadedSharing(key: string): Promise<ResponseSharingDTO | null> {
-    const sharing = this.shareService.sharingSubject.value;
+    const sharing = this.shareService.sharing();
     if (sharing?.sharingKey === key) {
       return sharing;
     }

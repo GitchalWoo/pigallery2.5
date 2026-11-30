@@ -82,7 +82,7 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
   }
 
   public get IsAdmin() {
-    return (this.authService.user.value?.role ?? 0) > UserRoles.Admin;
+    return (this.authService.user()?.role ?? 0) > UserRoles.Admin;
   }
 
   ngOnInit(): void {
