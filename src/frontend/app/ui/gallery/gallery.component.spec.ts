@@ -1,7 +1,7 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute, provideRouter} from '@angular/router';
 import {BehaviorSubject, Observable, of} from 'rxjs';
-import {ChangeDetectorRef} from '@angular/core';
+import {ChangeDetectorRef, signal} from '@angular/core';
 import {provideHttpClient, withInterceptorsFromDi, withXhr} from '@angular/common/http';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
 import {DatePipe} from '@angular/common';
@@ -33,7 +33,7 @@ import {type SortingMethod} from '../../../../common/entities/SortingMethods';
 import {SearchQueryParserService} from './search/search-query-parser.service';
 import {BlogService, GroupedMarkdown} from './blog/blog.service';
 import {UploaderService} from './uploader/uploader.service';
-import {UserRoles} from '../../../../common/entities/UserDTO';
+import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
 import {LightboxService} from './lightbox/lightbox.service';
 import {QueryParams} from '../../../../common/QueryParams';
 
@@ -60,7 +60,7 @@ class MockContentService {
 
 class MockAuthenticationService {
   preventDownload = false;
-  user = new BehaviorSubject({role: UserRoles.Admin} as any);
+  user = signal<UserDTO | null>({role: UserRoles.Admin} as UserDTO);
   isAuthenticated = vi.fn().mockReturnValue(true);
   hasSession = vi.fn().mockReturnValue(true);
   canSearch = vi.fn().mockReturnValue(true);
@@ -69,8 +69,7 @@ class MockAuthenticationService {
 }
 
 class MockShareService {
-  sharingSubject = new BehaviorSubject(null);
-  currentSharing = new BehaviorSubject(null);
+  sharing = signal(null);
 
   wait = vi.fn().mockResolvedValue(undefined);
   isSharing = vi.fn().mockReturnValue(false);
@@ -170,7 +169,7 @@ describe('GalleryComponent', () => {
         {provide: FullScreenService, useValue: {mock: vi.fn()}},
         {provide: OverlayService, useValue: {mock: vi.fn()}},
         {provide: QueryService, useValue: {getParams: vi.fn(), getMediaStringId: vi.fn(), getParamsForDirs: vi.fn()}},
-        {provide: NotificationService, useValue: {mock: vi.fn()}},
+        {provide: NotificationService, useValue: {numberOfNotifications: signal(0)}},
         {
           provide: GalleryNavigatorService, useValue: {
             isDefaultGridSize: () => true,
@@ -218,7 +217,7 @@ describe('GalleryComponent', () => {
   });
 
   it('loads the share default without replacing its address', async () => {
-    mockAuthService.user.next({role: UserRoles.LimitedGuest, usedSharingKey: 'test-key'});
+    mockAuthService.user.set({role: UserRoles.LimitedGuest, usedSharingKey: 'test-key'} as UserDTO);
     await (component as any).onRoute({sharingKey: 'test-key'});
     expect(mockContentLoader.loadDirectory).toHaveBeenCalledWith('family');
     expect(mockShareService.getDefaultRoute).toHaveBeenCalledWith({sharingKey: 'test-key'});
@@ -276,7 +275,7 @@ describe('GalleryComponent', () => {
   });
 
   it('rechecks an elapsed share countdown once and never shows negative values', () => {
-    mockShareService.sharingSubject.next({sharingKey: 'test-key', expires: Date.now() - 1} as never);
+    mockShareService.sharing.set({sharingKey: 'test-key', expires: Date.now() - 1} as never);
     component.updateTimer(0);
     component.updateTimer(1);
     expect(component.countDown).toEqual({day: 0, hour: 0, minute: 0, second: 0});

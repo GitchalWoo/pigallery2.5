@@ -1,8 +1,7 @@
-import {Injectable} from '@angular/core';
+import {Injectable, signal} from '@angular/core';
 import {NetworkService} from '../../model/network/network.service';
 import {type CreateSharingDTO, type PublicSharingDTO, type ResponseSharingDTO,} from '../../../../common/entities/SharingDTO';
 import {Router, RoutesRecognized} from '@angular/router';
-import {BehaviorSubject} from 'rxjs';
 import {QueryParams} from '../../../../common/QueryParams';
 import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
 import {Config} from '../../../../common/config/public/Config';
@@ -19,23 +18,19 @@ export class ShareService {
   param: string | null = null;
   queryParam: string | null = null;
   sharingKey: string | null = null;
-  inited = false;
+  // true once the sharing key is known (from the route or from the session user)
+  public readonly ready = signal(false);
   public ReadyPR: Promise<void>;
-  public sharingSubject = new BehaviorSubject<ResponseSharingDTO | null>(
-    null
-  );
-  public sharingIsValid = new BehaviorSubject<boolean | null>(
-    null
-  );
+  public readonly sharing = signal<ResponseSharingDTO | null>(null);
+  // null: not checked yet (or the check failed for another reason than an unknown key)
+  public readonly sharingIsValid = signal<boolean | null>(null);
   private resolve: (() => void) | null = null;
   private publicSharingRequest: {key: string; promise: Promise<void>} | null = null;
-  public publicSharingSubject = new BehaviorSubject<PublicSharingDTO | null>(
-    null
-  );
+  public readonly publicSharing = signal<PublicSharingDTO | null>(null);
 
   constructor(private networkService: NetworkService, private router: Router) {
     this.ReadyPR = new Promise((resolve: () => void) => {
-      if (this.inited === true) {
+      if (this.ready()) {
         return resolve();
       }
       this.resolve = resolve;
@@ -60,7 +55,7 @@ export class ShareService {
         if (this.resolve) {
           this.resolve();
           this.resolve = null;
-          this.inited = true;
+          this.ready.set(true);
         }
       }
     });
@@ -75,7 +70,7 @@ export class ShareService {
     // if this is a sharing user or a logged-in user, get sharing key
     if (user && (user.usedSharingKey || user.role > UserRoles.LimitedGuest)) {
       const key = this.param || this.queryParam || user.usedSharingKey || this.getSharingKey();
-      if (key !== this.sharingKey || this.sharingSubject.value == null) {
+      if (key !== this.sharingKey || this.sharing() == null) {
         this.setSharingKey(key);
         if (!this.sharingKey) { //no key to fetch
           return;
@@ -85,13 +80,13 @@ export class ShareService {
       if (this.resolve) {
         this.resolve();
         this.resolve = null;
-        this.inited = true;
+        this.ready.set(true);
       }
     }
   };
 
   public wait(): Promise<void> {
-    if (this.inited) {
+    if (this.ready()) {
       return Promise.resolve();
     }
     return this.ReadyPR;
@@ -235,10 +230,10 @@ export class ShareService {
     if (!key) {
       return null;
     }
-    if (this.sharingIsValid.value === null) {
+    if (this.sharingIsValid() === null) {
       await this.checkSharing(key);
     }
-    return this.getSharingKey() === key ? this.publicSharingSubject.value : null;
+    return this.getSharingKey() === key ? this.publicSharing() : null;
   }
 
   public async reloadPublicSharing(): Promise<PublicSharingDTO | null> {
@@ -246,7 +241,7 @@ export class ShareService {
     if (key) {
       await this.checkSharing(key);
     }
-    return key && this.getSharingKey() === key ? this.publicSharingSubject.value : null;
+    return key && this.getSharingKey() === key ? this.publicSharing() : null;
   }
 
   public async getCurrentSharing(): Promise<ResponseSharingDTO | null> {
@@ -254,10 +249,10 @@ export class ShareService {
     if (!key) {
       return null;
     }
-    if (this.sharingSubject.value?.sharingKey !== key) {
+    if (this.sharing()?.sharingKey !== key) {
       await this.getSharing(key);
     }
-    return this.getSharingKey() === key ? this.sharingSubject.value : null;
+    return this.getSharingKey() === key ? this.sharing() : null;
   }
 
   private setSharingKey(key: string | null): void {
@@ -265,9 +260,9 @@ export class ShareService {
       return;
     }
     this.sharingKey = key;
-    this.sharingSubject.next(null);
-    this.publicSharingSubject.next(null);
-    this.sharingIsValid.next(null);
+    this.sharing.set(null);
+    this.publicSharing.set(null);
+    this.sharingIsValid.set(null);
   }
 
   public isSharing(): boolean {
@@ -293,16 +288,16 @@ export class ShareService {
 
   private async getSharing(key: string): Promise<void> {
     try {
-      this.sharingSubject.next(null);
+      this.sharing.set(null);
       const sharing = await this.networkService.getJson<ResponseSharingDTO>(
         '/share/' + encodeURIComponent(key)
       );
       if (this.getSharingKey() === key) {
-        this.sharingSubject.next(sharing);
+        this.sharing.set(sharing);
       }
     } catch (e) {
       if (this.getSharingKey() === key) {
-        this.sharingSubject.next(this.UnknownSharingKey);
+        this.sharing.set(this.UnknownSharingKey);
       }
       console.error(e);
     }
@@ -328,13 +323,13 @@ export class ShareService {
       );
       if (this.getSharingKey() === key) {
         const valid = sharing?.sharingKey === key;
-        this.publicSharingSubject.next(valid ? sharing : null);
-        this.sharingIsValid.next(valid);
+        this.publicSharing.set(valid ? sharing : null);
+        this.sharingIsValid.set(valid);
       }
     } catch (e) {
       if (this.getSharingKey() === key) {
-        this.publicSharingSubject.next(null);
-        this.sharingIsValid.next(getErrorCode(e) === ErrorCodes.SHARING_NOT_FOUND ? false : null);
+        this.publicSharing.set(null);
+        this.sharingIsValid.set(getErrorCode(e) === ErrorCodes.SHARING_NOT_FOUND ? false : null);
       }
     }
   }

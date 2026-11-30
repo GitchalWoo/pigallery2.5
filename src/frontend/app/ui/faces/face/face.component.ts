@@ -39,7 +39,7 @@ export class FaceComponent implements OnInit, OnDestroy {
 
   get CanUpdate(): boolean {
     return (
-        (this.authenticationService.user.getValue()?.role ?? 0) >=
+        (this.authenticationService.user()?.role ?? 0) >=
         Config.Faces.writeAccessMinRole
     );
   }

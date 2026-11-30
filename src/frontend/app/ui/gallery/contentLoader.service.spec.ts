@@ -1,3 +1,4 @@
+import {signal} from '@angular/core';
 import {BehaviorSubject} from 'rxjs';
 import {ErrorCodes} from '../../../../common/entities/Error';
 import {ContentLoaderService} from './contentLoader.service';
@@ -34,7 +35,7 @@ describe('ContentLoaderService', () => {
     const service = new ContentLoaderService(
       {getJson} as any, cache as any,
       {getSharingKey: () => shareKey, isSharing: () => !!shareKey,
-        sharingSubject: new BehaviorSubject(sharing), getCurrentSharing: () => Promise.resolve(sharing),
+        sharing: signal(sharing), getCurrentSharing: () => Promise.resolve(sharing),
         getDefaultRoute: (s: {directory?: string} | null) => s ? ['/gallery', s.directory ?? 'shared'] : null} as any,
       {autoPollIntervalS: new BehaviorSubject(0)} as any, {navigate} as any,
       {warning} as unknown as NotificationService

@@ -1,5 +1,6 @@
+import {fakeUser} from '../../../testing/fake-user';
 import {BehaviorSubject} from 'rxjs';
-import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
+import {UserRoles} from '../../../../common/entities/UserDTO';
 import {type PackedContentWrapperWithError} from '../../../../common/entities/ContentWrapper';
 import {ThemeModes} from '../../../../common/config/public/ClientConfig';
 import {GalleryCacheService} from './cache.gallery.service';
@@ -8,10 +9,10 @@ describe('GalleryCacheService media ownership', () => {
   const admin = {id: 1, name: 'admin', role: UserRoles.Admin, projectionKey: 'projection'};
   const directory = {directory: {name: 'photos', path: ''}} as PackedContentWrapperWithError;
   const setup = () => {
-    const user = new BehaviorSubject<UserDTO | null>(null);
+    const user = fakeUser();
     const getSharingKey = vi.fn().mockReturnValue(null);
     const cache = new GalleryCacheService(
-      {version: new BehaviorSubject(null)} as any, {user} as any, {getSharingKey} as any
+      {version: new BehaviorSubject(null)} as any, {user: user.signal, userChanges: user.changes} as any, {getSharingKey} as any
     );
     return {cache, user, getSharingKey};
   };

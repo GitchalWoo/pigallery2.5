@@ -124,7 +124,7 @@ export class GalleryNavigatorComponent {
           }
         }
 
-        const user = this.authService.user?.value;
+        const user = this.authService.user();
         const arr: NavigatorPath[] = [];
         const parents = c.directory?.availableParents;
         const canOpenParent = (index: number): boolean =>

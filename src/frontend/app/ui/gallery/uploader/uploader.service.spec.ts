@@ -1,3 +1,4 @@
+import {signal} from '@angular/core';
 import {BehaviorSubject, Subject} from 'rxjs';
 import {HttpEventType} from '@angular/common/http';
 import {UploaderService, UploadProgress} from './uploader.service';
@@ -50,7 +51,7 @@ describe('UploaderService', () => {
     };
     const auth = {
       isAuthenticated: (): boolean => true,
-      user: new BehaviorSubject({role: UserRoles.Admin})
+      user: signal({role: UserRoles.Admin})
     };
     service = new UploaderService(network as unknown as NetworkService,
       notification as unknown as NotificationService,

@@ -1,13 +1,16 @@
+import type {UserDTO} from '../../../../common/entities/UserDTO';
+import {fakeUser} from '../../../testing/fake-user';
 import {TestBed} from '@angular/core/testing';
-import {BehaviorSubject} from 'rxjs';
 import {ToastService} from './toast.service';
 import {AuthenticationService} from '../../model/network/authentication.service';
 
 class MockAuthenticationService {
-  readonly user = new BehaviorSubject<{ id?: number } | null>({id: 1});
+  readonly state = fakeUser({id: 1} as UserDTO);
+  readonly user = this.state.signal;
+  readonly userChanges = this.state.changes;
 
   hasSession(): boolean {
-    return typeof this.user.value?.id === 'number';
+    return typeof this.user()?.id === 'number';
   }
 }
 
@@ -71,7 +74,7 @@ describe('ToastService', () => {
 
   // fork: unlike upstream, visitors (optional login) and share guests see toasts too, e.g. "Link copied"
   it('should show toasts without a session', () => {
-    auth.user.next(null);
+    auth.state.next(null);
     service.open({type: 'success', text: 'Link copied'});
     expect(service.toasts().map((t) => t.text)).toEqual(['Link copied']);
   });
@@ -81,7 +84,7 @@ describe('ToastService', () => {
     vi.useFakeTimers();
     service.open({type: 'error', text: 'Upload failed', timeout: ToastService.TIMEOUT});
     service.open({type: 'warning', text: 'Session ended', timeout: ToastService.TIMEOUT, keepOnLogout: true});
-    auth.user.next(null);
+    auth.state.next(null);
     expect(service.toasts().map((t) => t.text)).toEqual(['Session ended']);
     // its timer still runs
     await vi.advanceTimersByTimeAsync(ToastService.TIMEOUT);
@@ -89,11 +92,11 @@ describe('ToastService', () => {
   });
 
   it('should keep the toasts when the user changes without a session ending', () => {
-    auth.user.next(null);
+    auth.state.next(null);
     service.open({type: 'warning', text: 'Wrong password'});
     // a visitor or a guest logs in
-    auth.user.next({id: 2});
-    auth.user.next({id: 2});
+    auth.state.next({id: 2} as UserDTO);
+    auth.state.next({id: 2} as UserDTO);
     expect(service.toasts().length).toBe(1);
   });
 });

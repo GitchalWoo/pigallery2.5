@@ -82,7 +82,7 @@ export class NavigationService {
     if (this.shareService.isSharing()) {
       const sharing = await this.shareService.getPublicSharing();
       if (!sharing) {
-        return this.toShareProblem(this.shareService.sharingIsValid.value !== false);
+        return this.toShareProblem(this.shareService.sharingIsValid() !== false);
       }
       if (sharing.passwordProtected) {
         const redirect = this.shareLoginRedirect(this.router.url);
@@ -184,7 +184,7 @@ export class NavigationService {
   }
 
   private defaultPage(): string[] {
-    const user = this.authenticationService.user.value;
+    const user = this.authenticationService.user();
     const role = user?.role ?? (Config.Users.authenticationRequired
       ? UserRoles.LimitedGuest
       : Config.Users.unAuthenticatedUserRole);

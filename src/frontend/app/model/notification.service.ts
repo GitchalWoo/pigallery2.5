@@ -1,6 +1,5 @@
-import {Injectable} from '@angular/core';
+import {Injectable, signal} from '@angular/core';
 import {ToastService, type ToastSummary, type ToastType} from '../ui/toast/toast.service';
-import {BehaviorSubject} from 'rxjs';
 import {NetworkService} from './network/network.service';
 import {AuthenticationService} from './network/authentication.service';
 import {type NotificationDTO, NotificationType,} from '../../../common/entities/NotificationDTO';
@@ -13,9 +12,10 @@ export interface CountedNotificationDTO extends NotificationDTO {
 @Injectable()
 export class NotificationService {
   private static readonly TOAST_GROUP = 'notifications';
-  countedNotifications: CountedNotificationDTO[] = [];
-  private readonly notificationCount = new BehaviorSubject(0);
-  readonly numberOfNotifications = this.notificationCount.asObservable();
+  private readonly counted = signal<CountedNotificationDTO[]>([]);
+  readonly countedNotifications = this.counted.asReadonly();
+  private readonly notificationCount = signal(0);
+  readonly numberOfNotifications = this.notificationCount.asReadonly();
   lastUser: UserDTO | null = null;
 
   constructor(
@@ -34,18 +34,20 @@ export class NotificationService {
         closable: true
       })
     });
-    this.authService.user.subscribe((user) => {
-      // no user: login required and nobody signed in
-      if (
-          user &&
-          this.authService.isAuthenticated() &&
-          (!this.lastUser || this.lastUser.id !== user.id) &&
-          user.role >= UserRoles.User
-      ) {
-        this.getServerNotifications();
-      }
-      this.lastUser = user ?? null;
-    });
+    this.authService.userChanges.subscribe((user) => this.onUser(user));
+  }
+
+  private onUser(user: UserDTO | null): void {
+    // no user: login required and nobody signed in
+    if (
+        user &&
+        this.authService.isAuthenticated() &&
+        (!this.lastUser || this.lastUser.id !== user.id) &&
+        user.role >= UserRoles.User
+    ) {
+      void this.getServerNotifications();
+    }
+    this.lastUser = user ?? null;
   }
 
   groupNotifications(notifications: NotificationDTO[]): void {
@@ -57,8 +59,8 @@ export class NotificationService {
       }
       groups.set(key, {...n, count: (groups.get(key)?.count ?? 0) + 1});
     });
-    this.countedNotifications = Array.from(groups.values());
-    this.notificationCount.next(notifications.length);
+    this.counted.set(Array.from(groups.values()));
+    this.notificationCount.set(notifications.length);
   }
 
   /**
@@ -84,7 +86,7 @@ export class NotificationService {
       );
       // With details, the message is the title and the details go below it, like on the admin page.
       // Without details, the message stays in the toast body, which scrolls when it is long.
-      this.countedNotifications.forEach((noti) => {
+      this.countedNotifications().forEach((noti) => {
         const message = '(' + noti.count + ') ' + noti.message;
         const title = noti.details ? message : null;
         const details = noti.details ? NotificationService.formatDetails(noti.details) : message;

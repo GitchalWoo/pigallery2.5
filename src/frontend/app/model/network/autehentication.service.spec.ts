@@ -81,26 +81,19 @@ describe('AuthenticationService', () => {
   it('should have NO Authenticated use', inject(
       [AuthenticationService],
       (authService: AuthenticationService) => {
-        expect(authService.user.value).toBe(null);
+        expect(authService.user()).toBe(null);
         expect(authService.isAuthenticated()).toBe(false);
       }
   ));
 
   it('should have Authenticated use', async () => {
     const authService = TestBed.inject(AuthenticationService);
-    vi.spyOn(authService.user, 'next');
-    await new Promise<void>((resolve) => {
-      authService.user.subscribe((user) => {
-        if (user == null) {
-          return;
-        }
-        expect(authService.user.next).toHaveBeenCalled();
-        expect(authService.user.value).not.toBe(null);
-        expect(authService.isAuthenticated()).toBe(true);
-        resolve();
-      });
-      authService.login({} as any);
-    });
+    const changes: (UserDTO | null)[] = [];
+    authService.userChanges.subscribe((user) => changes.push(user));
+    await authService.login({} as any);
+    expect(authService.user()).not.toBe(null);
+    expect(changes.at(-1)).toBe(authService.user());
+    expect(authService.isAuthenticated()).toBe(true);
   });
   // #1305: NOT_AUTHORISED answers 403 and the error interceptor logs out (keeping its loop guard), not this handler
   it('should leave the logout on NOT_AUTHORISED to the error interceptor', () => {
@@ -141,7 +134,7 @@ describe('AuthenticationService', () => {
       expect(auth.hasSession()).toBe(false);
 
       const account = await auth.login({} as LoginCredential);
-      expect(auth.user.value).toEqual(account);
+      expect(auth.user()).toEqual(account);
       expect(auth.hasSession()).toBe(true);
       const visitor = {name: 'Admin', role: UserRoles.Admin, projectionKey: 'public'} as UserDTO;
       vi.spyOn(userService, 'getSessionUser').mockResolvedValue(visitor);
@@ -149,7 +142,7 @@ describe('AuthenticationService', () => {
       await Promise.all([auth.logout(), auth.logout()]);
 
       expect(logout).toHaveBeenCalledOnce();
-      expect(auth.user.value).toEqual(visitor);
+      expect(auth.user()).toEqual(visitor);
       expect(auth.hasSession()).toBe(false);
       expect(auth.isAuthenticated()).toBe(true);
     } finally {
@@ -168,13 +161,13 @@ describe('AuthenticationService', () => {
       const userService = TestBed.inject(UserService) as unknown as MockUserService & {shareLogin: (p: string) => Promise<UserDTO>};
       // the startup session check (no page user here) sets the visitor again
       await auth.getSessionUser();
-      const visitor = auth.user.value;
+      const visitor = auth.user();
       vi.spyOn(userService, 'login').mockResolvedValue(undefined!);
       userService.shareLogin = vi.fn().mockResolvedValue(undefined);
 
       await expect(auth.login({} as LoginCredential)).rejects.toMatchObject({code: ErrorCodes.NOT_AUTHORISED});
       await expect(auth.shareLogin('secret')).rejects.toMatchObject({code: ErrorCodes.NOT_AUTHORISED});
-      expect(auth.user.value).toBe(visitor);
+      expect(auth.user()).toBe(visitor);
       expect(auth.hasSession()).toBe(false);
     } finally {
       Config.Users.authenticationRequired = original;
@@ -187,7 +180,7 @@ describe('AuthenticationService', () => {
     try {
       const request = vi.spyOn(TestBed.inject(UserService), 'getSessionUser');
       const auth = TestBed.inject(AuthenticationService);
-      expect(auth.user.value).toBe(pageUser);
+      expect(auth.user()).toBe(pageUser);
       expect(request).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();

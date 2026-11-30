@@ -1,3 +1,4 @@
+import {TestBed} from '@angular/core/testing';
 import {type ActivatedRoute, type Router} from '@angular/router';
 import {NEVER} from 'rxjs';
 import {Config} from '../../../common/config/public/Config';
@@ -15,6 +16,8 @@ import {LanguageComponent} from './language/language.component';
 import {LoginComponent} from './login/login.component';
 
 describe('Application URLs under a reverse proxy', () => {
+  const login = (): LoginComponent =>
+    TestBed.runInInjectionContext(() => new LoginComponent(null!, null!, {snapshot: null} as unknown as ActivatedRoute));
   const server = Config.Server;
   let original: Pick<typeof server, 'apiPath' | 'urlBase' | 'publicUrl' | 'languages'>;
 
@@ -30,13 +33,13 @@ describe('Application URLs under a reverse proxy', () => {
   afterEach(() => Object.assign(server, original));
 
   it('prefixes the OIDC entry link, API requests, and language navigation', () => {
-    expect(new LoginComponent(null!, null!, {snapshot: null} as unknown as ActivatedRoute).oidcLoginUrl).toBe('/photos/family/api/auth/oidc/login');
+    expect(login().oidcLoginUrl).toBe('/photos/family/api/auth/oidc/login');
     expect(new NetworkService(null!, null!, null!).apiBaseUrl).toBe('/photos/family/api');
-    const language = new LanguageComponent({url: '/'} as Router);
+    const language = TestBed.runInInjectionContext(() => new LanguageComponent({url: '/'} as Router));
     expect(language.getLanguageUrl('en')).toBe('/photos/family/en');
 
     server.urlBase = '/';
-    expect(new LoginComponent(null!, null!, {snapshot: null} as unknown as ActivatedRoute).oidcLoginUrl).toBe('/api/auth/oidc/login');
+    expect(login().oidcLoginUrl).toBe('/api/auth/oidc/login');
     expect(language.getLanguageUrl('en')).toBe('/en');
   });
 

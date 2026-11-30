@@ -51,8 +51,9 @@ inventory with any components added before implementation.
 
 ## Phased rollout
 
-All phases are proposed and not started. Each phase should be independently
-reviewable and validated before expanding scope.
+Each phase should be independently reviewable and validated before expanding scope.
+Phase 0 is done in S4a-1 (`src/frontend/testing/zoneless.ts` and its spec), as is the
+authentication part of phase 2 (user, sharing, notifications, app shell, login pages).
 
 | Phase | Scope | Exit requirement |
 | --- | --- | --- |

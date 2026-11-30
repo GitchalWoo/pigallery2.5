@@ -1,4 +1,4 @@
-import {BehaviorSubject} from 'rxjs';
+import {fakeUser} from '../../testing/fake-user';
 import {type ToastOptions, ToastService} from '../ui/toast/toast.service';
 import {NotificationService} from './notification.service';
 import {NetworkService} from './network/network.service';
@@ -16,23 +16,23 @@ describe('NotificationService', () => {
     return {open, registerGroup: vi.fn(), shown};
   };
   const setUp = (getJson = vi.fn()) => {
-    const user = new BehaviorSubject<UserDTO>(null!);
+    const user = fakeUser();
     const toasts = toastService();
     const service = new NotificationService(
       toasts as unknown as ToastService,
       {getJson} as unknown as NetworkService,
-      {user, isAuthenticated: () => user.value !== null} as unknown as AuthenticationService
+      {user: user.signal, userChanges: user.changes, isAuthenticated: () => user.value !== null} as unknown as AuthenticationService
     );
     return {toasts, service, user};
   };
 
   it('accepts no user while the visitor counts as authenticated (optional login)', () => {
     const getJson = vi.fn().mockResolvedValue([]);
-    const user = new BehaviorSubject<UserDTO>({name: 'Guest', role: UserRoles.Guest} as UserDTO);
+    const user = fakeUser({name: 'Guest', role: UserRoles.Guest} as UserDTO);
     new NotificationService(
       toastService() as unknown as ToastService,
       {getJson} as unknown as NetworkService,
-      {user, isAuthenticated: () => true} as unknown as AuthenticationService
+      {user: user.signal, userChanges: user.changes, isAuthenticated: () => true} as unknown as AuthenticationService
     );
     expect(() => user.next(undefined!)).not.toThrow();
     expect(() => user.next(null!)).not.toThrow();
@@ -63,18 +63,15 @@ describe('NotificationService', () => {
     let complete!: (notifications: unknown) => void;
     const pending = new Promise(resolve => { complete = resolve; });
     const {service, user, toasts} = setUp(vi.fn().mockReturnValue(pending));
-    const counts: number[] = [];
-    const subscription = service.numberOfNotifications.subscribe(count => counts.push(count));
     user.next({id: 1, name: 'admin', role: UserRoles.Admin});
-    expect(counts).toEqual([0]);
+    expect(service.numberOfNotifications()).toBe(0);
 
     const notification = {type: NotificationType.info, message: 'Index ready'};
     complete([notification, notification]);
     await pending;
-    expect(counts).toEqual([0, 2]);
-    expect(service.countedNotifications).toEqual([{...notification, count: 2}]);
+    expect(service.numberOfNotifications()).toBe(2);
+    expect(service.countedNotifications()).toEqual([{...notification, count: 2}]);
     expect(toasts.shown('info')).toHaveLength(1);
-    subscription.unsubscribe();
   });
 
   it('titles a server notification with its message and shows its details one sentence per line', async () => {

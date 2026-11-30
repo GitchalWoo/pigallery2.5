@@ -1,8 +1,7 @@
-import {Component} from '@angular/core';
+import {Component, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {APP_BASE_HREF, Location, LocationStrategy, PathLocationStrategy} from '@angular/common';
 import {provideRouter, Router} from '@angular/router';
-import {BehaviorSubject} from 'rxjs';
 import {NavigationService} from './navigation.service';
 import {ShareService} from '../ui/gallery/share.service';
 import {AuthenticationService} from './network/authentication.service';
@@ -35,7 +34,7 @@ describe('NavigationService return url', () => {
         ]),
         NavigationService,
         {provide: ShareService, useValue: {wait: () => Promise.resolve(), isSharing: () => sharing, getSharingKey: () => 'key'}},
-        {provide: AuthenticationService, useValue: {user: new BehaviorSubject(null), hasAccount: () => account}},
+        {provide: AuthenticationService, useValue: {user: signal(null), hasAccount: () => account}},
       ]
     });
     router = TestBed.inject(Router);

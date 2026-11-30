@@ -1,11 +1,11 @@
 <app-frame #frame>
   <div body class="container-fluid">
 
-    @if (notificationService.countedNotifications.length>0) {
+    @if (notificationService.countedNotifications().length>0) {
       <div class="card mb-4">
         <h5 class="card-header" i18n>Server notifications</h5>
         <div class="card-body">
-          @for (notification of notificationService.countedNotifications; track notification) {
+          @for (notification of notificationService.countedNotifications(); track notification) {
             <div class="alert alert-{{getCss(notification.type)}}" role="alert">
               ({{notification.count}}) {{notification.message}}
               @if (notification.details) {
@@ -108,7 +108,7 @@
       <div class="row mt-2">
         <div class="col-md-auto ">
           <nav class="nav admin-menu flex-column sticky-top z-0 pb-2"
-            [style]="frame.shouldHideNavbar ? '' : 'top:'+(frame.navContainer.nativeElement.offsetHeight)+'px; max-height:calc(100vh - '+(frame.navContainer.nativeElement.offsetHeight)+'px)'">
+            [style]="frame.shouldHideNavbar ? '' : 'top:'+(frame.navContainer().nativeElement.offsetHeight)+'px; max-height:calc(100vh - '+(frame.navContainer().nativeElement.offsetHeight)+'px)'">
             <div class="card">
               <div class="card-body text-md-start text-center align-content-md-start align-content-center">
                 <h5 i18n="title of left card in settings page that contains settings contents" class="card-title">

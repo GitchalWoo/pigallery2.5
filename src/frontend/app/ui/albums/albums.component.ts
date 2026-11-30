@@ -66,7 +66,7 @@ export class AlbumsComponent implements OnInit {
   }
 
   get CanCreateAlbum(): boolean {
-    return (this.authenticationService.user.getValue()?.role ?? 0) >= UserRoles.Admin;
+    return (this.authenticationService.user()?.role ?? 0) >= UserRoles.Admin;
   }
 
   get IsSearchQueryEmpty(): boolean {

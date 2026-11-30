@@ -1,4 +1,4 @@
-import {Component, ElementRef, type OnInit, ChangeDetectionStrategy, ViewChild} from '@angular/core';
+import {Component, ElementRef, type OnInit, ChangeDetectionStrategy, signal, viewChild} from '@angular/core';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {ErrorCodes, getErrorCode} from '../../../../common/entities/Error';
 import {Config} from '../../../../common/config/public/Config';
@@ -6,7 +6,6 @@ import {NavigationService} from '../../model/navigation.service';
 import {ShareService} from '../gallery/share.service';
 import { LanguageComponent } from '../language/language.component';
 import { IconComponent } from '../../icon.component';
-import { AsyncPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 
@@ -19,17 +18,16 @@ import { NgIconComponent } from '@ng-icons/core';
     LanguageComponent,
     IconComponent,
     FormsModule,
-    NgIconComponent,
-    AsyncPipe
+    NgIconComponent
 ]
 })
 export class ShareLoginComponent implements OnInit {
-  @ViewChild('passwordInput') passwordInput!: ElementRef<HTMLInputElement>;
+  readonly passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
   password = '';
-  loginError = false;
+  readonly loginError = signal(false);
   // any other failure than a wrong password (e.g. the server refused the request)
-  loginFailed = false;
-  inProgress = false;
+  readonly loginFailed = signal(false);
+  readonly inProgress = signal(false);
   title: string;
 
   constructor(
@@ -41,17 +39,17 @@ export class ShareLoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const usedKey = this.authService.user.value?.usedSharingKey;
+    const usedKey = this.authService.user()?.usedSharingKey;
     if (this.authService.hasSession() && (!usedKey || usedKey === this.shareService.getSharingKey())) {
       this.navigation.toGallery();
     }
   }
 
   async onLogin(): Promise<void> {
-    this.loginError = false;
-    this.loginFailed = false;
+    this.loginError.set(false);
+    this.loginFailed.set(false);
 
-    this.inProgress = true;
+    this.inProgress.set(true);
     try {
       await this.authService.shareLogin(this.password);
     } catch (error) {
@@ -60,19 +58,19 @@ export class ShareLoginComponent implements OnInit {
           error === 'Unauthorized'
       ) {
         if (await this.shareService.reloadPublicSharing()) {
-          this.loginError = true;
+          this.loginError.set(true);
           // a fresh start for the next try
           this.password = '';
-          this.passwordInput?.nativeElement.focus();
+          this.passwordInput()?.nativeElement.focus();
         } else {
-          await this.navigation.toShareProblem(this.shareService.sharingIsValid.value !== false);
+          await this.navigation.toShareProblem(this.shareService.sharingIsValid() !== false);
         }
       } else {
-        this.loginFailed = true;
+        this.loginFailed.set(true);
       }
     }
 
-    this.inProgress = false;
+    this.inProgress.set(false);
   }
 }
 

@@ -1,5 +1,6 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {CUSTOM_ELEMENTS_SCHEMA, Type} from '@angular/core';
+import {CUSTOM_ELEMENTS_SCHEMA, type EnvironmentProviders, Type} from '@angular/core';
+import {provideZonelessTesting, rendered} from '../../../testing/zoneless';
 import {LoginComponent} from './login.component';
 import {PrismLoginComponent} from '../../themes/prism/login/prism-login.component';
 import {AuthenticationService} from '../../model/network/authentication.service';
@@ -17,10 +18,12 @@ describe('LoginComponent', () => {
     navigation = {toDefault: vi.fn().mockResolvedValue(true), toAfterLogin: vi.fn().mockResolvedValue(true), rememberReturnUrl: vi.fn()};
   });
 
-  const render = <T extends LoginComponent>(component: Type<T>, queryParams: Record<string, string> = {}): T => {
+  const render = <T extends LoginComponent>(component: Type<T>, queryParams: Record<string, string> = {},
+                                           extraProviders: EnvironmentProviders[] = []): T => {
     TestBed.configureTestingModule({
       imports: [component],
       providers: [
+        ...extraProviders,
         {provide: ActivatedRoute, useValue: {snapshot: {queryParamMap: convertToParamMap(queryParams)}}},
         {provide: AuthenticationService, useValue: auth},
         {provide: NavigationService, useValue: navigation},
@@ -52,10 +55,10 @@ describe('LoginComponent', () => {
 
       await login.onLogin();
 
-      expect(login.loginError).toBe(true);
+      expect(login.loginError()).toBe(true);
       expect(login.loginCredential.password).toBe('');
       expect(login.loginCredential.username).toBe('user');
-      expect(document.activeElement).toBe(login.passwordInput.nativeElement);
+      expect(document.activeElement).toBe(login.passwordInput()!.nativeElement);
     });
   }
 
@@ -66,7 +69,7 @@ describe('LoginComponent', () => {
 
     await login.onLogin();
 
-    expect(login.loginError).toBe(false);
+    expect(login.loginError()).toBe(false);
     expect(login.loginCredential.password).toBe('secret');
   });
 
@@ -81,13 +84,13 @@ describe('LoginComponent', () => {
 
       await login.onLogin();
       fixture.detectChanges();
-      expect(login.loginFailed).toBe(true);
-      expect(login.loginError).toBe(false);
+      expect(login.loginFailed()).toBe(true);
+      expect(login.loginError()).toBe(false);
       expect(refused().hidden).toBe(false);
 
       auth.login.mockResolvedValue({id: 1, name: 'admin'});
       await login.onLogin();
-      expect(login.loginFailed).toBe(false);
+      expect(login.loginFailed()).toBe(false);
     });
   }
 
@@ -120,27 +123,46 @@ describe('LoginComponent', () => {
   // #1422, on the legacy and on the Prism login page
   for (const [name, component] of [['legacy', LoginComponent], ['Prism', PrismLoginComponent]] as const) {
     it('should tell when the OIDC provider denied the access (' + name + ')', () => {
-      expect(render(component as Type<LoginComponent>, {oidcError: 'denied'}).oidcError).toBe('denied');
+      expect(render(component as Type<LoginComponent>, {oidcError: 'denied'}).oidcError()).toBe('denied');
       expect(text()).toContain('Access denied. Ask the administrator to give you access.');
     });
 
     it('should tell when the OIDC login failed (' + name + ')', () => {
-      expect(render(component as Type<LoginComponent>, {oidcError: 'failed'}).oidcError).toBe('failed');
+      expect(render(component as Type<LoginComponent>, {oidcError: 'failed'}).oidcError()).toBe('failed');
       expect(text()).toContain('Login with the provider failed. Please try again later.');
     });
   }
 
   it('should ignore unknown OIDC errors', () => {
-    expect(render(LoginComponent, {oidcError: '<b>x</b>'}).oidcError).toBe(null);
+    expect(render(LoginComponent, {oidcError: '<b>x</b>'}).oidcError()).toBe(null);
     expect(text()).not.toContain('<b>x</b>');
     expect(text()).not.toContain('Access denied');
   });
 
   it('should show no OIDC error by default and hide it on the next login try', async () => {
-    expect(render(LoginComponent).oidcError).toBe(null);
+    expect(render(LoginComponent).oidcError()).toBe(null);
     TestBed.resetTestingModule();
     const login = render(LoginComponent, {oidcError: 'denied'});
     await login.onLogin();
-    expect(login.oidcError).toBe(null);
+    expect(login.oidcError()).toBe(null);
   });
+
+  // S4a: the busy and error states change after the login request, where no template event renders them
+  for (const [name, component] of [['legacy', LoginComponent], ['Prism', PrismLoginComponent]] as const) {
+    it('shows a wrong password without Zone.js (' + name + ')', async () => {
+      let reject!: (error: unknown) => void;
+      auth.login.mockReturnValue(new Promise((_resolve, r) => reject = r));
+      const login = render(component as Type<LoginComponent>, {}, [provideZonelessTesting()]);
+      const wrongPassword = (): HTMLElement =>
+        Array.from(fixture.nativeElement.querySelectorAll('.error-message') as NodeListOf<HTMLElement>)
+          .find(e => e.textContent.includes('Wrong username or password'))!;
+      expect(wrongPassword().hidden).toBe(true);
+
+      const done = login.onLogin();
+      reject({code: ErrorCodes.CREDENTIAL_NOT_FOUND});
+      await done;
+      await rendered(fixture);
+      expect(wrongPassword().hidden).toBe(false);
+    });
+  }
 });

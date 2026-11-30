@@ -201,7 +201,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
   }
 
   updateTimer(t: number): void {
-    const sharing = this.shareService.sharingSubject.value;
+    const sharing = this.shareService.sharing();
     if (!sharing || sharing === this.shareService.UnknownSharingKey) {
       this.countDownSignal.set(null);
       return;
@@ -337,7 +337,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
         }
         return;
       }
-      if (!this.authService.user.value?.usedSharingKey) {
+      if (!this.authService.user()?.usedSharingKey) {
         await this.router.navigate(route, {queryParams: {[QueryParams.gallery.sharingKey_query]: key}, queryParamsHandling: 'merge'});
         return;
       }

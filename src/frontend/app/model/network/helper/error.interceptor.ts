@@ -1,6 +1,6 @@
-import {Injectable} from '@angular/core';
-import {type HttpEvent, HttpHandler, type HttpInterceptor, HttpRequest} from '@angular/common/http';
-import {Observable, throwError} from 'rxjs';
+import {inject, Injectable} from '@angular/core';
+import {type HttpErrorResponse, type HttpInterceptorFn, HttpRequest} from '@angular/common/http';
+import {type Observable, throwError} from 'rxjs';
 import {catchError} from 'rxjs/operators';
 import {AuthenticationService} from '../authentication.service';
 import {NavigationService} from '../../navigation.service';
@@ -9,8 +9,12 @@ import {ShareService} from '../../../ui/gallery/share.service';
 import {ToastService} from '../../../ui/toast/toast.service';
 
 
-@Injectable()
-export class ErrorInterceptor implements HttpInterceptor {
+/**
+ * Ends the session on the errors that mean it is over, and passes every error on.
+ * A service rather than the interceptor function, as it keeps the share recovery that is running.
+ */
+@Injectable({providedIn: 'root'})
+export class SessionErrorHandler {
   private shareRecovery: Promise<void> | null = null;
 
   constructor(private authenticationService: AuthenticationService,
@@ -31,40 +35,33 @@ export class ErrorInterceptor implements HttpInterceptor {
       !request.url.includes('/publicInfo');
   }
 
-  intercept(
-    request: HttpRequest<unknown>,
-    next: HttpHandler
-  ): Observable<HttpEvent<unknown>> {
-    return next.handle(request).pipe(
-      catchError((err) => {
-        // err.error is not an object when the response body is not JSON (e.g. a proxy error page)
-        const code = err.error?.error?.code;
-        // Not on a wrong password: the guest of a password protected sharing has to stay on its login page.
-        if (err.status === 401 && code !== ErrorCodes.CREDENTIAL_NOT_FOUND && this.canLogOut(request)) {
-          if (code === ErrorCodes.NOT_AUTHENTICATED_SHARING && this.shareService.isSharing()) {
-            this.shareRecovery ??= this.recoverShare().catch(console.error).finally(() => {
-              this.shareRecovery = null;
-            });
-          } else {
-            // the session ended (e.g. it expired or the user was deleted)
-            this.tellSessionEnded();
-            this.authenticationService.logout(code, true).catch(console.error);
-          }
-        }
-        // an illegal move (e.g. a normal user calls the admin API or fails the CSRF check): log out.
-        // Not an ended session: the login does not take the user back to the page they may not use (no login loop).
-        if (err.status === 403 && code === ErrorCodes.NOT_AUTHORISED && this.canLogOut(request)) {
-          this.authenticationService.logout(code, false).catch(console.error);
-        }
-        if (err.status === 500 && code === ErrorCodes.INTERNAL) {
-          // Unknown server error
-          this.navigationService.toError();
-        }
+  handle(request: HttpRequest<unknown>, err: HttpErrorResponse): Observable<never> {
+    // err.error is not an object when the response body is not JSON (e.g. a proxy error page)
+    const code = err.error?.error?.code;
+    // Not on a wrong password: the guest of a password protected sharing has to stay on its login page.
+    if (err.status === 401 && code !== ErrorCodes.CREDENTIAL_NOT_FOUND && this.canLogOut(request)) {
+      if (code === ErrorCodes.NOT_AUTHENTICATED_SHARING && this.shareService.isSharing()) {
+        this.shareRecovery ??= this.recoverShare().catch(console.error).finally(() => {
+          this.shareRecovery = null;
+        });
+      } else {
+        // the session ended (e.g. it expired or the user was deleted)
+        this.tellSessionEnded();
+        this.authenticationService.logout(code, true).catch(console.error);
+      }
+    }
+    // an illegal move (e.g. a normal user calls the admin API or fails the CSRF check): log out.
+    // Not an ended session: the login does not take the user back to the page they may not use (no login loop).
+    if (err.status === 403 && code === ErrorCodes.NOT_AUTHORISED && this.canLogOut(request)) {
+      this.authenticationService.logout(code, false).catch(console.error);
+    }
+    if (err.status === 500 && code === ErrorCodes.INTERNAL) {
+      // Unknown server error
+      this.navigationService.toError();
+    }
 
-        const error = err.error?.error || err.error?.message || err.statusText;
-        return throwError(error);
-      })
-    );
+    const error = err.error?.error || err.error?.message || err.statusText;
+    return throwError(() => error);
   }
 
   /**
@@ -88,7 +85,7 @@ export class ErrorInterceptor implements HttpInterceptor {
     if (info) {
       await this.authenticationService.logout(ErrorCodes.NOT_AUTHENTICATED_SHARING);
     } else {
-      const retry = this.shareService.sharingIsValid.value !== false;
+      const retry = this.shareService.sharingIsValid() !== false;
       await this.navigationService.toShareProblem(retry);
       if (!retry) {
         await this.authenticationService.logout(ErrorCodes.NOT_AUTHENTICATED_SHARING);
@@ -96,3 +93,13 @@ export class ErrorInterceptor implements HttpInterceptor {
     }
   }
 }
+
+/**
+ * Runs after accountInterceptor (main.ts): it sees the response of the request that carried the account header.
+ */
+export const errorInterceptor: HttpInterceptorFn = (request, next) => {
+  const handler = inject(SessionErrorHandler);
+  return next(request).pipe(
+    catchError((err: HttpErrorResponse) => handler.handle(request, err))
+  );
+};
