@@ -164,6 +164,9 @@ jobs:
         install: false
         start: npm run start-e2e-server
         spec: ${{ steps.specs.outputs.list }}
+        # Not Electron: under Cypress 16 it renders no frames, so screenshots
+        # and animations time out (cypress-io/cypress#35508).
+        browser: chrome
     - uses: actions/upload-artifact@v7
       if: failure() # Store screenshots only on failures
       with:
