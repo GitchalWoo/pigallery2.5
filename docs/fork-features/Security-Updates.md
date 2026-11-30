@@ -149,6 +149,7 @@ Implemented on `hardening/projection-key-sha256`; publication and GitHub CodeQL 
   - Updated `fast-xml-parser` to `5.12.1`, Cypress's transitive `systeminformation` to `5.33.23`, and the `glob` override to `14.0.6`.
   - Updated `typescript-eslint` to `8.73.0` and pinned affected transitive `minimatch` ranges to `11.0.9` via an override. The advisory affects `>=7 <11.0.1`.
   - OSV Scanner `2.6.0` and `npm audit` both reported zero findings against the updated lockfile. The [November 21 scheduled run](https://github.com/GitchalWoo/pigallery2.5/actions/runs/44857541768) records the original findings.
+- **Test tooling (S1b, 2026-11-30)**: removed the `diff: 8.0.3` override (GHSA-73rr-hh4g-fpgx). Its only user is mocha, and mocha 12 asks for `diff` ^9; without the override it gets `diff` 9.0.0, newer than the fix. The `glob` 14.0.6 override stays (mocha 12 asks for ^13 and finds every spec with 14). Cypress 16 keeps `systeminformation` 5.33.23. `npm audit` reports 0 vulnerabilities.
 - **Frontend Unit Testing Migration to Vitest (F6, 2026-10-08)**:
   - Replaced Karma and Jasmine with `@angular/build:unit-test` powered by Vitest 5 and JSDOM.
   - Removed deprecated `karma`, `karma-*`, `jasmine-core`, and `@types/jasmine`, completely eliminating the legacy `chokidar 3` / `braces` tree.
