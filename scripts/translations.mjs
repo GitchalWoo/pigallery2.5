@@ -25,5 +25,5 @@ if (task !== 'extract') {
     '--destination-folder=./src/frontend/translate', `--destination-languages=${JSON.stringify(languages)}`,
   ];
   if (task === 'merge') args.push('--method=extend-only');
-  await runTool('xlf-google-translate/cli.js', args);
+  await runTool('xlf-google-translate/dist/cli.js', args);
 }
