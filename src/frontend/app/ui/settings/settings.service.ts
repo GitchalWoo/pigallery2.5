@@ -6,7 +6,7 @@ import {WebConfig} from '../../../../common/config/private/WebConfig';
 import {WebConfigClassBuilder} from 'typeconfig/src/decorators/builders/WebConfigClassBuilder';
 import {ConfigPriority, type TAGS} from '../../../../common/config/public/ClientConfig';
 import {CookieNames} from '../../../../common/CookieNames';
-import {CookieService} from 'ngx-cookie-service';
+import {CookieHelper} from '../../model/cookie.helper';
 import {DefaultsJobs} from '../../../../common/entities/job/JobDTO';
 import {type StatisticDTO} from '../../../../common/entities/settings/StatisticDTO';
 import {ScheduledJobsService} from './scheduled-jobs.service';
@@ -27,19 +27,18 @@ export class SettingsService {
   public statistic: BehaviorSubject<StatisticDTO | null>;
 
   constructor(private networkService: NetworkService,
-              private jobsService: ScheduledJobsService,
-              private cookieService: CookieService) {
+              private jobsService: ScheduledJobsService) {
     this.statistic = new BehaviorSubject<StatisticDTO | null>(null);
     this.settings = new BehaviorSubject<IWebConfigClassPrivate<TAGS> & WebConfig>(WebConfigClassBuilder.attachPrivateInterface(new WebConfig()));
     this.getSettings().catch(console.error);
 
-    if (this.cookieService.check(CookieNames.configPriority)) {
-      this.configPriority =
-          parseInt(this.cookieService.get(CookieNames.configPriority));
+    const configPriority = CookieHelper.get(CookieNames.configPriority);
+    if (configPriority !== null) {
+      this.configPriority = parseInt(configPriority);
     }
-    if (this.cookieService.check(CookieNames.configStyle)) {
-      this.configStyle =
-          parseInt(this.cookieService.get(CookieNames.configStyle));
+    const configStyle = CookieHelper.get(CookieNames.configStyle);
+    if (configStyle !== null) {
+      this.configStyle = parseInt(configStyle);
     }
 
 
@@ -81,17 +80,9 @@ export class SettingsService {
 
   configSetupChanged(): void {
     // save it for some years
-    this.cookieService.set(
-        CookieNames.configPriority,
-        this.configPriority.toString(),
-        365 * 50
-    );
+    CookieHelper.set(CookieNames.configPriority, this.configPriority.toString(), 365 * 50);
     // save it for some years
-    this.cookieService.set(
-        CookieNames.configStyle,
-        this.configStyle.toString(),
-        365 * 50
-    );
+    CookieHelper.set(CookieNames.configStyle, this.configStyle.toString(), 365 * 50);
   }
 
   async loadStatistic(): Promise<void> {

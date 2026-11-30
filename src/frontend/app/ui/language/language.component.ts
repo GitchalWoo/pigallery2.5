@@ -1,7 +1,7 @@
 import {Component, ViewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Config} from '../../../../common/config/public/Config';
 import {CookieNames} from '../../../../common/CookieNames';
-import {CookieService} from 'ngx-cookie-service';
+import {CookieHelper} from '../../model/cookie.helper';
 import { BsDropdownDirective, BsDropdownToggleDirective, BsDropdownMenuDirective } from 'ngx-bootstrap/dropdown';
 
 import { NgIconComponent } from '@ng-icons/core';
@@ -29,11 +29,9 @@ export class LanguageComponent {
 
   @ViewChild('dropdown', {static: true}) dropdown!: BsDropdownDirective;
 
-  constructor(private cookieService: CookieService, private router: Router) {
+  constructor(private router: Router) {
     this.languages = (Config.Server.languages ?? []).sort();
-    if (this.cookieService.get(CookieNames.lang) != null) {
-      this.current = this.cookieService.get(CookieNames.lang);
-    }
+    this.current = CookieHelper.get(CookieNames.lang);
   }
 }
 
