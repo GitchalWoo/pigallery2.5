@@ -8,6 +8,10 @@ changes were needed for the tested behavior. This is a feasibility experiment,
 not restored production support: published images and CI still target amd64
 and arm64 only.
 
+Since S2 (2026-11-30) the project, CI and published images use Node 26. This
+recipe was not run again: it still installs Debian's packaged Node and npm
+11.19.0, and the release it packages now declares Node `>=26.12.0 <27`.
+
 The experimental recipe is [Dockerfile.experimental](../../docker/armv7/Dockerfile.experimental).
 It replaces the unavailable official Node 24 ARMv7 base with Debian sid ARM
 hard-float packages. The tested runtime was Node 24.21.0 (`process.arch: arm`,
