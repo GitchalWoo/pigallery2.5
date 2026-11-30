@@ -1,9 +1,9 @@
 import {Injectable} from '@angular/core';
 import {ActivatedRouteSnapshot, type CanActivate, RouterStateSnapshot} from '@angular/router';
-import {ToastrService} from 'ngx-toastr';
 import {AuthenticationService} from '../authentication.service';
 import {NavigationService} from '../../navigation.service';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
+import {ToastService} from '../../../ui/toast/toast.service';
 
 @Injectable({providedIn: 'root'})
 export class AuthGuard implements CanActivate{
@@ -36,7 +36,7 @@ export class AdminGuard implements CanActivate {
       private authGuard: AuthGuard,
       private authenticationService: AuthenticationService,
       private navigationService: NavigationService,
-      private toastr: ToastrService
+      private toastService: ToastService
   ) {
   }
 
@@ -50,7 +50,7 @@ export class AdminGuard implements CanActivate {
     if (this.authenticationService.isAuthorized(UserRoles.Admin)) {
       return true;
     }
-    this.toastr.warning($localize`Only admins can open the admin page.`, '', {positionClass: 'toast-top-center'});
+    this.toastService.open({type: 'warning', text: $localize`Only admins can open the admin page.`, timeout: ToastService.TIMEOUT});
     // the gallery for a user; a guest can't list folders, so their default page
     this.navigationService.toDefault().catch(console.error);
     return false;

@@ -31,34 +31,34 @@ describe('AdminGuard', () => {
       isAuthorized: (r: UserRoles) => role !== null && role >= r
     };
     const navigation = {toLogin: vi.fn().mockResolvedValue(true), toDefault: vi.fn().mockResolvedValue(true)};
-    const toastr = {warning: vi.fn()};
+    const toasts = {open: vi.fn()};
     const guard = new AdminGuard(new AuthGuard(authenticationService as any, navigation as any),
-      authenticationService as any, navigation as any, toastr as any);
+      authenticationService as any, navigation as any, toasts as any);
     const run = () => guard.canActivate({} as ActivatedRouteSnapshot, {url: '/admin'} as RouterStateSnapshot);
-    return {run, navigation, toastr};
+    return {run, navigation, toasts};
   };
 
   it('opens the admin page for an admin', () => {
-    const {run, navigation, toastr} = setUp(UserRoles.Admin);
+    const {run, navigation, toasts} = setUp(UserRoles.Admin);
     expect(run()).toBe(true);
-    expect(toastr.warning).not.toHaveBeenCalled();
+    expect(toasts.open).not.toHaveBeenCalled();
     expect(navigation.toDefault).not.toHaveBeenCalled();
   });
 
   it('sends a visitor to the login, back to the admin page after it', () => {
-    const {run, navigation, toastr} = setUp(null);
+    const {run, navigation, toasts} = setUp(null);
     expect(run()).toBe(false);
     expect(navigation.toLogin).toHaveBeenCalledWith('/admin');
-    expect(toastr.warning).not.toHaveBeenCalled();
+    expect(toasts.open).not.toHaveBeenCalled();
   });
 
   it('sends a logged-in user who is not an admin to their page with a warning, not to the login', () => {
     for (const role of [UserRoles.LimitedGuest, UserRoles.Guest, UserRoles.User]) {
-      const {run, navigation, toastr} = setUp(role);
+      const {run, navigation, toasts} = setUp(role);
       expect(run()).toBe(false);
       expect(navigation.toLogin).not.toHaveBeenCalled();
       expect(navigation.toDefault).toHaveBeenCalled();
-      expect(toastr.warning).toHaveBeenCalledWith('Only admins can open the admin page.', '', expect.anything());
+      expect(toasts.open).toHaveBeenCalledWith(expect.objectContaining({type: 'warning', text: 'Only admins can open the admin page.'}));
     }
   });
 });

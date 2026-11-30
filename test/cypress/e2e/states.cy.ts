@@ -88,13 +88,15 @@ describe('Loading, empty and error states', () => {
     cy.get('app-frame #button-frame-menu').should('be.visible').find('.navbar-badge').should('not.exist');
     cy.wait('@notifications');
     cy.get('app-frame #button-frame-menu .navbar-badge').should('have.text', '2');
-    cy.get('#toast-container .toast-message').should('be.visible').should($message => {
-      const message = $message[0];
-      expect(message.scrollHeight).to.be.greaterThan(message.clientHeight);
-      expect(message.ownerDocument.defaultView!.getComputedStyle(message).overflowY).to.equal('auto');
+    cy.get('app-toast-card .toast-text').should('be.visible').and('contain.text', 'A long notification');
+    // the body of the card scrolls, the close button stays at its top
+    cy.get('app-toast-card .toast-body').should($body => {
+      const body = $body[0];
+      expect(body.scrollHeight).to.be.greaterThan(body.clientHeight);
+      expect(body.ownerDocument.defaultView!.getComputedStyle(body).overflowY).to.equal('auto');
     });
-    cy.get('#toast-container .toast-close-button').click();
-    cy.get('#toast-container .toast-message').should('not.exist');
+    cy.get('app-toast-card .btn-close').should('be.visible').click();
+    cy.get('app-toast-card').should('not.exist');
   });
 
   it('offers upload in an empty marked folder and hides it in a navigation-only folder', () => {

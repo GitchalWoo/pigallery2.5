@@ -2,11 +2,11 @@ import {Injectable} from '@angular/core';
 import {type HttpEvent, HttpHandler, type HttpInterceptor, HttpRequest} from '@angular/common/http';
 import {Observable, throwError} from 'rxjs';
 import {catchError} from 'rxjs/operators';
-import {ToastrService} from 'ngx-toastr';
 import {AuthenticationService} from '../authentication.service';
 import {NavigationService} from '../../navigation.service';
 import {ErrorCodes} from '../../../../../common/entities/Error';
 import {ShareService} from '../../../ui/gallery/share.service';
+import {ToastService} from '../../../ui/toast/toast.service';
 
 
 @Injectable()
@@ -16,7 +16,7 @@ export class ErrorInterceptor implements HttpInterceptor {
   constructor(private authenticationService: AuthenticationService,
               private navigationService: NavigationService,
               private shareService: ShareService,
-              private toastr: ToastrService) {
+              private toastService: ToastService) {
   }
 
   /**
@@ -68,15 +68,15 @@ export class ErrorInterceptor implements HttpInterceptor {
   }
 
   /**
-   * Shown on the login page that the logout leads to. Once, also when several requests answer 401
+   * Shown on the login page that the logout leads to (keepOnLogout). Once, also when several requests answer 401
    * (e.g. the thumbnails of a folder).
    */
   private tellSessionEnded(): void {
     const text = $localize`Your session has ended. Please log in again.`;
-    if (this.toastr.findDuplicate('', text, false, false)) {
+    if (this.toastService.isShown(text)) {
       return;
     }
-    this.toastr.warning(text, '', {positionClass: 'toast-top-center'});
+    this.toastService.open({type: 'warning', text, timeout: ToastService.TIMEOUT, keepOnLogout: true});
   }
 
   private async recoverShare(): Promise<void> {

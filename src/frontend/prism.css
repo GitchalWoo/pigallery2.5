@@ -331,6 +331,14 @@ html[data-gallery-design="prism"] app-login .login-mobile-brand { display: none;
 }
 
 
+/* app-toast-card: the card's colours come from the Bootstrap theme variables, Prism adds its shape */
+html[data-gallery-design="prism"] app-toast-card {
+  border-color: var(--pg-stroke);
+  border-radius: 1rem;
+  box-shadow: var(--pg-shadow);
+}
+
+
 /* app-timeline */
 html[data-gallery-design="prism"] app-timeline .timeline-scrubber {
   top: 6rem;
