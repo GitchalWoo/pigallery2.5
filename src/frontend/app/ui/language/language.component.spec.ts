@@ -1,5 +1,4 @@
 import {Router} from '@angular/router';
-import {type CookieService} from 'ngx-cookie-service';
 import {LanguageComponent} from './language.component';
 import {Config} from '../../../../common/config/public/Config';
 
@@ -17,7 +16,7 @@ describe('LanguageComponent', () => {
   });
 
   const create = (url: string): LanguageComponent =>
-    new LanguageComponent({get: (): string => 'en'} as unknown as CookieService, {url} as Router);
+    new LanguageComponent({url} as Router);
 
   it('links every language to the page that is open', () => {
     Config.Server.urlBase = '';

@@ -8,13 +8,15 @@ import {NavigationService} from './model/navigation.service';
 import {ThemeService} from './model/theme.service';
 import { RouterOutlet } from '@angular/router';
 import {NotificationService} from './model/notification.service';
+import {ToastContainerComponent} from './ui/toast/toast-container.component';
 
 @Component({
     selector: 'app-pi-gallery2',
     template: `
-    <router-outlet></router-outlet>`,
+    <router-outlet></router-outlet>
+    <app-toast-container/>`,
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [RouterOutlet]
+    imports: [RouterOutlet, ToastContainerComponent]
 })
 export class AppComponent implements OnInit, OnDestroy {
   private subscription: Subscription | null = null;

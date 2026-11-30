@@ -34,7 +34,6 @@ import {QueryService} from './app/model/query.service';
 import {ThemeService} from './app/model/theme.service';
 import {VersionService} from './app/model/version.service';
 import {BackendtextService} from './app/model/backendtext.service';
-import {CookieService} from 'ngx-cookie-service';
 import {GPXFilesFilterPipe} from './app/pipes/GPXFilesFilterPipe';
 import {MDFilesFilterPipe} from './app/pipes/MDFilesFilterPipe';
 import {FileSizePipe} from './app/pipes/FileSizePipe';
@@ -130,7 +129,6 @@ import {
   ionWarningOutline
 } from '@ng-icons/ionicons';
 import {TooltipModule} from 'ngx-bootstrap/tooltip';
-import {ToastrModule} from 'ngx-toastr';
 import {ModalModule} from 'ngx-bootstrap/modal';
 import {CollapseModule} from 'ngx-bootstrap/collapse';
 import {PopoverModule} from 'ngx-bootstrap/popover';
@@ -208,7 +206,7 @@ bootstrapApplication(AppComponent, {
         ionCaretForward, ionCaretDown,
         ionFingerPrint, ionCloudUploadOutline,
         ionLogInOutline, ionCheckmarkCircle, ionAlertCircle
-      }), TooltipModule, ToastrModule.forRoot(),
+      }), TooltipModule,
       ModalModule, CollapseModule, PopoverModule,
       BsDropdownModule, BsDatepickerModule, TimepickerModule),
     provideMarkdown({loader: HttpClient}),
@@ -244,7 +242,6 @@ bootstrapApplication(AppComponent, {
     VersionService,
     UploaderService,
     BackendtextService,
-    CookieService,
     GPXFilesFilterPipe,
     MDFilesFilterPipe,
     FileSizePipe,

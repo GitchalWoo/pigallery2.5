@@ -6,6 +6,8 @@ import {LoadingBarService} from '../loading-bar.service';
 import {VersionService} from '../version.service';
 import {Config} from '../../../../common/config/public/Config';
 import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
+import {CookieNames} from '../../../../common/CookieNames';
+import {CustomHeaders} from '../../../../common/CustomHeaders';
 
 describe('NetworkService Success tests', () => {
   const testUrl = '/test/url';
@@ -226,4 +228,48 @@ describe('NetworkService Fail tests', () => {
         mockReq.error(null!, {statusText: testError});
       }
   ));
+});
+
+// the double-submit CSRF check of the server: writes send the token of the (not httpOnly) cookie as a header
+describe('NetworkService CSRF header', () => {
+  let httpMock: HttpTestingController;
+  let networkService: NetworkService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [VersionService, LoadingBarService, NetworkService, provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    networkService = TestBed.inject(NetworkService);
+  });
+
+  afterEach(() => {
+    document.cookie = CookieNames.csrfToken + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    httpMock.verify();
+  });
+
+  const writes = (): void => {
+    networkService.postJson('/a', {}).catch(console.error);
+    networkService.putJson('/b', {}).catch(console.error);
+    networkService.deleteJson('/c').catch(console.error);
+  };
+
+  it('should send the token of the cookie on POST, PUT and DELETE', () => {
+    document.cookie = CookieNames.csrfToken + '=token-from-the-server';
+    writes();
+    for (const method of ['POST', 'PUT', 'DELETE']) {
+      const request = httpMock.expectOne((r) => r.method === method);
+      expect(request.request.headers.get(CustomHeaders.csrfToken)).toBe('token-from-the-server');
+      request.flush(new Message(null, null));
+    }
+  });
+
+  it('should send no header without the cookie', () => {
+    writes();
+    for (const method of ['POST', 'PUT', 'DELETE']) {
+      const request = httpMock.expectOne((r) => r.method === method);
+      expect(request.request.headers.has(CustomHeaders.csrfToken)).toBe(false);
+      request.flush(new Message(null, null));
+    }
+  });
 });

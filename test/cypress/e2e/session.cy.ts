@@ -68,11 +68,11 @@ describe('Session', () => {
     cy.intercept('GET', '/pgapi/gallery/content/dupl*').as('content');
     cy.get('app-gallery-directories.directories > app-gallery-directory').contains('dupl').click();
     cy.wait('@content').its('response.statusCode').should('eq', 401);
-    cy.get('.toast-warning').should('be.visible');
+    cy.get('app-toast-card[data-toast-type=warning]').should('be.visible');
     cy.location('pathname').should('eq', '/login');
     cy.location('search').should('eq', '?returnUrl=%2Fgallery%2Fdupl');
     // only once, also when several requests answered 401
-    cy.get('.toast-warning').should('have.length', 1);
+    cy.get('app-toast-card[data-toast-type=warning]').should('have.length', 1);
     loginWith('admin', 'admin');
     cy.location('pathname').should('eq', '/gallery/dupl');
   });
@@ -85,7 +85,7 @@ describe('Session', () => {
     loginWith('p06user', 'p06pass');
     cy.location('pathname').should('not.eq', '/login');
     cy.visit('/admin');
-    cy.get('.toast-warning').should('be.visible');
+    cy.get('app-toast-card[data-toast-type=warning]').should('be.visible');
     cy.location('pathname').should('not.eq', '/admin');
     cy.location('pathname').should('not.eq', '/login');
   });

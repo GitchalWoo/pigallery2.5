@@ -9,7 +9,7 @@ import {VersionService} from '../version.service';
 import {lastValueFrom, Observable, tap} from 'rxjs';
 
 import {CookieNames} from '../../../../common/CookieNames';
-import {CookieService} from 'ngx-cookie-service';
+import {CookieHelper} from '../cookie.helper';
 import {HttpHeaders} from '@angular/common/http';
 
 @Injectable()
@@ -20,15 +20,15 @@ export class NetworkService {
   constructor(
     private http: HttpClient,
     private loadingBarService: LoadingBarService,
-    private versionService: VersionService,
-    private cookieService: CookieService
+    private versionService: VersionService
   ) {
   }
 
   private getCsrfHeaders(): HttpHeaders {
     let headers = new HttpHeaders();
-    if (this.cookieService.check(CookieNames.csrfToken)) {
-      headers = headers.set(CustomHeaders.csrfToken, this.cookieService.get(CookieNames.csrfToken));
+    const token = CookieHelper.get(CookieNames.csrfToken);
+    if (token !== null) {
+      headers = headers.set(CustomHeaders.csrfToken, token);
     }
     return headers;
   }

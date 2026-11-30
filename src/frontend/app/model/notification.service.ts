@@ -1,5 +1,5 @@
 import {Injectable} from '@angular/core';
-import {ToastrService} from 'ngx-toastr';
+import {ToastService, type ToastSummary, type ToastType} from '../ui/toast/toast.service';
 import {BehaviorSubject} from 'rxjs';
 import {NetworkService} from './network/network.service';
 import {AuthenticationService} from './network/authentication.service';
@@ -12,21 +12,28 @@ export interface CountedNotificationDTO extends NotificationDTO {
 
 @Injectable()
 export class NotificationService {
-  options = {
-    positionClass: 'toast-top-center',
-    closeButton: true,
-    tapToDismiss: false,
-  };
+  private static readonly TOAST_GROUP = 'notifications';
   countedNotifications: CountedNotificationDTO[] = [];
   private readonly notificationCount = new BehaviorSubject(0);
   readonly numberOfNotifications = this.notificationCount.asObservable();
   lastUser: UserDTO | null = null;
 
   constructor(
-      private toastr: ToastrService,
+      private toastService: ToastService,
       private networkService: NetworkService,
       private authService: AuthenticationService
   ) {
+    // More than 3 notifications at once (e.g. server errors at login) would cover the page
+    this.toastService.registerGroup(NotificationService.TOAST_GROUP, {
+      collapseAfter: 3,
+      visibleWhenCollapsed: 3,
+      summary: (toasts, hidden, expanded): ToastSummary => ({
+        type: 'info',
+        color: 'secondary',
+        title: expanded ? $localize`Show fewer notifications` : $localize`More notifications: ${hidden.length}:count:`,
+        closable: true
+      })
+    });
     this.authService.user.subscribe((user) => {
       // no user: login required and nobody signed in
       if (
@@ -39,10 +46,6 @@ export class NotificationService {
       }
       this.lastUser = user ?? null;
     });
-  }
-
-  get Toastr(): ToastrService {
-    return this.toastr;
   }
 
   groupNotifications(notifications: NotificationDTO[]): void {
@@ -102,20 +105,32 @@ export class NotificationService {
     }
   }
 
-  // toastr shows no title for null; its typings only say undefined
   success(text: string, title: string | null = null): void {
-    this.toastr.success(text, title as string, this.options);
+    this.show('success', text, title);
   }
 
   error(text: string, title?: string | null): void {
-    this.toastr.error(text, title as string, this.options);
+    this.show('error', text, title);
   }
 
   warning(text: string, title?: string | null): void {
-    this.toastr.warning(text, title as string, this.options);
+    this.show('warning', text, title);
   }
 
   info(text: string, title: string | null = null): void {
-    this.toastr.info(text, title as string, this.options);
+    this.show('info', text, title);
+  }
+
+  // Only the close button closes it, so the user can scroll or select a long text
+  private show(type: ToastType, text: string, title?: string | null): void {
+    this.toastService.open({
+      type,
+      text,
+      title: title ?? undefined,
+      timeout: ToastService.TIMEOUT,
+      closable: true,
+      closeOnClick: false,
+      group: NotificationService.TOAST_GROUP
+    });
   }
 }

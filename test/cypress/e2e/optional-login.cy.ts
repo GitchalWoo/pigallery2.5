@@ -69,7 +69,7 @@ describe('Optional login', () => {
     cy.wait('@content').its('response.statusCode').should('eq', 401);
 
     // the page starts again as the visitor and says why
-    cy.get('.toast-warning').should('be.visible');
+    cy.get('app-toast-card[data-toast-type=warning]').should('be.visible');
     cy.location('pathname').should('not.include', 'dupl');
     openMenu().contains('button', 'Log in').should('exist');
     cy.get('#dropdown-frame-menu a[href="/admin"]').should('not.exist');

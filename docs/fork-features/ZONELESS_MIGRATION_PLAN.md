@@ -154,7 +154,7 @@ do not introduce render notifications just for uniformity.
   `LightboxGesturesDirective`. Bound directive listeners already notify Angular;
   raw callbacks and asynchronous continuations need separate consideration.
 - Verify third-party dynamically created views and callbacks with the installed
-  ngx-bootstrap, ngx-toastr, Leaflet, and markdown versions. Do not assume
+  ngx-bootstrap, Leaflet, and markdown versions (the toasts are the fork's own since S3). Do not assume
   compatibility solely from peer ranges or unit tests.
 - Direct canvas, Web Animations API, Leaflet, and document-title operations need
   no Angular notification unless Angular-bound state also changes. Preserve

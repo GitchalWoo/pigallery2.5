@@ -1,0 +1,48 @@
+<div class="toast-stack">
+  @for (entry of entries(); track entry.key) {
+    @if (entry.toast; as toast) {
+      <!-- the text is bound, never rendered as HTML: it can hold file names and server messages -->
+      <app-toast-card
+        animate.enter="toast-enter"
+        animate.leave="toast-leave"
+        [class.closable]="toast.closable && toast.closeOnClick"
+        [attr.data-toast-type]="toast.type"
+        [icon]="entry.icon"
+        [color]="entry.color"
+        [countdown]="toast.timeout ?? null"
+        (click)="onToastClick(toast)"
+        (mouseenter)="toastService.pause(toast.id)"
+        (mouseleave)="toastService.resume(toast.id)"
+        [attr.role]="toast.type === 'error' ? 'alert' : 'status'"
+        aria-atomic="true">
+        @if (toast.title) {
+          <span toastTitle>{{ toast.title }}</span>
+        }
+        @if (toast.text) {
+          <span>{{ toast.text }}</span>
+        }
+        @if (toast.closable) {
+          <button toastAction type="button" class="btn-close flex-shrink-0" aria-label="Close" i18n-aria-label
+                  (click)="onClose($event, toast)"></button>
+        }
+      </app-toast-card>
+    } @else if (entry.summary; as summary) {
+      <!-- clicking the summary shows or hides the toasts of the group -->
+      <app-toast-card
+        class="summary"
+        animate.enter="toast-enter"
+        [icon]="entry.icon"
+        [color]="entry.color"
+        (click)="toastService.toggleGroup(entry.group)"
+        [attr.aria-expanded]="entry.expanded">
+        <span toastTitle>{{ summary.title }}</span>
+        @if (summary.closable) {
+          <button toastAction type="button" class="btn-close flex-shrink-0" aria-label="Close" i18n-aria-label
+                  (click)="onCloseGroup($event, entry.group)"></button>
+        } @else {
+          <ng-icon toastAction [name]="entry.expanded ? 'ionChevronDownOutline' : 'ionChevronUpOutline'"/>
+        }
+      </app-toast-card>
+    }
+  }
+</div>
