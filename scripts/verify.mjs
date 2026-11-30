@@ -8,6 +8,7 @@ export const steps = [
   {name: 'lint', command: 'npm', args: ['run', 'lint']},
   {name: 'frontend spec types', command: 'npx', args: ['tsc', '-p', 'src/frontend/tsconfig.spec.json', '--noEmit']},
   {name: 'unused code and dependencies (knip)', command: 'npm', args: ['run', 'knip']},
+  {name: 'install scripts (allowScripts)', command: 'npm', args: ['run', 'check-install-scripts']},
   {name: 'tooling tests', command: 'npm', args: ['run', 'test-tooling']},
   {name: 'frontend tests (Vitest)', command: 'npm', args: ['run', 'test-frontend']},
   // pretest-backend checks Node, dist/en and the stale test config, then compiles the backend

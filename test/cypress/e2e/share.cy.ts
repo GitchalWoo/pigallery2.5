@@ -160,10 +160,12 @@ describe('Share', () => {
 
         cy.get('.photo-container img[alt="IMG_5910.jpg"]');
         cy.get('app-gallery-directory').should('not.exist');
-        // not available directories look like not existing ones
-        cy.request({url: '/pgapi/gallery/content/timestamps', failOnStatusCode: false})
+        // not available directories look like not existing ones. The app sends the sharing key with every
+        // request while sharing; the session cookie it also sets may not be in the cookie jar yet.
+        const sk = new URL(link).pathname.split('/').pop() ?? '';
+        cy.request({url: '/pgapi/gallery/content/timestamps', qs: {sk}, failOnStatusCode: false})
           .its('status').should('eq', 404);
-        cy.request({url: '/pgapi/gallery/content/not_existing_dir', failOnStatusCode: false})
+        cy.request({url: '/pgapi/gallery/content/not_existing_dir', qs: {sk}, failOnStatusCode: false})
           .its('status').should('eq', 404);
         // the app navigates back to the shared directory
         cy.visit('/gallery/timestamps');

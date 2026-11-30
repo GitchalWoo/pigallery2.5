@@ -27,14 +27,19 @@ describe('HTTP security', () => {
 
   it('saves server settings with the browser CSRF token', () => {
     login();
-    cy.visit('/admin');
     const title = '#Server input[id$="page-title"]';
+    // The form fills its fields when the settings arrive: editing before that would type into the
+    // empty field and get overwritten (or read the old title too early).
+    cy.intercept('GET', '/pgapi/settings').as('loadSettings');
     cy.intercept('PUT', '/pgapi/settings').as('settings');
-    cy.get(title).invoke('val').then(value => {
+    cy.visit('/admin');
+    cy.wait('@loadSettings');
+    cy.get(title).should('not.have.value', '').invoke('val').then(value => {
       cy.get(title).clear().type('FI1 verification');
       cy.contains('#Server button', 'Save').click();
       cy.wait('@settings').its('response.statusCode').should('eq', 200);
       cy.reload();
+      cy.wait('@loadSettings');
       cy.get(title).should('have.value', 'FI1 verification').clear().type(String(value));
       cy.contains('#Server button', 'Save').click();
       cy.wait('@settings').its('response.statusCode').should('eq', 200);

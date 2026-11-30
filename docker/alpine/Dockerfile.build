@@ -1,8 +1,8 @@
 #-----------------BUILDER-----------------
 #-----------------------------------------
-FROM node:24.21.0-alpine3.23 AS builder
+FROM node:26-alpine3.24 AS builder
 
-RUN npm install --global npm@11.19.0
+RUN npm install --global npm@11.20.0
 
 ENV SHARP_FORCE_GLOBAL_LIBVIPS=1 \
     PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
@@ -37,7 +37,7 @@ RUN sh /tmp/build-libvips.sh && rm /tmp/build-libvips.sh
 
 COPY pigallery2-release /app
 WORKDIR /app
-RUN npm install --no-package-lock --save-dev node-addon-api@8.5.0 node-gyp@11.5.0  && \
+RUN npm install --no-package-lock --save-dev node-addon-api@8.9.2 node-gyp@13.1.0  && \
     npm run build --prefix node_modules/sharp && \
     npm prune --omit=dev && \
     npm cache clean --force
@@ -51,7 +51,7 @@ RUN mkdir -p /app/data/config && \
 
 #-----------------MAIN--------------------
 #-----------------------------------------
-FROM node:24.21.0-alpine3.23 AS main
+FROM node:26-alpine3.24 AS main
 WORKDIR /app
 ENV NODE_ENV=production \
     LD_LIBRARY_PATH=/usr/local/lib \

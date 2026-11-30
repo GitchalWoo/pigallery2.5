@@ -37,6 +37,7 @@
     "pretest-backend-coverage": "node scripts/test-env.mjs && npm run build-backend",
     "test-backend-coverage": "c8 mocha test",
     "test-tooling": "node --test scripts/test/*.test.mjs",
+    "check-install-scripts": "node scripts/check-install-scripts.mjs",
     "verify": "node scripts/verify.mjs"
   },
   "repository": {
@@ -103,7 +104,7 @@
     "@types/leaflet.markercluster": "1.5.6",
     "@types/mocha": "10.0.10",
     "@types/multer": "1.4.12",
-    "@types/node": "24.19.1",
+    "@types/node": "26.6.11",
     "@types/node-geocoder": "4.2.6",
     "@types/nodemailer": "6.4.17",
     "@types/superagent": "8.1.11",
@@ -142,10 +143,10 @@
     "mysql2": "3.24.6"
   },
   "engines": {
-    "node": ">=24.15.0 <25.0.0",
-    "npm": ">=11.19.0 <12.0.0"
+    "node": ">=26.12.0 <27.0.0",
+    "npm": ">=11.20.0 <12.0.0"
   },
-  "packageManager": "npm@11.19.0",
+  "packageManager": "npm@11.20.0",
   "overrides": {
     "ngx-toastr": {
       "@angular/common": "$@angular/common",
@@ -169,6 +170,7 @@
     "cypress@16.4.0": true,
     "esbuild@0.28.2": true,
     "ffmpeg-static": true,
+    "fsevents": false,
     "lmdb@3.5.9": true,
     "msgpackr-extract@3.0.7": true
   }

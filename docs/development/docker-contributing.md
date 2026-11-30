@@ -18,7 +18,7 @@ Fix errors and warnings or add them to the ignore list of the [hadolint configur
 
 ### Building the docker image locally (Docs are as-it-is, no further support provided for this)
 
-From this fork's repository root, use Node 24 and npm 11.19.0 to build the release
+From this fork's repository root, use Node 26 and npm 11.20.0 to build the release
 before building the image. The Node release script produces `release/` and
 `pigallery2.zip`. The image's system FFmpeg replaces the bundled binaries; the
 remaining optional dependencies, including `mysql2`, are required in its manifest.

@@ -14,12 +14,12 @@ echo "--- 1. Pre-flight Environment Check ---"
 
 # Check for Node.js
 if ! command -v node &> /dev/null; then
-    echo "Error: node is not installed. Please install Node.js 24 (>=24.15.0)."
+    echo "Error: node is not installed. Please install Node.js 26 (>=26.12.0)."
     exit 1
 else
     NODE_VER=$(node -v)
     echo "Found Node.js: $NODE_VER"
-    node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major !== 24 || minor < 15) { console.error("Node.js >=24.15.0 <25 is required."); process.exit(1); }'
+    node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major !== 26 || minor < 12) { console.error("Node.js >=26.12.0 <27 is required."); process.exit(1); }'
 fi
 
 # Check for npm
@@ -29,7 +29,7 @@ if ! command -v npm &> /dev/null; then
 else
     NPM_VER=$(npm -v)
     echo "Found npm: $NPM_VER"
-    node -e 'const [major, minor] = process.argv[1].split(".").map(Number); if (major !== 11 || minor < 19) { console.error("npm >=11.19.0 <12 is required (npm install --global npm@11.19.0)."); process.exit(1); }' "$NPM_VER"
+    node -e 'const [major, minor] = process.argv[1].split(".").map(Number); if (major !== 11 || minor < 20) { console.error("npm >=11.20.0 <12 is required (npm install --global npm@11.20.0)."); process.exit(1); }' "$NPM_VER"
 fi
 
 # Check for Docker (required for the build-docker step)
