@@ -1,3 +1,4 @@
+@let m = media();
 <div class="content d-flex flex-column bg-body">
   <div class="modal-header">
     <h2 class="modal-title" i18n>Info</h2>
@@ -5,21 +6,21 @@
     </button>
   </div>
 
-  @if (media.metadata.caption || media.metadata.title) {
+  @if (m.metadata.caption || m.metadata.title) {
     <div class="row" title="Title and description of the media"
       i18n-title>
       <div class="col-1 ps-0">
         <ng-icon class="details-icon" name="ionDocumentTextOutline" title="Title and caption" i18n-title></ng-icon>
       </div>
       <div class="col-11">
-        @if (media.metadata.title) {
+        @if (m.metadata.title) {
           <h4>
-            {{ media.metadata.title }}
+            {{ m.metadata.title }}
           </h4>
         }
-        @if (media.metadata.caption) {
+        @if (m.metadata.caption) {
           <div class="details-main">
-            <div class="caption-body">{{ media.metadata.caption }}</div>
+            <div class="caption-body">{{ m.metadata.caption }}</div>
           </div>
         }
       </div>
@@ -47,18 +48,18 @@
     </div>
     <div class="col-11">
       <div class="details-main" title="Filename" i18n-title>
-        {{ media.name }}
+        {{ m.name }}
       </div>
       <div class="details-sub text-secondary row">
-        <div class="col-4" title="Image dimensions in pixels" i18n-title>{{ media.metadata.size.width }}
-          x {{ media.metadata.size.height }}
+        <div class="col-4" title="Image dimensions in pixels" i18n-title>{{ m.metadata.size.width }}
+          x {{ m.metadata.size.height }}
         </div>
         @if (isPhoto()) {
           <div class="col-4" title="Megapixels" i18n-title>{{ calcMpx() }}MP</div>
         }
-        @if (media.metadata.fileSize) {
+        @if (m.metadata.fileSize) {
           <div class="col-4" title="File size on disk"
-            i18n-title>{{ media.metadata.fileSize | fileSize }}
+            i18n-title>{{ m.metadata.fileSize | fileSize }}
           </div>
         }
       </div>
@@ -71,22 +72,22 @@
       </div>
       <div class="col-11">
         <div class="details-main" title="Video filename" i18n-title>
-          {{ media.liveVideoInfo?.name }}
+          {{ m.liveVideoInfo?.name }}
         </div>
         <div class="details-sub text-secondary row">
-          @if (media.liveVideoInfo?.size) {
+          @if (m.liveVideoInfo?.size) {
             <div class="col-4" title="Video dimensions in pixels"
-              i18n-title>{{ media.liveVideoInfo.size.width }} x {{ media.liveVideoInfo.size.height }}
+              i18n-title>{{ m.liveVideoInfo.size.width }} x {{ m.liveVideoInfo.size.height }}
             </div>
           }
-          @if (media.liveVideoInfo?.fileSize) {
+          @if (m.liveVideoInfo?.fileSize) {
             <div class="col-4" title="Video file size on disk"
-              i18n-title>{{ media.liveVideoInfo.fileSize | fileSize }}
+              i18n-title>{{ m.liveVideoInfo.fileSize | fileSize }}
             </div>
           }
-          @if (media.liveVideoInfo?.duration) {
+          @if (m.liveVideoInfo?.duration) {
             <div class="col-4" title="Video duration"
-              i18n-title>{{ media.liveVideoInfo.duration | duration }}
+              i18n-title>{{ m.liveVideoInfo.duration | duration }}
             </div>
           }
         </div>
@@ -94,7 +95,7 @@
     </div>
   }
 
-  @if (media.metadata.creationDate) {
+  @if (m.metadata.creationDate) {
     <div class="row" title="When this photo or video was taken" i18n-title>
       <div class="col-1 ps-0">
         <ng-icon class="details-icon" name="ionCalendarOutline" title="Creation date and time" i18n-title></ng-icon>
@@ -103,18 +104,18 @@
         <div class="details-main clickable" title="Click to search for media from the same date" i18n-title>
           @if (searchEnabled) {
             <a [routerLink]="['/search', getDateSearchQuery()]">
-              {{ media.metadata.creationDate | date: (isThisYear() ? 'MMMM d' : 'longDate') : (media.metadata.creationDateOffset ? media.metadata.creationDateOffset : 'UTC') }}
+              {{ m.metadata.creationDate | date: (isThisYear() ? 'MMMM d' : 'longDate') : (m.metadata.creationDateOffset ? m.metadata.creationDateOffset : 'UTC') }}
             </a>
           }
           @if (!searchEnabled) {
             <span>
-              {{ media.metadata.creationDate | date: (isThisYear() ? 'MMMM d' : 'longDate') : (media.metadata.creationDateOffset ? media.metadata.creationDateOffset : 'UTC') }}
+              {{ m.metadata.creationDate | date: (isThisYear() ? 'MMMM d' : 'longDate') : (m.metadata.creationDateOffset ? m.metadata.creationDateOffset : 'UTC') }}
             </span>
           }
         </div>
         <div class="details-sub  text-secondary row">
           <div class="col-12" title="Detailed time information"
-            i18n-title>{{ media.metadata.creationDate | date : (media.metadata.creationDateOffset ? 'EEEE, HH:mm:ss ZZZZZ' : 'EEEE, HH:mm:ss') : (media.metadata.creationDateOffset ? media.metadata.creationDateOffset : 'UTC') }}
+            i18n-title>{{ m.metadata.creationDate | date : (m.metadata.creationDateOffset ? 'EEEE, HH:mm:ss ZZZZZ' : 'EEEE, HH:mm:ss') : (m.metadata.creationDateOffset ? m.metadata.creationDateOffset : 'UTC') }}
           </div>
         </div>
       </div>
@@ -215,7 +216,7 @@
     </div>
   }
 
-  @if (keywords) {
+  @if (keywords(); as keywords) {
     <div class="row" title="Keywords and people tags associated with this media" i18n-title>
       <div class="col-1 ps-0">
         <ng-icon class="details-icon" name="ionPricetagOutline" title="Keywords and people" i18n-title></ng-icon>
@@ -303,14 +304,14 @@
     </div>
   }
   <div class="mt-auto" style="height: 400px">
-    @if (mapEnabled && mapCenter) {
+    @if (mapEnabled && mapCenter(); as mapCenter) {
       <div
         id="map"
         leaflet
         [leafletOptions]="mapOptions"
         [leafletCenter]="mapCenter"
         [leafletZoom]="10"
-        [leafletLayers]="markerLayer">
+        [leafletLayers]="mapLayers()">
       </div>
     }
   </div>

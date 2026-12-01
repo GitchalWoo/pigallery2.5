@@ -1,43 +1,44 @@
+@let media = gridMedia();
 <div class="imgContainer" #imgContainer>
   @if (showThumbnail()) {
     <img
       decoding="sync"
-      [alt]="altText"
-      [style.width.%]="imageSize.width"
-      [style.height.%]="imageSize.height"
-      [style.transform]="ImageTransform"
-      [src]="thumbnailSrc"/>
+      [alt]="altText()"
+      [style.width.%]="imageSize().width"
+      [style.height.%]="imageSize().height"
+      [style.transform]="imageTransform()"
+      [src]="thumbnailSrc()"/>
   }
 
-  @if (gridMedia !== null && gridMedia.isPhoto() && photo.src) {
+  @if (media !== null && media.isPhoto() && photo().src) {
     <img
       decoding="async"
-      [style.width.%]="imageSize.width"
-      [style.height.%]="imageSize.height"
-      [style.transform]="ImageTransform"
-      [src]="photo.src"
-      [alt]="altText"
+      [style.width.%]="imageSize().width"
+      [style.height.%]="imageSize().height"
+      [style.transform]="imageTransform()"
+      [src]="photo().src"
+      [alt]="altText()"
       (load)="onImageLoad()"
       (error)="onImageError()"
       #image/>
   }
 
-  @if (gridMedia !== null && gridMedia.isLivePhoto() && loadMedia && liveVideoSrc) {
+  @if (media !== null && media.isLivePhoto() && loadMedia() && liveVideoSrc()) {
     <div
       class="live-photo-container"
-      [class.playing]="liveVideoPlaying">
-      <video [style.width.%]="imageSize.width"
-        [style.height.%]="imageSize.height"
-        [style.transform]="ImageTransform"
+      [class.playing]="liveVideoPlaying()">
+      <video [style.width.%]="imageSize().width"
+        [style.height.%]="imageSize().height"
+        [style.transform]="imageTransform()"
         [loop]="true"
         [muted]="true"
         playsinline
         (error)="onLiveVideoError()"
         #liveVideo>
-        <source [src]="liveVideoSrc" (error)="onSourceError()">
+        <source [src]="liveVideoSrc()" (error)="onSourceError()">
       </video>
       <button type="button" class="live-photo-badge"
-        [class.active]="liveVideoPlaying"
+        [class.active]="liveVideoPlaying()"
         (mouseenter)="startLiveVideo()"
         (mouseleave)="stopLiveVideo()"
         (touchstart)="startLiveVideoTouch()"
@@ -49,22 +50,25 @@
     </div>
   }
 
-  @if (gridMedia !== null && gridMedia.isVideo() && loadMedia) {
+  @if (media !== null && media.isVideo() && loadMedia()) {
     <video
-      [style.width.%]="imageSize.width"
-      [style.height.%]="imageSize.height"
+      [style.width.%]="imageSize().width"
+      [style.height.%]="imageSize().height"
       (loadstart)="onVideoLoadStart()"
-      [loop]="lightboxService.loopVideos"
+      [loop]="lightboxService.loopVideos()"
       autoplay
       (error)="onVideoError()"
       (timeupdate)="onVideoProgress()"
+      (play)="onVideoPlayChange()"
+      (pause)="onVideoPlayChange()"
+      (volumechange)="onVideoVolumeChange()"
       #video>
-      <source [src]="gridMedia.getBestFitVideoPath()" (error)="onSourceError()">
+      <source [src]="media.getBestFitVideoPath()" (error)="onSourceError()">
       Something went wrong.
     </video>
   }
 
-  @if (highResError) {
+  @if (highResError()) {
     <div class="high-res-error-badge" role="status" aria-live="polite" i18n>
       Higher-resolution image could not be loaded.
     </div>

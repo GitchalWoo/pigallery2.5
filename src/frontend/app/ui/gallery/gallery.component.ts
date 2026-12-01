@@ -184,7 +184,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
 
   get isEmptyFrame(): boolean {
     const content = this.ContentWrapper;
-    return this.lightboxService.playback && !!content && !content.error &&
+    return this.lightboxService.playback() && !!content && !content.error &&
       (!!content.searchResult || (!!content.directory && !content.directory.isPartial)) &&
       !!this.directoryContent() && !this.directoryContent()!.mediaGroups.some(group => group.media.length > 0);
   }

@@ -1,4 +1,4 @@
-import {Directive, ElementRef, EventEmitter, HostListener, Input, type OnDestroy, Output} from '@angular/core';
+import {Directive, ElementRef, type OnDestroy, input, output} from '@angular/core';
 
 interface PointerPosition { x: number; y: number; }
 
@@ -10,20 +10,28 @@ export interface LightboxTap {
 
 @Directive({
   selector: '[appLightboxGestures]',
-  host: {style: 'touch-action: none; user-select: none;'}
+  host: {
+    style: 'touch-action: none; user-select: none;',
+    '(pointerdown)': 'pointerDown($event)',
+    '(pointermove)': 'pointerMove($event)',
+    '(pointerup)': 'pointerUp($event)',
+    '(pointercancel)': 'pointerCancel($event)',
+    '(lostpointercapture)': 'pointerCancel($event)'
+  }
 })
 export class LightboxGesturesDirective implements OnDestroy {
   private static readonly DOUBLE_TAP_INTERVAL = 300;
 
-  @Input() deferTouchTap = false;
-  @Output() swipeleft = new EventEmitter<void>();
-  @Output() swiperight = new EventEmitter<void>();
-  @Output() swipeup = new EventEmitter<void>();
-  @Output() pan = new EventEmitter<{deltaX: number; deltaY: number; isFinal: boolean}>();
-  @Output() pinch = new EventEmitter<{scale: number}>();
-  @Output() pinchstart = new EventEmitter<void>();
-  @Output() pinchend = new EventEmitter<{scale: number}>();
-  @Output() tap = new EventEmitter<LightboxTap>();
+  readonly deferTouchTap = input(false);
+  readonly swipeleft = output();
+  readonly swiperight = output();
+  readonly swipeup = output();
+  readonly pan = output<{deltaX: number; deltaY: number; isFinal: boolean}>();
+  readonly pinch = output<{scale: number}>();
+  readonly pinchstart = output();
+  readonly pinchend = output<{scale: number}>();
+  // a single touch tap is reported after the double tap interval, from a timer
+  readonly tap = output<LightboxTap>();
 
   private pointers = new Map<number, PointerPosition>();
   private start!: PointerPosition; // set by pointerDown(), before the moves that read it
@@ -45,11 +53,10 @@ export class LightboxGesturesDirective implements OnDestroy {
     this.lastTap = undefined;
   }
 
-  @HostListener('pointerdown', ['$event'])
   pointerDown(event: PointerEvent): void {
     const target = event.target as Element;
     // Touch face links join the photo gesture surface so a double tap can zoom over a face.
-    const faceLink = this.deferTouchTap && event.pointerType === 'touch' ?
+    const faceLink = this.deferTouchTap() && event.pointerType === 'touch' ?
       target.closest<HTMLAnchorElement>('a.face') : null;
     if (event.button !== 0 || (!faceLink && target.closest('a, button, input, select, textarea, .navigation-arrow, .control-button, [role="button"]'))) {
       return;
@@ -73,7 +80,6 @@ export class LightboxGesturesDirective implements OnDestroy {
     }
   }
 
-  @HostListener('pointermove', ['$event'])
   pointerMove(event: PointerEvent): void {
     if (!this.pointers.has(event.pointerId)) {
       return;
@@ -90,13 +96,10 @@ export class LightboxGesturesDirective implements OnDestroy {
     }
   }
 
-  @HostListener('pointerup', ['$event'])
   pointerUp(event: PointerEvent): void {
     this.finish(event, false);
   }
 
-  @HostListener('pointercancel', ['$event'])
-  @HostListener('lostpointercapture', ['$event'])
   pointerCancel(event: PointerEvent): void {
     this.finish(event, true);
   }
@@ -139,7 +142,7 @@ export class LightboxGesturesDirective implements OnDestroy {
       const tap: LightboxTap = {tapCount: doubleTap ? 2 : 1, pointerType: event.pointerType, faceLink: this.faceLink};
       this.cancelPendingTap();
       this.lastTap = doubleTap ? undefined : {...position, time: event.timeStamp, pointerType: event.pointerType};
-      if (!doubleTap && this.deferTouchTap && event.pointerType === 'touch') {
+      if (!doubleTap && this.deferTouchTap() && event.pointerType === 'touch') {
         this.pendingTap = window.setTimeout(() => {
           this.pendingTap = null;
           this.tap.emit(tap);

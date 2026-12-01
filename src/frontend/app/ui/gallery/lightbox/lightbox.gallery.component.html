@@ -5,11 +5,11 @@
 
   <div class="lightbox" #lightbox>
     <app-gallery-lightbox-media [gridMedia]="activePhoto()"
-      [preventDownload]="preventDownload"
+      [preventDownload]="preventDownload()"
       [nextGridMedia]="nextGridMedia()"
       [loadMedia]="!animating()"
-      [zoom]="controls()?.Zoom ?? zoom()"
-      [drag]="controls()?.drag ?? drag()"
+      [zoom]="zoom()"
+      [drag]="drag()"
       [windowAspect]="photoFrameDim().aspect"
       (videoSourceError)="onVideoSourceError()"
       #photo />
@@ -35,8 +35,9 @@
 
     @if (isOpen()) {
       <app-lightbox-controls
-        #controls
         [activePhoto]="activePhotoItem()"
+        [(zoom)]="zoom"
+        [(drag)]="drag"
         [slideShowRunning]="slideShowRunning()"
         (closed)="hide()"
         [navigation]="navigation()"

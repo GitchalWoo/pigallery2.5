@@ -1,17 +1,17 @@
-import {Component} from '@angular/core';
+import {Component, signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {By} from '@angular/platform-browser';
 import {LightboxGesturesDirective, type LightboxTap} from './lightbox-gestures.directive';
 
 @Component({
   imports: [LightboxGesturesDirective],
-  template: `<div appLightboxGestures
+  template: `<div appLightboxGestures [deferTouchTap]="defer()"
     (swipeleft)="swipes.push('left')" (swiperight)="swipes.push('right')" (swipeup)="swipes.push('up')"
     (pan)="pans.push($event)" (pinch)="scales.push($event.scale)" (pinchend)="ends.push($event.scale)"
     (tap)="tap($event)"><a href="#">Link</a><a class="face" href="/search/person">Face</a>
     <div class="navigation-arrow">Arrow</div></div>`
 })
 class GestureHost {
+  readonly defer = signal(false);
   swipes: string[] = [];
   pans: {deltaX: number; deltaY: number; isFinal: boolean}[] = [];
   scales: number[] = [];
@@ -136,7 +136,8 @@ describe('Lightbox pointer gestures', () => {
 
     beforeEach(() => {
       vi.useFakeTimers();
-      fixture.debugElement.query(By.directive(LightboxGesturesDirective)).injector.get(LightboxGesturesDirective).deferTouchTap = true;
+      host.defer.set(true);
+      fixture.detectChanges();
       face = element.querySelector('a.face')!;
     });
 
