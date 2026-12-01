@@ -3,7 +3,7 @@
     <div class="col-auto">
       @if (isDirectory) {
         <ol id="directory-path" class="mb-0 mt-1 breadcrumb">
-          @for (path of routes | async; track $index) {
+          @for (path of routes(); track $index) {
             <li class="breadcrumb-item">
               @if (path.route !== null) {
                 <a [routerLink]="['/gallery',path.route]"
@@ -22,7 +22,7 @@
         <ol class="mb-0 mt-1 breadcrumb">
           <li class="active">
             <ng-container i18n>Searching for:</ng-container>
-            <strong> {{$safeNavigationMigration(contentLoaderService.content.value?.searchResult?.searchQuery) | searchQuery}}</strong>
+            <strong> {{$safeNavigationMigration(contentLoaderService.content()?.searchResult?.searchQuery) | searchQuery}}</strong>
           </li>
         </ol>
       }
@@ -55,8 +55,8 @@
       }
       @if (ItemCount> 0) {
         <button type="button" class="btn btn-outline-secondary btn-navigator"
-          [class.btn-secondary]="filterService.activeFilters.value.areFiltersActive"
-          [class.btn-outline-secondary]="!filterService.activeFilters.value.areFiltersActive"
+          [class.btn-secondary]="filterService.filteredContent().filters.areFiltersActive"
+          [class.btn-outline-secondary]="!filterService.filteredContent().filters.areFiltersActive"
           (click)="showFilters = ! showFilters">
           <ng-icon name="ionFunnelOutline"
           title="Filters" i18n-title></ng-icon>
@@ -72,18 +72,18 @@
           [class.btn-secondary]="!isDefaultSortingAndGrouping()"
           [class.btn-outline-secondary]="isDefaultSortingAndGrouping()"
           aria-controls="sorting-dropdown">
-          @if (sortingService.sorting.value.ascending !== null) {
+          @if (sortingService.sorting().ascending !== null) {
             <ng-icon
-            [name]="!sortingService.sorting.value.ascending ? 'ionArrowDownOutline' : 'ionArrowUpOutline'"></ng-icon>
+            [name]="!sortingService.sorting().ascending ? 'ionArrowDownOutline' : 'ionArrowUpOutline'"></ng-icon>
           }
-          <app-sorting-method-icon [method]="sortingService.sorting.value.method"></app-sorting-method-icon>
-          @if (sortingService.grouping.value.method !== GroupByTypes.NoGrouping) {
+          <app-sorting-method-icon [method]="sortingService.sorting().method"></app-sorting-method-icon>
+          @if (sortingService.grouping().method !== GroupByTypes.NoGrouping) {
             <div class="grouping-icon">
               <div>
                 <ng-icon
-                [name]="!sortingService.grouping.value.ascending ? 'ionArrowDownOutline' : 'ionArrowUpOutline'"></ng-icon>
+                [name]="!sortingService.grouping().ascending ? 'ionArrowDownOutline' : 'ionArrowUpOutline'"></ng-icon>
                 <app-sorting-method-icon
-                [method]="sortingService.grouping.value.method"></app-sorting-method-icon>
+                [method]="sortingService.grouping().method"></app-sorting-method-icon>
               </div>
               <div class="ps-1" i18n>
                             group
@@ -109,7 +109,7 @@
             <div class="row">
               @for (type of visibleSortingByTypes; track type) {
                 <button type="button" class="dropdown-item sorting-grouping-item ps-2 pe-2 ps-sm-3 pe-sm-3" role="menuitem"
-                  [class.active]="sortingService.sorting.value.method === type.key"
+                  [class.active]="sortingService.sorting().method === type.key"
                   (click)="setSortingBy(type.key)">
                   <span class="me-2 d-inline-block">
                     <app-sorting-method-icon [method]="type.key"></app-sorting-method-icon>
@@ -118,10 +118,10 @@
                 </button>
               }
 
-              @if (isDirectionalSort(sortingService.sorting.value.method)) {
+              @if (isDirectionalSort(sortingService.sorting().method)) {
                 <hr>
                   <button type="button" class="dropdown-item sorting-grouping-item ps-2 pe-2 ps-sm-3 pe-sm-3" role="menuitem"
-                    [class.active]="sortingService.sorting.value.ascending === true"
+                    [class.active]="sortingService.sorting().ascending === true"
                     (click)="setSortingAscending(true)">
                     <span class="me-2 d-inline-block">
                       <ng-icon name="ionArrowUpOutline"></ng-icon>
@@ -129,7 +129,7 @@
                     <span class="d-inline-block" i18n>ascending</span>
                   </button>
                   <button type="button" class="dropdown-item sorting-grouping-item ps-2 pe-2 ps-sm-3 pe-sm-3" role="menuitem"
-                    [class.active]="sortingService.sorting.value.ascending === false"
+                    [class.active]="sortingService.sorting().ascending === false"
                     (click)="setSortingAscending(false)">
                     <span class="me-2 d-inline-block">
                       <ng-icon name="ionArrowDownOutline"></ng-icon>
@@ -144,7 +144,7 @@
               <div class="row">
                 @for (type of visibleGroupingByTypes; track type) {
                   <button type="button" class="dropdown-item sorting-grouping-item ps-2 pe-2 ps-sm-3 pe-sm-3" role="menuitem"
-                    [class.active]="sortingService.grouping.value.method === type.key"
+                    [class.active]="sortingService.grouping().method === type.key"
                     (click)="setGroupingBy(type.key)">
                     <span class="me-2 d-inline-block">
                       <app-sorting-method-icon [method]="type.key"></app-sorting-method-icon>
@@ -152,10 +152,10 @@
                     <span class="d-inline-block">{{type.key | stringifySorting}}</span>
                   </button>
                 }
-                @if (isDirectionalSort(sortingService.grouping.value.method)) {
+                @if (isDirectionalSort(sortingService.grouping().method)) {
                   <hr>
                     <button type="button" class="dropdown-item sorting-grouping-item ps-2 pe-2 ps-sm-3 pe-sm-3" role="menuitem"
-                      [class.active]="sortingService.grouping.value.ascending === true"
+                      [class.active]="sortingService.grouping().ascending === true"
                       (click)="setGroupingAscending(true)">
                       <span class="me-2 d-inline-block">
                         <ng-icon name="ionArrowUpOutline"></ng-icon>
@@ -163,7 +163,7 @@
                       <span class="d-inline-block" i18n>ascending</span>
                     </button>
                     <button type="button" class="dropdown-item sorting-grouping-item ps-2 pe-2 ps-sm-3 pe-sm-3" role="menuitem"
-                      [class.active]="sortingService.grouping.value.ascending === false"
+                      [class.active]="sortingService.grouping().ascending === false"
                       (click)="setGroupingAscending(false)">
                       <span class="me-2 d-inline-block">
                         <ng-icon name="ionArrowDownOutline"></ng-icon>
@@ -178,7 +178,7 @@
         </div>
         <div class="divider">&nbsp;</div>
         <app-grid-size-menu
-          [size]="navigatorService.girdSize.value"
+          [size]="navigatorService.girdSize()"
           [isDefault]="navigatorService.isDefaultGridSize()"
           (sizeChange)="navigatorService.setGridSize($event)"></app-grid-size-menu>
 
@@ -189,6 +189,6 @@
   </div>
   @if (showFilters && ItemCount> 0) {
     <app-gallery-filter #filterComponent
-      [style.max-height]="sanitizer.bypassSecurityTrustStyle('calc(100dvh - '+(navigatorElement?.nativeElement?.getBoundingClientRect().top+navigatorElement?.nativeElement?.getBoundingClientRect().height)+'px)')"
+      [style.max-height]="sanitizer.bypassSecurityTrustStyle('calc(100dvh - '+(navigatorElement()?.nativeElement?.getBoundingClientRect().top+navigatorElement()?.nativeElement?.getBoundingClientRect().height)+'px)')"
     class="position-absolute w-100"></app-gallery-filter>
   }

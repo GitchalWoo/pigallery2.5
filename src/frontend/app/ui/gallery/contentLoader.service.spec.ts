@@ -1,5 +1,5 @@
 import {signal} from '@angular/core';
-import {BehaviorSubject} from 'rxjs';
+import {TestBed} from '@angular/core/testing';
 import {ErrorCodes} from '../../../../common/entities/Error';
 import {ContentLoaderService} from './contentLoader.service';
 import {SearchQueryTypes, type SomeOfSearchQuery} from '../../../../common/entities/SearchQueryDTO';
@@ -32,14 +32,15 @@ describe('ContentLoaderService', () => {
       setDirectory: vi.fn(), getSearch: vi.fn(), setSearch: vi.fn(),
     };
     const warning = vi.fn();
-    const service = new ContentLoaderService(
+    // it injects its DestroyRef: the TestBed teardown after each test stops its polling
+    const service = TestBed.runInInjectionContext(() => new ContentLoaderService(
       {getJson} as any, cache as any,
       {getSharingKey: () => shareKey, isSharing: () => !!shareKey,
         sharing: signal(sharing), getCurrentSharing: () => Promise.resolve(sharing),
         getDefaultRoute: (s: {directory?: string} | null) => s ? ['/gallery', s.directory ?? 'shared'] : null} as any,
-      {autoPollIntervalS: new BehaviorSubject(0)} as any, {navigate} as any,
+      {autoPollIntervalS: signal(0)} as any, {navigate} as any,
       {warning} as unknown as NotificationService
-    );
+    ));
     return {service, getJson, navigate, cache, warning};
   };
 
@@ -50,16 +51,14 @@ describe('ContentLoaderService', () => {
     await service.loadDirectory('/./');
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(warning).toHaveBeenCalledExactlyOnceWith('Folder not found.');
-    expect(service.content.value.error).toBe('Directory not found');
+    expect(service.content().error).toBe('Directory not found');
     expect(service.canRetry).toBe(false);
-    service.ngOnDestroy();
   });
 
   it('keeps the sharing key when returning to the share default', async () => {
     const {service, navigate} = setup('the-key', {sharingKey: 'the-key'});
     await service.loadDirectory('restricted');
     expect(navigate).toHaveBeenCalledWith(['/gallery', 'shared'], {queryParams: {sk: 'the-key'}, replaceUrl: true});
-    service.ngOnDestroy();
   });
 
   it('waits for the sharing if the 404 of the folder arrives first (upstream 5c09394f)', async () => {
@@ -75,8 +74,7 @@ describe('ContentLoaderService', () => {
     await loading;
 
     expect(navigate).toHaveBeenCalledWith(['/gallery', 'Balaton nyár'], {queryParams: {sk: 'the-key'}, replaceUrl: true});
-    expect(service.content.value.error).toBeUndefined();
-    service.ngOnDestroy();
+    expect(service.content().error).toBeUndefined();
   });
 
   it('discards a previous account response, including its fallback navigation', async () => {
@@ -86,8 +84,7 @@ describe('ContentLoaderService', () => {
     await pending;
     expect(navigate).not.toHaveBeenCalled();
     expect(warning).not.toHaveBeenCalled();
-    expect(service.content.value.error).toBeUndefined();
-    service.ngOnDestroy();
+    expect(service.content().error).toBeUndefined();
   });
 
   it('lets the user retry an initial folder error', async () => {
@@ -95,22 +92,20 @@ describe('ContentLoaderService', () => {
     cache.getDirectory.mockReturnValueOnce({directory: {...wrapper.directory, isPartial: true}});
     getJson.mockRejectedValueOnce(new Error('connection lost')).mockResolvedValueOnce(wrapper);
     await service.loadDirectory('photos');
-    expect(service.content.value.error).toBe('Could not load this folder.');
+    expect(service.content().error).toBe('Could not load this folder.');
     expect(service.canRetry).toBe(true);
     await service.reloadCurrentContent();
-    expect(service.content.value.directory?.name).toBe('photos');
+    expect(service.content().directory?.name).toBe('photos');
     expect(service.canRetry).toBe(false);
-    service.ngOnDestroy();
   });
 
   it('keeps a displayed folder on a transient refresh failure even with the cache off', async () => {
     const {service, getJson} = setup();
     getJson.mockResolvedValueOnce(wrapper).mockRejectedValueOnce(new Error('connection lost'));
     await service.loadDirectory('photos');
-    const shown = service.content.value;
+    const shown = service.content();
     await service.reloadCurrentContent();
-    expect(service.content.value).toBe(shown);
-    service.ngOnDestroy();
+    expect(service.content()).toBe(shown);
   });
 
   it.each(['directory', 'search'] as const)('publishes a removed keyword on a %s refresh', async kind => {
@@ -127,7 +122,7 @@ describe('ContentLoaderService', () => {
         : {directory: null, searchResult: {searchQuery: query, resultOverflow: false, media: [media], directories: [], metaFile: []}});
     };
     const currentPhoto = (): PhotoDTO => {
-      const content = service.content.value;
+      const content = service.content();
       return (content.directory ?? content.searchResult)!.media![0] as PhotoDTO;
     };
     getJson.mockResolvedValueOnce(response(['favorite'])).mockResolvedValueOnce(response());
@@ -139,7 +134,6 @@ describe('ContentLoaderService', () => {
     expect(currentPhoto().metadata.keywords).toEqual(['favorite']);
     await service.reloadCurrentContent();
     expect(currentPhoto().metadata.keywords).toBeUndefined();
-    service.ngOnDestroy();
   });
 
   it('drops the displayed folder when a refresh fails after an account change', async () => {
@@ -150,9 +144,8 @@ describe('ContentLoaderService', () => {
     cache.getMediaCacheGeneration.mockReturnValue(1);
     expect(service.isCurrentAccountContent).toBe(false);
     await service.reloadCurrentContent();
-    expect(service.content.value.directory).toBeNull();
-    expect(service.content.value.error).toBe('Could not load this folder.');
-    service.ngOnDestroy();
+    expect(service.content().directory).toBeNull();
+    expect(service.content().error).toBe('Could not load this folder.');
   });
 
   it('requests full directory data when a cached listing lacks the content-access flag', async () => {
@@ -161,7 +154,7 @@ describe('ContentLoaderService', () => {
     getJson.mockResolvedValue({...wrapper, directory: {...wrapper.directory, contentAvailable: true}});
     await service.loadDirectory('photos');
     expect(getJson).toHaveBeenLastCalledWith('/gallery/content/photos', {});
-    expect(service.content.value.directory?.contentAvailable).toBe(true);
+    expect(service.content().directory?.contentAvailable).toBe(true);
 
     cache.getDirectory.mockReturnValue({...wrapper, directory: {...wrapper.directory, contentAvailable: false}});
     getJson.mockResolvedValue({notModified: true});
@@ -170,8 +163,7 @@ describe('ContentLoaderService', () => {
       [QueryParams.gallery.knownLastModified]: wrapper.directory!.lastModified,
       [QueryParams.gallery.knownLastScanned]: wrapper.directory!.lastScanned,
     });
-    expect(service.content.value.directory?.contentAvailable).toBe(false);
-    service.ngOnDestroy();
+    expect(service.content().directory?.contentAvailable).toBe(false);
   });
 
   it('lets a newer request win even when the same folder was requested twice', async () => {
@@ -182,9 +174,8 @@ describe('ContentLoaderService', () => {
     await service.loadDirectory('photos');
     first.reject({code: ErrorCodes.DIRECTORY_NOT_FOUND});
     await old;
-    expect(service.content.value.directory?.name).toBe('photos');
+    expect(service.content().directory?.name).toBe('photos');
     expect(warning).not.toHaveBeenCalled();
-    service.ngOnDestroy();
   });
 
   it('retries a failed search, then keeps the displayed result on transient refresh failure', async () => {
@@ -194,14 +185,13 @@ describe('ContentLoaderService', () => {
       .mockResolvedValueOnce({searchResult: {searchQuery: query, media: [], directories: []}})
       .mockRejectedValueOnce(new Error('offline'));
     await service.search(query);
-    expect(service.content.value.error).toBe('Could not load search results.');
+    expect(service.content().error).toBe('Could not load search results.');
     expect(service.canRetry).toBe(true);
     await service.reloadCurrentContent();
-    const shown = service.content.value;
+    const shown = service.content();
     expect(shown.searchResult?.searchQuery).toEqual(query);
     await service.reloadCurrentContent();
-    expect(service.content.value).toBe(shown);
-    service.ngOnDestroy();
+    expect(service.content()).toBe(shown);
   });
 
   it('does not retry a broken search link or let the superseded search replace it', async () => {
@@ -213,11 +203,10 @@ describe('ContentLoaderService', () => {
     first.resolve({searchResult: {media: [], directories: []}});
     await pending;
     await service.reloadCurrentContent();
-    expect(service.content.value.error).toBe('This search link is broken.');
+    expect(service.content().error).toBe('This search link is broken.');
     expect(service.canRetry).toBe(false);
     expect(getJson).toHaveBeenCalledOnce();
     expect(cache.setSearch).not.toHaveBeenCalled();
-    service.ngOnDestroy();
   });
 
   it('tells why a too large search failed (upstream #1431)', async () => {
@@ -225,9 +214,8 @@ describe('ContentLoaderService', () => {
     getJson.mockRejectedValueOnce({code: ErrorCodes.SEARCH_QUERY_TOO_LARGE, message: 'too large'});
     const query: SomeOfSearchQuery = {type: SearchQueryTypes.SOME_OF, min: 4, list: []};
     await service.search(query);
-    expect(service.content.value.error).toBe('This search is too large for the database. ' +
+    expect(service.content().error).toBe('This search is too large for the database. ' +
       'Use fewer items or a lower minimum in its "some of" parts.');
     expect(cache.setSearch).not.toHaveBeenCalled();
-    service.ngOnDestroy();
   });
 });

@@ -1,5 +1,5 @@
 import {DatePipe} from '@angular/common';
-import {BehaviorSubject, firstValueFrom, of} from 'rxjs';
+import {signal} from '@angular/core';
 import {GallerySortingService, type GroupedDirectoryContent} from './sorting.service';
 import {type DirectoryContent} from '../contentLoader.service';
 import {GroupByTypes, type GroupingMethod, SortByTypes, type SortingMethod} from '../../../../../common/entities/SortingMethods';
@@ -12,17 +12,17 @@ describe('GallerySortingService', () => {
   beforeEach(() => {
     service = new GallerySortingService(
       {getSorting: (): null => null, getGrouping: (): null => null} as never,
-      {content: new BehaviorSubject(null)} as never,
+      {content: signal(null)} as never,
       {setSeed: (): void => undefined, get: (): number => 0} as never,
       new DatePipe('en-US')
     );
   });
 
-  const apply = (content: DirectoryContent, sorting: SortingMethod, grouping: GroupingMethod): Promise<GroupedDirectoryContent> => {
-    service.sorting.next(sorting);
-    service.grouping.next(grouping);
+  const apply = async (content: DirectoryContent, sorting: SortingMethod, grouping: GroupingMethod): Promise<GroupedDirectoryContent> => {
+    service.sorting.set(sorting);
+    service.grouping.set(grouping);
     // content is given, so the result is not null
-    return firstValueFrom(service.applySorting(of(content))) as Promise<GroupedDirectoryContent>;
+    return service.applySorting(content, service.sorting(), service.grouping())!;
   };
   const names = async (content: DirectoryContent, sorting: SortingMethod, grouping = noGrouping): Promise<string[][]> =>
     (await apply(content, sorting, grouping)).mediaGroups.map(g => g.media.map(m => m.name));

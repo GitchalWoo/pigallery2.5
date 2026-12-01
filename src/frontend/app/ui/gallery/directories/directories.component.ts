@@ -1,4 +1,4 @@
-import {Component, ElementRef, HostListener, Input, type OnChanges, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ElementRef, HostListener, input, type OnChanges, ChangeDetectionStrategy} from '@angular/core';
 import {DeviceService} from '../../../model/device.service';
 import {type SubDirectoryDTO} from '../../../../../common/entities/DirectoryDTO';
 
@@ -12,7 +12,7 @@ import { GalleryDirectoryComponent } from './directory/directory.gallery.compone
     imports: [GalleryDirectoryComponent]
 })
 export class DirectoriesComponent implements OnChanges {
-  @Input() directories!: SubDirectoryDTO[];
+  readonly directories = input<SubDirectoryDTO[]>([]);
   size!: number; // set by updateSize(), which ngOnChanges() calls
   isDesktop: boolean;
 

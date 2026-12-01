@@ -1,4 +1,4 @@
-import {Component, Input} from '@angular/core';
+import {Component, input} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {DirectoriesComponent} from './directories.component';
 import {DeviceService} from '../../../model/device.service';
@@ -6,11 +6,11 @@ import {type SubDirectoryDTO} from '../../../../../common/entities/DirectoryDTO'
 
 @Component({
   selector: 'app-gallery-directory',
-  template: '{{ directory.name }}',
+  template: '{{ directory().name }}',
 })
 class StubDirectoryComponent {
-  @Input() directory!: SubDirectoryDTO;
-  @Input() size!: number;
+  readonly directory = input.required<SubDirectoryDTO>();
+  readonly size = input<number>();
 }
 
 describe('DirectoriesComponent', () => {
@@ -26,12 +26,12 @@ describe('DirectoriesComponent', () => {
 
   it('keeps the folder tiles when the server answer replaces the cached folders', () => {
     const fixture = TestBed.createComponent(DirectoriesComponent);
-    fixture.componentInstance.directories = [directory('2025'), directory('2026')];
+    fixture.componentRef.setInput('directories', [directory('2025'), directory('2026')]);
     fixture.detectChanges();
     const before = Array.from(fixture.nativeElement.querySelectorAll('app-gallery-directory'));
 
     // the cached folder is shown first, then the fresh server response with new objects
-    fixture.componentInstance.directories = [directory('2025'), directory('2026')];
+    fixture.componentRef.setInput('directories', [directory('2025'), directory('2026')]);
     fixture.detectChanges();
     const after = Array.from(fixture.nativeElement.querySelectorAll('app-gallery-directory'));
 
@@ -42,7 +42,7 @@ describe('DirectoriesComponent', () => {
 
   it('gives folders without an id (from a disk scan) their own tiles', () => {
     const fixture = TestBed.createComponent(DirectoriesComponent);
-    fixture.componentInstance.directories = [directory('2025'), directory('2026')];
+    fixture.componentRef.setInput('directories', [directory('2025'), directory('2026')]);
     fixture.detectChanges();
     const names = Array.from(fixture.nativeElement.querySelectorAll('app-gallery-directory'))
       .map(e => (e as HTMLElement).textContent);

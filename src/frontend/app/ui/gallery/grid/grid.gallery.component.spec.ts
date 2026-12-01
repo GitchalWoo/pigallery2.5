@@ -1,3 +1,4 @@
+import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute, Router} from '@angular/router';
 
@@ -6,14 +7,14 @@ import {OverlayService} from '../overlay.service';
 import {ContentService} from '../content.service';
 import {GallerySortingService, MediaGroup, ScrollLabelFn} from '../navigator/sorting.service';
 import {QueryService} from '../../../model/query.service';
-import {BehaviorSubject, of} from 'rxjs';
+import {of} from 'rxjs';
 import {formatDate} from '@angular/common';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
 import {PhotoDTO} from '../../../../../common/entities/PhotoDTO';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {GalleryNavigatorService} from '../navigator/navigator.service';
 import {GridSizes} from '../../../../../common/entities/GridSizes';
-import {GroupByTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
+import {GroupByTypes, type GroupingMethod, SortByTypes, type SortingMethod} from '../../../../../common/entities/SortingMethods';
 import {provideHttpClient, withXhr} from '@angular/common/http';
 import {BlogService, GroupedMarkdown} from '../blog/blog.service';
 import {provideIcons} from '@ng-icons/core';
@@ -56,8 +57,8 @@ class MockContentService {
 }
 
 class MockGallerySortingService {
-  readonly sorting = new BehaviorSubject({method: SortByTypes.Date, ascending: false});
-  readonly grouping = new BehaviorSubject({method: GroupByTypes.NoGrouping, ascending: true});
+  readonly sorting = signal<SortingMethod>({method: SortByTypes.Date, ascending: false});
+  readonly grouping = signal<GroupingMethod>({method: GroupByTypes.NoGrouping, ascending: true});
   // the label of the scroll indicator, the real logic is tested with the sorting service
   scrollLabelFn: ScrollLabelFn | null = {
     order: SortByTypes.Date,
@@ -70,12 +71,12 @@ class MockGallerySortingService {
 }
 
 class MockGalleryNavigatorService {
-  readonly girdSize = new BehaviorSubject(GridSizes.medium);
+  readonly girdSize = signal(GridSizes.medium);
 }
 
 
 class MockBlogService {
-  readonly groupedMarkdowns = of<GroupedMarkdown[]>([]);
+  readonly groupedMarkdowns = signal<GroupedMarkdown[] | undefined>([]);
 
   getMarkDowns() {
     return of<GroupedMarkdown[]>([]);
@@ -229,7 +230,7 @@ describe('GalleryGridComponent', () => {
     const links = (): HTMLAnchorElement[] => [...fixture.nativeElement.querySelectorAll('.directory-header a.directory-link')];
 
     beforeEach(() => {
-      TestBed.inject(GallerySortingService).grouping.next({method: GroupByTypes.Directory, ascending: true});
+      TestBed.inject(GallerySortingService).grouping.set({method: GroupByTypes.Directory, ascending: true});
     });
 
     it('should link the headers to their folder, the root to /gallery/ (not /gallery/.)', () => {
@@ -348,7 +349,7 @@ describe('GalleryGridComponent', () => {
         scrollY = (options as ScrollToOptions).top!;
       });
 
-      TestBed.inject(GalleryNavigatorService).girdSize.next(GridSizes.extraSmall);
+      TestBed.inject(GalleryNavigatorService).girdSize.set(GridSizes.extraSmall);
       TestBed.tick();
       await fixture.whenStable();
 

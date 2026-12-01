@@ -1,9 +1,10 @@
 import {TestBed} from '@angular/core/testing';
+import {ApplicationRef, signal, type WritableSignal} from '@angular/core';
 import {BlogService, type GroupedMarkdown} from './blog.service';
 import {NetworkService} from '../../../model/network/network.service';
 import {ContentService} from '../content.service';
 import {MDFilesFilterPipe} from '../../../pipes/MDFilesFilterPipe';
-import {of} from 'rxjs';
+import {type GroupedDirectoryContent} from '../navigator/sorting.service';
 import {MDFileDTO} from '../../../../../common/entities/MDFileDTO';
 import {DirectoryPathDTO} from '../../../../../common/entities/DirectoryDTO';
 
@@ -17,6 +18,7 @@ describe('BlogService', () => {
   let mockNetworkService: { getText: any };
   let mockGalleryService: any;
   let mockMdFilesFilterPipe: any;
+  let content: WritableSignal<GroupedDirectoryContent | null>;
 
   const createMockDirectory = (path: string, name: string): DirectoryPathDTO => ({
     path: path,
@@ -34,8 +36,9 @@ describe('BlogService', () => {
     mockNetworkService = {
       getText: vi.fn(),
     };
+    content = signal<GroupedDirectoryContent | null>(null);
     mockGalleryService = {
-      sortedFilteredContent: of(null)
+      sortedFilteredContent: content
     };
     mockMdFilesFilterPipe = {
       transform: vi.fn()
@@ -567,6 +570,70 @@ This is dated.`;
       await (service as any).getMarkDown(file);
 
       expect(mockNetworkService.getText).toHaveBeenCalledWith('/gallery/content//photos/2025/vacation/index.md');
+    });
+  });
+
+  // adapted from upstream 874c5152 (#1243): the markdowns are a resource of the content
+  describe('loading the markdowns of the content', () => {
+    // the server answers, resolved by the test
+    let answers: Map<string, (text: string) => void>;
+
+    const folder = (name: string): GroupedDirectoryContent => ({
+      directories: [],
+      mediaGroups: [],
+      metaFile: [createMockMDFile('index.md', null as unknown as number, createMockDirectory('./', name))]
+    });
+    const answer = (name: string, text: string): void => answers.get('/gallery/content/' + name + '/index.md')!(text);
+    // the resource starts loading after the tick
+    const show = async (dc: GroupedDirectoryContent): Promise<void> => {
+      content.set(dc);
+      TestBed.tick();
+      await Promise.resolve();
+    };
+    const settle = async (): Promise<void> => {
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+    };
+    const topTexts = (): string[] | undefined => service.getMarkDowns(null)?.map((m) => m.text);
+
+    beforeEach(() => {
+      answers = new Map();
+      mockMdFilesFilterPipe.transform.mockImplementation((files: MDFileDTO[]) => files);
+      mockNetworkService.getText.mockImplementation((url: string) => new Promise<string>((resolve) => answers.set(url, resolve)));
+    });
+
+    it('should load the markdown of the content', async () => {
+      expect(topTexts()).toBeUndefined();
+      await show(folder('Őszi kirándulás'));
+      answer('Őszi kirándulás', 'Hello Őszi');
+      await settle();
+      expect(topTexts()).toEqual(['Hello Őszi']);
+    });
+
+    it('should keep the previous markdowns while the next ones load', async () => {
+      await show(folder('Őszi kirándulás'));
+      answer('Őszi kirándulás', 'Hello Őszi');
+      await settle();
+      expect(topTexts()).toEqual(['Hello Őszi']);
+
+      await show(folder('Balaton'));
+      expect(topTexts()).toEqual(['Hello Őszi']);
+
+      answer('Balaton', 'Hello Balaton');
+      await settle();
+      expect(topTexts()).toEqual(['Hello Balaton']);
+    });
+
+    it('should show the newest content even if an older one loads slower', async () => {
+      await show(folder('Balaton'));
+      await show(folder('Őszi kirándulás'));
+
+      answer('Őszi kirándulás', 'Hello Őszi');
+      await settle();
+      answer('Balaton', 'Hello Balaton');
+      await settle();
+
+      expect(topTexts()).toEqual(['Hello Őszi']);
     });
   });
 });

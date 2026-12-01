@@ -1,5 +1,5 @@
 import {Component, type OnDestroy, type OnInit, ChangeDetectionStrategy} from '@angular/core';
-import {type FilterOption, FilterService, type SelectedFilter} from './filter.service';
+import {type ActiveFilters, type FilterOption, FilterService, type SelectedFilter} from './filter.service';
 import { DatePipe } from '@angular/common';
 import { PopoverDirective } from 'ngx-bootstrap/popover';
 import { NgIconComponent } from '@ng-icons/core';
@@ -49,18 +49,9 @@ export class GalleryFilterComponent implements OnInit, OnDestroy {
     );
   }
 
-  get ActiveFilters(): {
-    filtersVisible: boolean;
-    areFiltersActive: boolean;
-    dateFilter: {
-      minDate: number;
-      maxDate: number;
-      minFilter: number;
-      maxFilter: number;
-    };
-    selectedFilters: SelectedFilter[];
-  } {
-    return this.filterService.activeFilters.value;
+  // after filtering: it updates the options and the date range
+  get ActiveFilters(): ActiveFilters {
+    return this.filterService.filteredContent().filters;
   }
 
 

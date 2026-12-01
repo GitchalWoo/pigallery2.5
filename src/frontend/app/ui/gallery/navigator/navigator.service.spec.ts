@@ -12,7 +12,7 @@ describe('GalleryNavigatorService grid size', () => {
   let defaultSize: GridSizes;
 
   const setup = (initial = folder('Lake')) => {
-    const content = new BehaviorSubject<ContentWrapperWithError>(initial);
+    const content = signal<ContentWrapperWithError>(initial);
     const cache = new GalleryCacheService(
       {version: new BehaviorSubject(null)} as never, {user: signal(null), userChanges: of(null)} as never,
       {getSharingKey: () => null} as never
@@ -37,7 +37,7 @@ describe('GalleryNavigatorService grid size', () => {
     expect(localStorage.getItem('GRID_SIZE:Trips//Lake')).toBe(String(GridSizes.large));
 
     service.showTimeline();
-    expect(service.girdSize.value).toBe(GridSizes.medium);
+    expect(service.girdSize()).toBe(GridSizes.medium);
     expect(service.isDefaultGridSize()).toBe(true);
 
     service.setGridSize(GridSizes.extraSmall);
@@ -45,9 +45,9 @@ describe('GalleryNavigatorService grid size', () => {
     expect(localStorage.getItem('GRID_SIZE:Trips//Lake')).toBe(String(GridSizes.large));
 
     service.showContent();
-    expect(service.girdSize.value).toBe(GridSizes.large);
+    expect(service.girdSize()).toBe(GridSizes.large);
     service.showTimeline();
-    expect(service.girdSize.value).toBe(GridSizes.extraSmall);
+    expect(service.girdSize()).toBe(GridSizes.extraSmall);
   });
 
   it('removes the saved Timeline size when the default is chosen again', () => {
@@ -62,19 +62,19 @@ describe('GalleryNavigatorService grid size', () => {
     localStorage.setItem(timelineKey, String(GridSizes.extraLarge));
     const {service} = setup();
     service.showTimeline();
-    expect(service.girdSize.value).toBe(GridSizes.extraLarge);
+    expect(service.girdSize()).toBe(GridSizes.extraLarge);
   });
 
   it('does not take a folder size that loads while the Timeline is shown', () => {
     localStorage.setItem('GRID_SIZE:Trips//Forest', String(GridSizes.small));
     const {content, service} = setup();
     service.showTimeline();
-    content.next(folder('Forest'));
-    expect(service.girdSize.value).toBe(GridSizes.medium);
+    content.set(folder('Forest'));
+    expect(service.girdSize()).toBe(GridSizes.medium);
 
     service.showContent();
-    expect(service.girdSize.value).toBe(GridSizes.small);
-    content.next(folder('Lake'));
-    expect(service.girdSize.value).toBe(GridSizes.medium);
+    expect(service.girdSize()).toBe(GridSizes.small);
+    content.set(folder('Lake'));
+    expect(service.girdSize()).toBe(GridSizes.medium);
   });
 });

@@ -1,53 +1,62 @@
-import {Injectable} from '@angular/core';
+import {Injectable, linkedSignal, resource} from '@angular/core';
 import {NetworkService} from '../../../model/network/network.service';
 import {type FileDTO} from '../../../../../common/entities/FileDTO';
 import {Utils} from '../../../../../common/Utils';
 import {ContentService} from '../content.service';
-import {map, mergeMap, Observable, shareReplay} from 'rxjs';
+import {type GroupedDirectoryContent} from '../navigator/sorting.service';
 import {MDFilesFilterPipe} from '../../../pipes/MDFilesFilterPipe';
 import {type MDFileDTO} from '../../../../../common/entities/MDFileDTO';
 import {Config} from '../../../../../common/config/public/Config';
 
 @Injectable()
 export class BlogService {
-  public groupedMarkdowns: Observable<GroupedMarkdown[]>;
   private cache: Record<string, string> = {};
+  // loads the markdown files of the content; a newer content cancels the older load
+  private readonly markdownResource = resource({
+    params: () => ({content: this.galleryService.sortedFilteredContent()}),
+    loader: ({params}) => this.loadMarkdowns(params.content)
+  });
+  // keeps the last loaded markdowns while the next ones load; undefined until the first load
+  public readonly groupedMarkdowns = linkedSignal<GroupedMarkdown[] | undefined, GroupedMarkdown[] | undefined>({
+    source: () => this.markdownResource.hasValue() ? this.markdownResource.value() : undefined,
+    computation: (markdowns, previous) => markdowns ?? previous?.value
+  });
 
   constructor(private networkService: NetworkService,
               private galleryService: ContentService,
               private mdFilesFilterPipe: MDFilesFilterPipe) {
-
-    this.groupedMarkdowns = this.galleryService.sortedFilteredContent.pipe(
-      mergeMap(async content => {
-        if (!content) {
-          return [];
-        }
-        const dates = content.mediaGroups.map(g => g.date)
-          .filter(d => !!d).map(d => d.getTime());
-
-
-        let firstMedia = Number.MAX_SAFE_INTEGER;
-        if (content.mediaGroups.length > 0) {
-          firstMedia = content.mediaGroups[0].media.reduce((p, m) =>
-            Math.min(Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset), p), Number.MAX_SAFE_INTEGER);
-        }
-
-        const files = (this.mdFilesFilterPipe.transform(content.metaFile) || [])
-          .map(f => this.splitMarkDown(f, dates, firstMedia));
-
-        return (await Promise.all(files)).flat();
-      }), shareReplay(1));
   }
 
-  getMarkDowns(date: Date): Observable<GroupedMarkdown[]> {
-    const utcDate = date ? date.getTime() : undefined;
-    return this.groupedMarkdowns.pipe(map(gm => {
-      if (!date) {
-        return gm.filter(g => !g.date);
-      }
-      return gm.filter(g => g.date == utcDate);
-    }));
+  private async loadMarkdowns(content: GroupedDirectoryContent | null): Promise<GroupedMarkdown[]> {
+    if (!content) {
+      return [];
+    }
+    const dates = content.mediaGroups.map(g => g.date)
+      .filter(d => !!d).map(d => d!.getTime());
 
+    let firstMedia = Number.MAX_SAFE_INTEGER;
+    if (content.mediaGroups.length > 0) {
+      firstMedia = content.mediaGroups[0].media.reduce((p, m) =>
+        Math.min(Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset), p), Number.MAX_SAFE_INTEGER);
+    }
+
+    const files = (this.mdFilesFilterPipe.transform(content.metaFile) || [])
+      .map(f => this.splitMarkDown(f, dates, firstMedia));
+
+    return (await Promise.all(files)).flat();
+  }
+
+  /** The markdowns of a date group (null: the ones on the top); undefined until the first ones are loaded. */
+  getMarkDowns(date: Date | null | undefined): GroupedMarkdown[] | undefined {
+    const gm = this.groupedMarkdowns();
+    if (!gm) {
+      return undefined;
+    }
+    if (!date) {
+      return gm.filter(g => !g.date);
+    }
+    const utcDate = date.getTime();
+    return gm.filter(g => g.date == utcDate);
   }
 
   /**

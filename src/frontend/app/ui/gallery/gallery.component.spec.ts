@@ -1,6 +1,6 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute, provideRouter} from '@angular/router';
-import {BehaviorSubject, Observable, of} from 'rxjs';
+import {of} from 'rxjs';
 import {ChangeDetectorRef, signal} from '@angular/core';
 import {provideHttpClient, withInterceptorsFromDi, withXhr} from '@angular/common/http';
 import {provideHttpClientTesting} from '@angular/common/http/testing';
@@ -13,7 +13,7 @@ import {AuthenticationService} from '../../model/network/authentication.service'
 import {ShareService} from './share.service';
 import {NavigationService} from '../../model/navigation.service';
 import {FilterService} from './filter/filter.service';
-import {GallerySortingService} from './navigator/sorting.service';
+import {GallerySortingService, type GroupedDirectoryContent} from './navigator/sorting.service';
 import {PiTitleService} from '../../model/pi-title.service';
 import {GPXFilesFilterPipe} from '../../pipes/GPXFilesFilterPipe';
 import {MDFilesFilterPipe} from '../../pipes/MDFilesFilterPipe';
@@ -28,6 +28,7 @@ import {ANIMATION_MODULE_TYPE} from '@angular/core';
 import {QueryService} from '../../model/query.service';
 import {NotificationService} from '../../model/notification.service';
 import {GalleryNavigatorService} from './navigator/navigator.service';
+import {GridSizes} from '../../../../common/entities/GridSizes';
 import {MediaButtonModalService} from './grid/photo/media-button-modal/media-button-modal.service';
 import {type SortingMethod} from '../../../../common/entities/SortingMethods';
 import {SearchQueryParserService} from './search/search-query-parser.service';
@@ -40,7 +41,7 @@ import {QueryParams} from '../../../../common/QueryParams';
 
 // Mock services
 class MockContentLoaderService {
-  content = new BehaviorSubject<ContentWrapperWithError>({} as ContentWrapperWithError);
+  content = signal<ContentWrapperWithError>({} as ContentWrapperWithError);
   loadDirectory = vi.fn();
   search = vi.fn().mockResolvedValue(undefined);
   showBrokenSearchLink = vi.fn();
@@ -49,13 +50,13 @@ class MockContentLoaderService {
 
   constructor(private initialContent: ContentWrapperWithError = null!) {
     if (initialContent) {
-      this.content.next(initialContent);
+      this.content.set(initialContent);
     }
   }
 }
 
 class MockContentService {
-  sortedFilteredContent = new BehaviorSubject(null);
+  sortedFilteredContent = signal<GroupedDirectoryContent | null>(null);
 }
 
 class MockAuthenticationService {
@@ -84,7 +85,7 @@ class MockNavigationService {
 }
 
 class MockFilterService {
-  applyFilters = vi.fn().mockReturnValue(of(null));
+  filteredContent = signal({content: null, filters: {areFiltersActive: false, filtersVisible: false}});
 }
 
 class MockCacheService {
@@ -97,16 +98,16 @@ class MockCacheService {
 }
 
 class MockBlogService{
-  getMarkDowns(_date: Date): Observable<GroupedMarkdown[]>{
-    return of([]);
+  getMarkDowns(_date: Date): GroupedMarkdown[] {
+    return [];
   }
 }
 
 
 class MockGallerySortingService {
-  sorting = new BehaviorSubject({} as SortingMethod);
-  grouping = new BehaviorSubject({} as SortingMethod);
-  applySorting = vi.fn().mockReturnValue(of(null));
+  sorting = signal({} as SortingMethod);
+  grouping = signal({} as SortingMethod);
+  applySorting = vi.fn().mockReturnValue(null);
   isDefaultSortingAndGrouping = vi.fn().mockReturnValue(of(true));
 }
 
@@ -174,12 +175,7 @@ describe('GalleryComponent', () => {
           provide: GalleryNavigatorService, useValue: {
             isDefaultGridSize: () => true,
             showContent: vi.fn(),
-            girdSize: {
-              subscribe: () => {
-              },
-              unsubscribe: () => {
-              }
-            }
+            girdSize: signal(GridSizes.medium)
           }
         },
         {
@@ -239,38 +235,38 @@ describe('GalleryComponent', () => {
 
   it('shows an empty search or complete empty folder after loading', () => {
     expect(component.emptyState).toBeNull();
-    mockContentLoader.content.next({directory: {isPartial: true}} as ContentWrapperWithError);
+    mockContentLoader.content.set({directory: {isPartial: true}} as ContentWrapperWithError);
     expect(component.emptyState).toBeNull();
-    mockContentLoader.content.next({directory: {media: [], directories: []}} as unknown as ContentWrapperWithError);
+    mockContentLoader.content.set({directory: {media: [], directories: []}} as unknown as ContentWrapperWithError);
     expect(component.emptyState?.message).toBe('This folder is empty.');
-    mockContentLoader.content.next({searchResult: {media: [], directories: []}} as unknown as ContentWrapperWithError);
+    mockContentLoader.content.set({searchResult: {media: [], directories: []}} as unknown as ContentWrapperWithError);
     expect(component.emptyState?.message).toBe('No search results.');
-    mockContentLoader.content.next({error: 'unavailable'} as ContentWrapperWithError);
+    mockContentLoader.content.set({error: 'unavailable'} as ContentWrapperWithError);
     expect(component.emptyState).toBeNull();
   });
 
   it('offers an upload in an empty folder containing only configuration files when allowed', () => {
     const uploader = TestBed.inject(UploaderService) as unknown as MockUploaderService;
     const directory = {metaFile: [{name: '.uploader.PG2CONF'}]};
-    mockContentLoader.content.next({directory} as ContentWrapperWithError);
+    mockContentLoader.content.set({directory} as ContentWrapperWithError);
     expect(component.emptyState?.upload).toBe(false);
 
     uploader.canUpload.mockReturnValue(true);
     expect(component.emptyState?.upload).toBe(true);
-    mockContentLoader.content.next({directory: {...directory, metaFile: [{name: 'notes.md'}]}} as ContentWrapperWithError);
+    mockContentLoader.content.set({directory: {...directory, metaFile: [{name: 'notes.md'}]}} as ContentWrapperWithError);
     expect(component.emptyState).toBeNull();
   });
   it('shows the full-screen empty frame only after a successful empty result', () => {
     vi.spyOn(TestBed.inject(LightboxService), 'playback', 'get').mockReturnValue(true);
-    component.directoryContent = {mediaGroups: []} as any;
+    component.directoryContent.set({mediaGroups: []} as any);
     expect(component.isEmptyFrame).toBe(false);
-    mockContentLoader.content.next({directory: {isPartial: true}} as any);
+    mockContentLoader.content.set({directory: {isPartial: true}} as any);
     expect(component.isEmptyFrame).toBe(false);
-    mockContentLoader.content.next({searchResult: {media: []}} as any);
+    mockContentLoader.content.set({searchResult: {media: []}} as any);
     expect(component.isEmptyFrame).toBe(true);
-    component.directoryContent = {mediaGroups: [{media: [{}]}]} as any;
+    component.directoryContent.set({mediaGroups: [{media: [{}]}]} as any);
     expect(component.isEmptyFrame).toBe(false);
-    mockContentLoader.content.next({error: 'unavailable'} as any);
+    mockContentLoader.content.set({error: 'unavailable'} as any);
     expect(component.isEmptyFrame).toBe(false);
   });
 
@@ -306,13 +302,13 @@ describe('GalleryComponent', () => {
     it('should return the current content from contentLoader', () => {
       const testContent = {} as ContentWrapperWithError;
       testContent.directory = {name: 'test', path: 'test'} as any;
-      mockContentLoader.content.next(testContent);
+      mockContentLoader.content.set(testContent);
 
       expect(component.ContentWrapper).toBe(testContent);
     });
 
     it('should return null when contentLoader has no content', () => {
-      mockContentLoader.content.next(null!);
+      mockContentLoader.content.set(null!);
       expect(component.ContentWrapper).toBeNull();
     });
   });
@@ -334,7 +330,7 @@ describe('GalleryComponent', () => {
 
     it('should handle null ContentWrapper gracefully', () => {
       // Simulate the scenario when cache is disabled and ContentWrapper is null
-      mockContentLoader.content.next(null!);
+      mockContentLoader.content.set(null!);
       fixture.detectChanges();
 
       expect(component.ContentWrapper).toBeNull();
@@ -342,7 +338,7 @@ describe('GalleryComponent', () => {
     });
 
     it('should not crash when accessing ContentWrapper properties with null value', () => {
-      mockContentLoader.content.next(null!);
+      mockContentLoader.content.set(null!);
       fixture.detectChanges();
 
       // These should not throw errors due to the null checks in the template
@@ -354,7 +350,7 @@ describe('GalleryComponent', () => {
     });
 
     it('should render template correctly with null ContentWrapper', () => {
-      mockContentLoader.content.next(null!);
+      mockContentLoader.content.set(null!);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -372,7 +368,7 @@ describe('GalleryComponent', () => {
     it('should show main content when ContentWrapper is not null', () => {
       const contentWrapper = {} as ContentWrapperWithError;
       contentWrapper.directory = {name: 'test', path: 'test'} as any;
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -385,7 +381,7 @@ describe('GalleryComponent', () => {
     it('should display error message when ContentWrapper has error', () => {
       const contentWrapper = {} as ContentWrapperWithError;
       contentWrapper.error = 'Test error message';
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -397,7 +393,7 @@ describe('GalleryComponent', () => {
     it('should not show error alert when there is no error', () => {
       const contentWrapper = {} as ContentWrapperWithError;
       contentWrapper.directory = {name: 'test', path: 'test'} as any;
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -416,13 +412,13 @@ describe('GalleryComponent', () => {
         media: [],
         metaFile: []
       } as any;
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
 
-      component.directoryContent = {
+      component.directoryContent.set({
         directories: [],
         mediaGroups: [],
         metaFile: []
-      };
+      });
 
       fixture.detectChanges();
 
@@ -438,7 +434,7 @@ describe('GalleryComponent', () => {
         directories: [],
         resultOverflow: false
       } as any;
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -453,7 +449,7 @@ describe('GalleryComponent', () => {
         directories: [],
         resultOverflow: true
       } as any;
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -471,7 +467,7 @@ describe('GalleryComponent', () => {
         path: 'test',
         isPartial: true
       } as any;
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -486,7 +482,7 @@ describe('GalleryComponent', () => {
         path: 'test',
         isPartial: false
       } as any;
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -497,7 +493,7 @@ describe('GalleryComponent', () => {
     it('should not show spinner when there is an error', () => {
       const contentWrapper = {} as ContentWrapperWithError;
       contentWrapper.error = 'Test error';
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -512,7 +508,7 @@ describe('GalleryComponent', () => {
         directories: [],
         resultOverflow: false
       } as any;
-      mockContentLoader.content.next(contentWrapper);
+      mockContentLoader.content.set(contentWrapper);
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement;
@@ -566,11 +562,11 @@ describe('GalleryComponent', () => {
   describe('ShowMarkDown getter', () => {
     it('should return true when markdown is enabled and metaFile has MD files', () => {
       Config.MetaFile.markdown = true;
-      component.directoryContent = {
+      component.directoryContent.set({
         directories: [],
         mediaGroups: [],
         metaFile: [{name: 'README.md'} as any]
-      };
+      });
 
       const mockMDPipe = TestBed.inject(MDFilesFilterPipe) as any;
       mockMDPipe.transform.mockReturnValue([{name: 'README.md'}]);
@@ -580,26 +576,33 @@ describe('GalleryComponent', () => {
 
     it('should return false when markdown is disabled', () => {
       Config.MetaFile.markdown = false;
-      component.directoryContent = {
+      component.directoryContent.set({
         directories: [],
         mediaGroups: [],
         metaFile: [{name: 'README.md'} as any]
-      };
+      });
 
       expect(component.ShowMarkDown).toBe(false);
     });
   });
 
   describe('ShowMap getter', () => {
+    // isPhotoWithLocation follows the content
+    const photoWithLocation = () => ({
+      directories: [],
+      metaFile: [],
+      mediaGroups: [{name: '', media: [{metadata: {positionData: {GPSData: {longitude: 19.04, latitude: 47.5}}}}]}]
+    } as unknown as GroupedDirectoryContent);
+
     it('should return true when photos have GPS data and map is enabled', () => {
-      component.isPhotoWithLocation = true;
+      component.directoryContent.set(photoWithLocation());
       expect(component.ShowMap).toBe(true);
     });
 
     it('should return false when map is disabled', () => {
       const originalMapEnabled = component.mapEnabled;
       (component as any).mapEnabled = false;
-      component.isPhotoWithLocation = true;
+      component.directoryContent.set(photoWithLocation());
 
       expect(component.ShowMap).toBe(false);
 

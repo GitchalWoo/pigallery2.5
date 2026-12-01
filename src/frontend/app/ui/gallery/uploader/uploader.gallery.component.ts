@@ -1,4 +1,4 @@
-import {Component, Input, computed, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, computed, ChangeDetectionStrategy} from '@angular/core';
 import {NgIconComponent} from '@ng-icons/core';
 import {UploaderService} from './uploader.service';
 
@@ -13,7 +13,7 @@ import {UploaderService} from './uploader.service';
 })
 export class UploaderComponent {
   public readonly Date = Date;
-  @Input() isUploadOver!: boolean;
+  readonly isUploadOver = input(false);
   public showDetails = false;
 
   public readonly overallProgress = computed(() => {

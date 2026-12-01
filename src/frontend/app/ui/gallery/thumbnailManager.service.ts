@@ -1,4 +1,4 @@
-import {Injectable} from '@angular/core';
+import {Injectable, signal} from '@angular/core';
 import {ThumbnailLoaderService, type ThumbnailLoadingListener, ThumbnailLoadingPriority, type ThumbnailTaskEntity,} from './thumbnailLoader.service';
 import {Media} from './Media';
 import {MediaIcon} from './MediaIcon';
@@ -28,10 +28,12 @@ export class ThumbnailManagerService {
 }
 
 export abstract class ThumbnailBase {
-  public loading = false;
-  protected available = false;
-  protected src: string | null = null;
-  protected error = false;
+  // Signals, so a template that reads Available, Src, Error or Loading updates when the thumbnail is generated,
+  // fails or replaces its preview, also without Zone.js.
+  private readonly loadingState = signal(false);
+  private readonly availableState = signal(false);
+  private readonly srcState = signal<string | null>(null);
+  private readonly errorState = signal(false);
   protected onLoad: (() => void) | null = null;
   protected thumbnailTask: ThumbnailTaskEntity | null = null;
 
@@ -39,6 +41,38 @@ export abstract class ThumbnailBase {
   }
 
   abstract set Visible(visible: boolean);
+
+  public get loading(): boolean {
+    return this.loadingState();
+  }
+
+  public set loading(value: boolean) {
+    this.loadingState.set(value);
+  }
+
+  protected get available(): boolean {
+    return this.availableState();
+  }
+
+  protected set available(value: boolean) {
+    this.availableState.set(value);
+  }
+
+  protected get src(): string | null {
+    return this.srcState();
+  }
+
+  protected set src(value: string | null) {
+    this.srcState.set(value);
+  }
+
+  protected get error(): boolean {
+    return this.errorState();
+  }
+
+  protected set error(value: boolean) {
+    this.errorState.set(value);
+  }
 
   set OnLoad(onLoad: () => void) {
     this.onLoad = onLoad;
@@ -94,12 +128,13 @@ export class PersonThumbnail extends ThumbnailBase {
         onLoad: (): void => {
           // onLoaded
           this.src = Person.getThumbnailUrl(person);
-          if (this.onLoad) {
-            this.onLoad();
-          }
           this.available = true;
           this.loading = false;
           this.thumbnailTask = null;
+          // the state is complete before the consumer hears of it
+          if (this.onLoad) {
+            this.onLoad();
+          }
         },
         onError: (): void => {
           // onError
@@ -154,12 +189,13 @@ export class IconThumbnail extends ThumbnailBase {
           onLoad: (): void => {
             // onLoaded
             this.src = this.media.getIconPath();
-            if (this.onLoad) {
-              this.onLoad();
-            }
             this.available = true;
             this.loading = false;
             this.thumbnailTask = null;
+            // the state is complete before the consumer hears of it
+            if (this.onLoad) {
+              this.onLoad();
+            }
           },
           onError: (): void => {
             // onError
@@ -285,12 +321,13 @@ export class Thumbnail extends ThumbnailBase {
         onLoad: (): void => {
           // onLoaded
           this.src = this.media.getThumbnailPath();
-          if (this.onLoad) {
-            this.onLoad();
-          }
           this.available = true;
           this.loading = false;
           this.thumbnailTask = null;
+          // the state is complete before the consumer hears of it
+          if (this.onLoad) {
+            this.onLoad();
+          }
         },
         onError: (): void => {
           // onError

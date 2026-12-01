@@ -54,6 +54,9 @@ inventory with any components added before implementation.
 Each phase should be independently reviewable and validated before expanding scope.
 Phase 0 is done in S4a-1 (`src/frontend/testing/zoneless.ts` and its spec), as is the
 authentication part of phase 2 (user, sharing, notifications, app shell, login pages).
+Phase 1 is done in S4a-2 (thumbnail state as signals; zoneless tests of the photo and folder
+tiles: generation, failure, replacement preview, caption timer), as is the gallery content
+pipeline of phases 2 and 3 (content, filters, sorting, grid size, navigator, share dialog).
 
 | Phase | Scope | Exit requirement |
 | --- | --- | --- |

@@ -1,5 +1,5 @@
-import {signal} from '@angular/core';
-import {BehaviorSubject, Subject} from 'rxjs';
+import {signal, type WritableSignal} from '@angular/core';
+import {Subject} from 'rxjs';
 import {HttpEventType} from '@angular/common/http';
 import {UploaderService, UploadProgress} from './uploader.service';
 import {Config} from '../../../../../common/config/public/Config';
@@ -24,7 +24,7 @@ describe('UploaderService', () => {
   let network: MockNetworkService;
   let notification: { success: ReturnType<typeof vi.fn>, warning: ReturnType<typeof vi.fn>, error: ReturnType<typeof vi.fn> };
   let contentLoader: {
-    content: BehaviorSubject<unknown>, isCurrentAccountContent: boolean, reloadCurrentContent: ReturnType<typeof vi.fn>
+    content: WritableSignal<unknown>, isCurrentAccountContent: boolean, reloadCurrentContent: ReturnType<typeof vi.fn>
   };
   const uploadConfig = {...Config.Upload};
 
@@ -45,7 +45,7 @@ describe('UploaderService', () => {
     network = new MockNetworkService();
     notification = {success: vi.fn(), warning: vi.fn(), error: vi.fn()};
     contentLoader = {
-      content: new BehaviorSubject<unknown>({directory: {path: '/', name: 'album', metaFile: [], contentAvailable: true}}),
+      content: signal<unknown>({directory: {path: '/', name: 'album', metaFile: [], contentAvailable: true}}),
       isCurrentAccountContent: true,
       reloadCurrentContent: vi.fn().mockResolvedValue(undefined)
     };
@@ -71,7 +71,7 @@ describe('UploaderService', () => {
     expect(service.canUpload()).toBe(false);
     contentLoader.isCurrentAccountContent = true;
     for (const directory of [{}, {contentAvailable: false}, {contentAvailable: true, isPartial: true}]) {
-      contentLoader.content.next({directory});
+      contentLoader.content.set({directory});
       expect(service.canUpload()).toBe(false);
     }
   });
@@ -79,7 +79,7 @@ describe('UploaderService', () => {
   it('still requires a recognized upload marker when directory configuration is enforced', () => {
     Config.Upload.enforcedDirectoryConfig = true;
     expect(service.canUpload()).toBe(false);
-    contentLoader.content.next({directory: {contentAvailable: true, metaFile: [{name: '.uploader.pg2conf'}]}});
+    contentLoader.content.set({directory: {contentAvailable: true, metaFile: [{name: '.uploader.pg2conf'}]}});
     expect(service.canUpload()).toBe(true);
   });
   it('should name the unsupported file and not send it', async () => {

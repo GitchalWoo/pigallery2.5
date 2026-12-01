@@ -1,6 +1,6 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {formatDate} from '@angular/common';
-import {BehaviorSubject} from 'rxjs';
+import {signal} from '@angular/core';
 import {provideIcons} from '@ng-icons/core';
 import {ionChevronExpandOutline, ionFolderOutline, ionPeopleOutline, ionStar, ionStarOutline} from '@ng-icons/ionicons';
 
@@ -17,8 +17,8 @@ import {ScrollRestorationService} from '../../../../model/scroll-restoration.ser
 const appIcons = {ionChevronExpandOutline, ionFolderOutline, ionPeopleOutline, ionStar, ionStarOutline};
 
 class MockGallerySortingService {
-  readonly sorting = new BehaviorSubject({method: SortByTypes.Date, ascending: false});
-  readonly grouping = new BehaviorSubject({method: GroupByTypes.NoGrouping, ascending: true});
+  readonly sorting = signal({method: SortByTypes.Date, ascending: false});
+  readonly grouping = signal({method: GroupByTypes.NoGrouping, ascending: true});
   // the real labels are tested with the sorting service
   scrollLabelFn: ScrollLabelFn | null = {
     order: SortByTypes.Date,

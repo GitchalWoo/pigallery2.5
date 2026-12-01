@@ -1,4 +1,4 @@
-import {Component, ElementRef, HostListener, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, ElementRef, HostListener, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Router, RouterLink} from '@angular/router';
 import {DomSanitizer} from '@angular/platform-browser';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
@@ -9,15 +9,12 @@ import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
 import {GroupByTypes, type GroupingMethod, SortByDirectionalTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
 import {Config} from '../../../../../common/config/public/Config';
 import {type SearchQueryDTO, SearchQueryTypes, type TextSearch, TextSearchQueryMatchTypes,} from '../../../../../common/entities/SearchQueryDTO';
-import {Observable} from 'rxjs';
-import {map} from 'rxjs/operators';
 import {GallerySortingService} from './sorting.service';
 import {PageHelper} from '../../../model/page.helper';
 import {BsDropdownDirective, BsDropdownMenuDirective, BsDropdownToggleDirective} from 'ngx-bootstrap/dropdown';
 import {FilterService} from '../filter/filter.service';
-import {ContentLoaderService, type DirectoryContent} from '../contentLoader.service';
+import {ContentLoaderService} from '../contentLoader.service';
 import {GalleryNavigatorService} from './navigator.service';
-import { AsyncPipe } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {SortingMethodIconComponent} from '../../utils/sorting-method-icon/sorting-method-icon.component';
 import {GridSizeMenuComponent} from '../../utils/grid-size-menu/grid-size-menu.component';
@@ -40,7 +37,6 @@ import {type ContentWrapperWithError} from '../../../../../common/entities/Conte
     BsDropdownMenuDirective,
     GridSizeMenuComponent,
     GalleryFilterComponent,
-    AsyncPipe,
     StringifySortingMethod,
     StringifySearchQuery,
 ]
@@ -51,17 +47,20 @@ export class GalleryNavigatorComponent {
   public readonly config = Config;
   // DefaultSorting = Config.Gallery.defaultPhotoSortingMethod;
   public readonly SearchQueryTypes = SearchQueryTypes;
-  public wrappedContent: Observable<ContentWrapperWithError>;
-  public directoryContent: Observable<DirectoryContent | null | undefined>;
-  public routes: Observable<NavigatorPath[]>;
+  // the breadcrumb of the folder (or of an exact folder search)
+  public readonly routes = computed((): NavigatorPath[] => this.getRoutes(this.contentLoaderService.content()));
+  // the parent folder that alt + up opens
+  private readonly parentPath = computed((): string | null => {
+    const routes = this.routes();
+    return routes.length >= 2 ? routes[routes.length - 2].route : null;
+  });
   public showFilters = false;
-  @ViewChild('dropdown', {static: true}) dropdown!: BsDropdownDirective;
-  @ViewChild('navigator', {read: ElementRef}) navigatorElement!: ElementRef<HTMLInputElement>;
-  @ViewChild('sortingMenu', {read: ElementRef}) sortingMenu!: ElementRef<HTMLElement>;
+  private readonly dropdown = viewChild.required<BsDropdownDirective>('dropdown');
+  readonly navigatorElement = viewChild('navigator', {read: ElementRef<HTMLElement>});
+  private readonly sortingMenu = viewChild('sortingMenu', {read: ElementRef<HTMLElement>});
   public groupingFollowSorting = true; // if grouping should be set after sorting automatically
   protected readonly GroupByTypes = GroupByTypes;
   private readonly RootFolderName: string;
-  private parentPath: string | null = null;
   private lastScroll = {
     any: 0,
     up: 0,
@@ -82,97 +81,89 @@ export class GalleryNavigatorComponent {
     // can't group by random
     this.groupingByTypes = Utils.enumToArray(GroupByTypes);
     this.RootFolderName = $localize`Home`;
-    this.wrappedContent = this.contentLoaderService.content;
-    this.directoryContent = this.wrappedContent.pipe(
-      map((c) => (c.directory ? c.directory : c.searchResult))
-    );
-    this.routes = this.contentLoaderService.content.pipe(
-      map((c) => {
-        this.parentPath = null;
-        if (!c?.directory && !this.isExactDirectorySearch(c)) {
-          return [];
-        }
+  }
 
-        let path: string;
-        let name: string;
-        if (c?.directory) {
-          path = c.directory.path;
-          name = c.directory.name;
-        } else {
-          // Handle exact directory search
-          const searchQuery = c.searchResult!.searchQuery as TextSearch; // isExactDirectorySearch() checked it
-          path = searchQuery.value.replace(/^\.\//, ''); // Remove leading ./ if present
-          const lastSlashIndex = path.lastIndexOf('/');
-          if (lastSlashIndex !== -1) {
-            name = path.substring(lastSlashIndex + 1);
-            path = path.substring(0, lastSlashIndex);
-          } else {
-            name = path;
-            path = '';
-          }
-        }
+  private getRoutes(c: ContentWrapperWithError): NavigatorPath[] {
+    if (!c?.directory && !this.isExactDirectorySearch(c)) {
+      return [];
+    }
 
-        path = path.replace(new RegExp('\\\\', 'g'), '/');
-        const dirs = path.split('/');
-        dirs.push(name);
+    let path: string;
+    let name: string;
+    if (c?.directory) {
+      path = c.directory.path;
+      name = c.directory.name;
+    } else {
+      // Handle exact directory search
+      const searchQuery = c.searchResult!.searchQuery as TextSearch; // isExactDirectorySearch() checked it
+      path = searchQuery.value.replace(/^\.\//, ''); // Remove leading ./ if present
+      const lastSlashIndex = path.lastIndexOf('/');
+      if (lastSlashIndex !== -1) {
+        name = path.substring(lastSlashIndex + 1);
+        path = path.substring(0, lastSlashIndex);
+      } else {
+        name = path;
+        path = '';
+      }
+    }
 
-        // removing empty strings
-        for (let i = 0; i < dirs.length; i++) {
-          if (!dirs[i] || 0 === dirs[i].length || '.' === dirs[i]) {
-            dirs.splice(i, 1);
-            i--;
-          }
-        }
+    path = path.replace(new RegExp('\\\\', 'g'), '/');
+    const dirs = path.split('/');
+    dirs.push(name);
 
-        const user = this.authService.user();
-        const arr: NavigatorPath[] = [];
-        const parents = c.directory?.availableParents;
-        const canOpenParent = (index: number): boolean =>
-          Array.isArray(parents) ? parents[index] === true : (user?.role ?? 0) > UserRoles.LimitedGuest;
+    // removing empty strings
+    for (let i = 0; i < dirs.length; i++) {
+      if (!dirs[i] || 0 === dirs[i].length || '.' === dirs[i]) {
+        dirs.splice(i, 1);
+        i--;
+      }
+    }
 
-        // create root link
-        if (dirs.length === 0) {
-          arr.push({name: this.RootFolderName, route: null});
-        } else {
-          arr.push({
-            name: this.RootFolderName,
-            // the folder is one URL segment: '/' would be encoded to /gallery/%2F
-            route: canOpenParent(0) ? '' : null,
-          });
-        }
+    const user = this.authService.user();
+    const arr: NavigatorPath[] = [];
+    const parents = c.directory?.availableParents;
+    const canOpenParent = (index: number): boolean =>
+      Array.isArray(parents) ? parents[index] === true : (user?.role ?? 0) > UserRoles.LimitedGuest;
 
-        // create rest navigation
-        dirs.forEach((name, index) => {
-          const route = dirs.slice(0, index + 1).join('/');
-          if (dirs.length - 1 === index) {
-            arr.push({name, route: null});
-          } else {
-            arr.push({
-              name,
-              route: canOpenParent(index + 1) ? route : null,
-            });
+    // create root link
+    if (dirs.length === 0) {
+      arr.push({name: this.RootFolderName, route: null});
+    } else {
+      arr.push({
+        name: this.RootFolderName,
+        // the folder is one URL segment: '/' would be encoded to /gallery/%2F
+        route: canOpenParent(0) ? '' : null,
+      });
+    }
 
-          }
+    // create rest navigation
+    dirs.forEach((name, index) => {
+      const route = dirs.slice(0, index + 1).join('/');
+      if (dirs.length - 1 === index) {
+        arr.push({name, route: null});
+      } else {
+        arr.push({
+          name,
+          route: canOpenParent(index + 1) ? route : null,
         });
 
-        // parent directory has a shortcut to navigate to
-        if (arr.length >= 2 && arr[arr.length - 2].route !== null) {
-          this.parentPath = arr[arr.length - 2].route;
-          arr[arr.length - 2].title = $localize`key: alt + up`;
-        }
-        return arr;
+      }
+    });
 
-      })
-    );
+    // parent directory has a shortcut to navigate to
+    if (arr.length >= 2 && arr[arr.length - 2].route !== null) {
+      arr[arr.length - 2].title = $localize`key: alt + up`;
+    }
+    return arr;
   }
 
   get isDirectory(): boolean {
-    const content = this.contentLoaderService.content.value;
+    const content = this.contentLoaderService.content();
     return !!content?.directory || this.isExactDirectorySearch(content);
   }
 
   get isSearch(): boolean {
-    const content = this.contentLoaderService.content.value;
+    const content = this.contentLoaderService.content();
     return !!content?.searchResult && !this.isExactDirectorySearch(content);
   }
 
@@ -186,7 +177,7 @@ export class GalleryNavigatorComponent {
   }
 
   get ItemCount(): number {
-    const c = this.contentLoaderService.content.value;
+    const c = this.contentLoaderService.content();
     return c?.directory
       ? c?.directory.cache?.mediaCount ?? 0
       : c?.searchResult
@@ -196,7 +187,7 @@ export class GalleryNavigatorComponent {
 
   isDefaultSortingAndGrouping(): boolean {
     return this.sortingService.isDefaultSortingAndGrouping(
-      this.contentLoaderService.content.value
+      this.contentLoaderService.content()
     );
   }
 
@@ -218,7 +209,7 @@ export class GalleryNavigatorComponent {
    * The menu is created again on every open, so the shift that is already applied is read from the element itself.
    */
   fitSortingMenu(): void {
-    const menu = this.sortingMenu?.nativeElement;
+    const menu = this.sortingMenu()?.nativeElement;
     if (!menu) {
       return;
     }
@@ -238,7 +229,7 @@ export class GalleryNavigatorComponent {
   }
 
   setSortingBy(sorting: number): void {
-    const s = {method: sorting, ascending: this.sortingService.sorting.value.ascending};
+    const s = {method: sorting, ascending: this.sortingService.sorting().ascending};
     // random does not have a direction
     if (!this.isDirectionalSort(sorting)) {
       s.ascending = null;
@@ -250,7 +241,7 @@ export class GalleryNavigatorComponent {
     // you cannot group by random
     if (!this.isDirectionalSort(sorting) ||
       // if grouping is disabled, do not update it
-      this.sortingService.grouping.value.method === GroupByTypes.NoGrouping || !this.groupingFollowSorting
+      this.sortingService.grouping().method === GroupByTypes.NoGrouping || !this.groupingFollowSorting
     ) {
       return;
     }
@@ -260,24 +251,24 @@ export class GalleryNavigatorComponent {
   }
 
   setSortingAscending(asc: boolean) {
-    const s = {method: this.sortingService.sorting.value.method, ascending: asc};
+    const s = {method: this.sortingService.sorting().method, ascending: asc};
     this.sortingService.setSorting(s);
 
     // if grouping is disabled, do not update it
-    if (this.sortingService.grouping.value.method == GroupByTypes.NoGrouping || !this.groupingFollowSorting) {
+    if (this.sortingService.grouping().method == GroupByTypes.NoGrouping || !this.groupingFollowSorting) {
       return;
     }
     this.sortingService.setGrouping(s as GroupingMethod);
   }
 
   setGroupingBy(grouping: number): void {
-    const s = {method: grouping, ascending: this.sortingService.grouping.value.ascending};
+    const s = {method: grouping, ascending: this.sortingService.grouping().ascending};
     this.sortingService.setGrouping(s);
     this.scheduleFitSortingMenu();
   }
 
   setGroupingAscending(asc: boolean) {
-    const s = {method: this.sortingService.grouping.value.method, ascending: asc};
+    const s = {method: this.sortingService.grouping().method, ascending: asc};
     this.sortingService.setGrouping(s);
   }
 
@@ -286,7 +277,7 @@ export class GalleryNavigatorComponent {
     if (this.authService.preventDownload) {
       return null;
     }
-    const c = this.contentLoaderService.content.value;
+    const c = this.contentLoaderService.content();
     if (!c) {
       return null;
     }
@@ -316,7 +307,7 @@ export class GalleryNavigatorComponent {
   }
 
   getDirectoryFlattenSearchQuery(): string | null {
-    const c = this.contentLoaderService.content.value;
+    const c = this.contentLoaderService.content();
     if (!c.directory) {
       return null;
     }
@@ -329,10 +320,11 @@ export class GalleryNavigatorComponent {
 
 
   navigateToParentDirectory() {
-    if (this.parentPath === null) {
+    const parentPath = this.parentPath();
+    if (parentPath === null) {
       return;
     }
-    this.router.navigate(['/gallery', this.parentPath],
+    this.router.navigate(['/gallery', parentPath],
       {queryParams: this.queryService.getParams()})
       .catch(console.error);
   }
@@ -356,7 +348,7 @@ export class GalleryNavigatorComponent {
       //hide delay
       if (this.lastScroll.up < scrollPosition - window.innerHeight * Config.Gallery.NavBar.NavbarHideDelay) {
         this.showFilters = false;
-        this.dropdown.hide();
+        this.dropdown().hide();
       }
       this.lastScroll.down = scrollPosition;
     } else if (this.lastScroll.any > scrollPosition) {

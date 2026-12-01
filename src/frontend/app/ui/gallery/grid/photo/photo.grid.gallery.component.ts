@@ -1,4 +1,4 @@
-import {Component, ElementRef, type OnDestroy, type OnInit, type AfterViewInit, ViewChild, ChangeDetectionStrategy, ChangeDetectorRef, computed, inject, input} from '@angular/core';
+import {Component, ElementRef, type OnDestroy, type OnInit, type AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, computed, inject, input, signal, viewChild} from '@angular/core';
 import {type Dimension, type IRenderable} from '../../../../model/IRenderable';
 import {GridMedia} from '../GridMedia';
 import {type Params, RouterLink} from '@angular/router';
@@ -49,8 +49,8 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
   readonly extraQueryParams = input<Params | ((media: MediaDTO) => Params)>({});
   fadeIn = false;
 
-  @ViewChild('img', {static: false}) imageRef!: ElementRef;
-  @ViewChild('photoContainer', {static: true}) container!: ElementRef;
+  readonly imageRef = viewChild<ElementRef<HTMLImageElement>>('img');
+  readonly container = viewChild<ElementRef<HTMLElement>>('photoContainer');
 
   readonly lightboxLink = computed(() => {
     const media = this.gridMedia().media;
@@ -73,7 +73,8 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
 
   thumbnail!: Thumbnail; // set by ngOnInit()
   keywords: { value: string; type: SearchQueryTypes }[] | null = null;
-  infoBarVisible = false;
+  // the caption: shown on hover and focus, hidden by a timer
+  readonly infoBarVisible = signal(false);
   animationTimer: number | null = null;
 
   readonly SearchQueryTypes: typeof SearchQueryTypes = SearchQueryTypes;
@@ -250,7 +251,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
   }
 
   ngAfterViewInit(): void {
-    const img = this.imageRef?.nativeElement;
+    const img = this.imageRef()?.nativeElement;
     if (img?.complete && img.naturalWidth > 0) {
       this.requestedSrc = this.thumbnail?.Src ?? img.src;
       this.imageError = false;
@@ -269,7 +270,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
   }
 
   onImageLoad(): void {
-    const img = this.imageRef?.nativeElement;
+    const img = this.imageRef()?.nativeElement;
     if (!img) {
       return;
     }
@@ -282,7 +283,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
       if (this.destroyed) {
         return false;
       }
-      if (this.imageRef?.nativeElement !== targetImg) {
+      if (this.imageRef()?.nativeElement !== targetImg) {
         return false;
       }
       if (this.loadVersion !== version) {
@@ -334,7 +335,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
   }
 
   isInView(): boolean {
-    const el = this.container?.nativeElement;
+    const el = this.container()?.nativeElement;
     if (!el || typeof el.getBoundingClientRect !== 'function') {
       return false;
     }
@@ -410,7 +411,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
   }
 
   mouseOver(): void {
-    this.infoBarVisible = true;
+    this.infoBarVisible.set(true);
     if (this.animationTimer != null) {
       clearTimeout(this.animationTimer);
       this.animationTimer = null;
@@ -423,7 +424,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
     }
     this.animationTimer = window.setTimeout((): void => {
       this.animationTimer = null;
-      this.infoBarVisible = false;
+      this.infoBarVisible.set(false);
     }, 500);
   }
 
@@ -444,7 +445,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
 
   public getDimension(): Dimension {
     let rect: DOMRect | null = null;
-    const img = this.imageRef?.nativeElement;
+    const img = this.imageRef()?.nativeElement;
     if (img && typeof img.getBoundingClientRect === 'function') {
       const imgRect = img.getBoundingClientRect();
       if (imgRect.width > 0 && imgRect.height > 0) {
@@ -452,7 +453,7 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, AfterViewInit
       }
     }
     if (!rect) {
-      const container = this.container?.nativeElement;
+      const container = this.container()?.nativeElement;
       if (container && typeof container.getBoundingClientRect === 'function') {
         const containerRect = container.getBoundingClientRect();
         if (containerRect.width > 0 && containerRect.height > 0) {

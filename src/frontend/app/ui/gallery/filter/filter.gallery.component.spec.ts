@@ -1,5 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {BehaviorSubject} from 'rxjs';
+import {signal} from '@angular/core';
 import {provideIcons} from '@ng-icons/core';
 import {ionFlagOutline} from '@ng-icons/ionicons';
 import {GalleryFilterComponent} from './filter.gallery.component';
@@ -22,12 +22,15 @@ describe('GalleryFilterComponent - filter options', () => {
     onFilterChange = vi.fn();
     const filterService = {
       AVAILABLE_FILTERS: [filter],
-      statistic: [] as unknown[],
-      activeFilters: new BehaviorSubject({
-        filtersVisible: true,
-        areFiltersActive: false,
-        dateFilter: {minDate: 0, maxDate: 100, minFilter: Number.MIN_VALUE, maxFilter: Number.MAX_VALUE},
-        selectedFilters: [{filter, options}],
+      statistic: signal([] as unknown[]),
+      filteredContent: signal({
+        content: null,
+        filters: {
+          filtersVisible: true,
+          areFiltersActive: false,
+          dateFilter: {minDate: 0, maxDate: 100, minFilter: Number.MIN_VALUE, maxFilter: Number.MAX_VALUE},
+          selectedFilters: [{filter, options}],
+        },
       }),
       onFilterChange,
       setShowingFilters: vi.fn(),

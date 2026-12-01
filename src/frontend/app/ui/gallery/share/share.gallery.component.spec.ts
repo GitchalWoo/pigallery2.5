@@ -1,4 +1,5 @@
-import {BehaviorSubject} from 'rxjs';
+import {signal} from '@angular/core';
+import {TestBed} from '@angular/core/testing';
 import {SearchQueryTypes, TextSearchQueryMatchTypes} from '../../../../../common/entities/SearchQueryDTO';
 import {GalleryShareComponent} from './share.gallery.component';
 
@@ -7,9 +8,14 @@ describe('GalleryShareComponent folder sharing', () => {
     const exact = {type: SearchQueryTypes.directory, value: 'family', matchType: TextSearchQueryMatchTypes.exact_match};
     const recursive = {...exact, value: 'family/*', matchType: TextSearchQueryMatchTypes.globMatch};
     const share = {id: 1, sharingKey: 'exact', directoryQuery: exact};
-    const content = new BehaviorSubject({
+    const content = signal<unknown>({
       directory: {path: '', name: 'family', cache: {mediaCount: 2, recursiveMediaCount: 6}}
     });
+    // the component follows the content in an effect: TestBed.tick() runs it
+    const setContent = (value: unknown): void => {
+      content.set(value);
+      TestBed.tick();
+    };
     const service = {
       getSharingListForQuery: vi.fn().mockResolvedValue([share]),
       getUrl: vi.fn().mockReturnValue('https://example.test/share/exact'),
@@ -19,11 +25,11 @@ describe('GalleryShareComponent folder sharing', () => {
     };
     const clipboard = {copy: vi.fn().mockResolvedValue(true), isSupported: true};
     const notification = {success: vi.fn()};
-    const component = new GalleryShareComponent(
+    const component = TestBed.runInInjectionContext(() => new GalleryShareComponent(
       service as any, {content} as any, notification as any, null!, null!, clipboard as any
-    );
-    component.ngOnInit();
-    return {component, service, clipboard, notification, exact, recursive, content};
+    ));
+    TestBed.tick();
+    return {component, service, clipboard, notification, exact, recursive, setContent};
   };
 
   it('creates exact folder shares by default, lists both variants, and updates the scope', async () => {
@@ -32,7 +38,7 @@ describe('GalleryShareComponent folder sharing', () => {
     await component.get();
     expect(service.createSharingByDirectory).toHaveBeenCalledWith(exact, null, expect.any(Number), 'family', false);
     expect(service.getSharingListForQuery.mock.calls.slice(0, 2)).toEqual([[exact], [recursive]]);
-    expect(component.activeShares).toHaveLength(1);
+    expect(component.activeShares()).toHaveLength(1);
 
     component.input.recursive = true;
     component.input.preventDownload = true;
@@ -44,8 +50,8 @@ describe('GalleryShareComponent folder sharing', () => {
   });
 
   it('shares the gallery root and copies the supplied link', async () => {
-    const {component, service, clipboard, notification, content} = setup();
-    content.next({directory: {path: '/', name: '.', cache: {mediaCount: 2, recursiveMediaCount: 6}}});
+    const {component, service, clipboard, notification, setContent} = setup();
+    setContent({directory: {path: '/', name: '.', cache: {mediaCount: 2, recursiveMediaCount: 6}}});
     await component.get();
     expect(service.createSharingByDirectory).toHaveBeenCalledWith(
       expect.objectContaining({value: '/', matchType: TextSearchQueryMatchTypes.exact_match}), null, expect.any(Number), '/', false);
@@ -56,9 +62,9 @@ describe('GalleryShareComponent folder sharing', () => {
   });
 
   it('keeps search-result shares scoped to their search', async () => {
-    const {component, service, content} = setup();
+    const {component, service, setContent} = setup();
     const searchQuery = {type: SearchQueryTypes.any_text, value: 'picnic'};
-    content.next({searchResult: {searchQuery}} as any);
+    setContent({searchResult: {searchQuery}} as any);
     component.input.preventDownload = true;
     await component.get();
     expect(service.createSharingByQuery).toHaveBeenCalledWith(searchQuery, null, expect.any(Number), undefined, undefined, true);
@@ -67,8 +73,8 @@ describe('GalleryShareComponent folder sharing', () => {
   });
 
   it.each(['family*', 'family?'])('keeps sharing exact when the path contains a glob character (%s)', async name => {
-    const {component, service, content} = setup();
-    content.next({directory: {path: 'family', name, cache: {mediaCount: 2, recursiveMediaCount: 6}}});
+    const {component, service, setContent} = setup();
+    setContent({directory: {path: 'family', name, cache: {mediaCount: 2, recursiveMediaCount: 6}}});
     component.input.recursive = true;
     expect(component.canShareSubfolders).toBe(false);
     expect(component.sharedMediaCount).toBe(2);
