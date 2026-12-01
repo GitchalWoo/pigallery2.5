@@ -69,7 +69,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S1b | Test and lint tooling catch-up (done, #90) | M | S1a | — |
 | S2 | Node 26 everywhere (done, #91) | S–M | S1a, S1b | Docker images |
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` (done, #92) | M | — | Cookie handling |
-| S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors (in progress: S4a-1 (#93), S4a-2 (#94), S4a-3 (#95) and S4a-4 (#S4A4) done) | L | S3 | — |
+| S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors (in progress: S4a-1 (#93), S4a-2 (#94), S4a-3 (#95) and S4a-4 (#96) done) | L | S3 | — |
 | S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
@@ -274,7 +274,7 @@ Split into five PRs (impact report approved 2026-12-01), each passing its exit r
 | S4a-1 | `11aee6f0` (E1) | Zoneless test harness (phase 0); `AuthenticationService.user`, `ShareService`, `NotificationService` state as signals; functional interceptors; app shell, frame, login, share login, language menu, loading bar | #93 |
 | S4a-2 | `874c5152` (E2), gallery hunks of `516486d8`/`ed93fc37` (E5) | Gallery content pipeline, thumbnails (phase 1), grid, navigator, filter, share dialog, Timeline | #94 |
 | S4a-3 | `28994f9b` (E3), specs of `2cacf685` (E5) | Settings and admin | #95 |
-| S4a-4 | `6a4b1df0` (E4), rest of `516486d8`/`ed93fc37` (E5) | Theme, version, albums, duplicates, faces, map, search, pickers, the small icon and empty-state components; `CssUrlPipe` replaces three `bypassSecurityTrustStyle` calls | #S4A4 |
+| S4a-4 | `6a4b1df0` (E4), rest of `516486d8`/`ed93fc37` (E5) | Theme, version, albums, duplicates, faces, map, search, pickers, the small icon and empty-state components; `CssUrlPipe` replaces three `bypassSecurityTrustStyle` calls | #96 |
 | S4a-5 | rest of `7286b06f` (E8) | Lightbox controls, media, info panel and gesture directive (the last decorators). The `LightboxGrid` interface itself is already in the fork (`38a16cd8`). | — |
 
 - S4a-2: the content pipeline (`ContentLoaderService.content`, `FilterService.filteredContent`, `GallerySortingService.sorting`/`grouping`, `ContentService.sortedFilteredContent`, `GalleryNavigatorService.girdSize`) is signals; the per-folder sorting and grid size are `linkedSignal`s of the loaded content, the blog markdowns a `resource`. Thumbnail state (`ThumbnailBase` `Available`, `Src`, `Error`, `Loading`) is signals, so photo, folder, album, face and duplicate tiles render a generated or failed thumbnail without a notification; the state is complete before `OnLoad` runs. Auto-polling stays an RxJS stream (`toObservable`). E5's gallery hunks (pure pipes and `computed` lookups instead of template method calls) only help OnPush, so they were not taken.
