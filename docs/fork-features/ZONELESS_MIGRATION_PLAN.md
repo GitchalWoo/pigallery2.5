@@ -87,7 +87,9 @@ ngx-bootstrap root view, which `markForCheck()` of the settings entry does not r
 Back and Forward (a route change without an event), and the share dialog (it updated only through
 incidental notifications). The full Cypress suite found two more: the Timeline page stayed empty (its
 template reads the store's plain state; it now marks itself for check on each store change), and an
-ngx-leaflet resize timer that throws after its map is destroyed, an error Zone.js used to swallow. Two findings shaped that audit: a zoneless tick is always targeted, so a
+ngx-leaflet resize timer that throws after its map is destroyed, an error Zone.js used to swallow. The review of the PR
+found that the map lightbox's own close timer did the same, and that a late 401 of a request sent before the
+login could send a signed-in user back to the login page (`SessionEpoch` now marks such errors stale). Two findings shaped that audit: a zoneless tick is always targeted, so a
 signal refreshes only the views that read it, while `markForCheck()` or a template event refreshes the
 marked view's ancestors and their `Eager` descendants; and a navigation does not notify Angular by
 itself (the router's pending task does not schedule a render), so state a Back/Forward navigation
