@@ -1,5 +1,4 @@
-import {Injectable} from '@angular/core';
-import {BehaviorSubject, first} from 'rxjs';
+import {Injectable, signal} from '@angular/core';
 import {NetworkService} from '../../model/network/network.service';
 
 import {WebConfig} from '../../../../common/config/private/WebConfig';
@@ -20,37 +19,38 @@ export enum ConfigStyle {
 
 @Injectable()
 export class SettingsService {
-  public configPriority = ConfigPriority.basic;
-  public configStyle = ConfigStyle.full;
-  public settings: BehaviorSubject<IWebConfigClassPrivate<TAGS> & WebConfig>;
+  public readonly configPriority = signal<ConfigPriority>(ConfigPriority.basic);
+  public readonly configStyle = signal<ConfigStyle>(ConfigStyle.full);
+  /**
+   * Replaced on every load. The settings forms edit the object inside it in place,
+   * which does not notify readers of the signal.
+   */
+  public readonly settings = signal<IWebConfigClassPrivate<TAGS> & WebConfig>(
+    WebConfigClassBuilder.attachPrivateInterface(new WebConfig()));
   private fetchingSettings = false;
-  public statistic: BehaviorSubject<StatisticDTO | null>;
+  public readonly statistic = signal<StatisticDTO | null>(null);
 
   constructor(private networkService: NetworkService,
               private jobsService: ScheduledJobsService) {
-    this.statistic = new BehaviorSubject<StatisticDTO | null>(null);
-    this.settings = new BehaviorSubject<IWebConfigClassPrivate<TAGS> & WebConfig>(WebConfigClassBuilder.attachPrivateInterface(new WebConfig()));
     this.getSettings().catch(console.error);
 
     const configPriority = CookieHelper.get(CookieNames.configPriority);
     if (configPriority !== null) {
-      this.configPriority = parseInt(configPriority);
+      this.configPriority.set(parseInt(configPriority));
     }
     const configStyle = CookieHelper.get(CookieNames.configStyle);
     if (configStyle !== null) {
-      this.configStyle = parseInt(configStyle);
+      this.configStyle.set(parseInt(configStyle));
     }
 
 
-    this.settings.pipe(first()).subscribe(() => {
-      this.loadStatistic();
-    });
+    this.loadStatistic().catch(console.error);
     this.jobsService.onJobFinish.subscribe((jobName: string) => {
       if (
           jobName === DefaultsJobs[DefaultsJobs.Indexing] ||
           jobName === DefaultsJobs[DefaultsJobs['Gallery Reset']]
       ) {
-        this.loadStatistic();
+        this.loadStatistic().catch(console.error);
       }
     });
 
@@ -66,7 +66,7 @@ export class SettingsService {
       wcg.load(
           await this.networkService.getJson<Promise<WebConfig>>('/settings')
       );
-      this.settings.next(wcg);
+      this.settings.set(wcg);
     } catch (e) {
       console.error(e);
     }
@@ -80,13 +80,13 @@ export class SettingsService {
 
   configSetupChanged(): void {
     // save it for some years
-    CookieHelper.set(CookieNames.configPriority, this.configPriority.toString(), 365 * 50);
+    CookieHelper.set(CookieNames.configPriority, this.configPriority().toString(), 365 * 50);
     // save it for some years
-    CookieHelper.set(CookieNames.configStyle, this.configStyle.toString(), 365 * 50);
+    CookieHelper.set(CookieNames.configStyle, this.configStyle().toString(), 365 * 50);
   }
 
   async loadStatistic(): Promise<void> {
-    this.statistic.next(
+    this.statistic.set(
         await this.networkService.getJson<StatisticDTO>('/admin/statistic')
     );
   }

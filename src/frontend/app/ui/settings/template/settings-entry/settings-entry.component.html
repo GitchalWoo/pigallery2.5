@@ -6,7 +6,7 @@
 
 @if (state) {
   <div class="mb-1 row"
-    [class.mb-3]="settingsService.configStyle === ConfigStyle.full"
+    [class.mb-3]="settingsService.configStyle() === ConfigStyle.full"
     [class.changed-settings]="changed"
     [class.docker-warning]="dockerWarning"
     [hidden]="shouldHide">
@@ -680,7 +680,7 @@
           {{ message }}
         </small>
       }
-      @if (settingsService.configStyle === ConfigStyle.full) {
+      @if (settingsService.configStyle() === ConfigStyle.full) {
         <small class="form-text text-muted">
           @if (experimental) {
             <ng-icon name="ionWarningOutline"></ng-icon>

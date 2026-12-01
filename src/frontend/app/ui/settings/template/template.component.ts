@@ -1,4 +1,4 @@
-import {Component, Input, type OnChanges, type OnDestroy, type OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, input, type OnDestroy, type OnInit, signal, untracked, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {NavigationService} from '../../../model/navigation.service';
 import {NotificationService} from '../../../model/notification.service';
@@ -7,17 +7,17 @@ import {WebConfig} from '../../../../../common/config/private/WebConfig';
 import {type JobProgressDTO} from '../../../../../common/entities/job/JobProgressDTO';
 import {JobDTOUtils} from '../../../../../common/entities/job/JobDTO';
 import {ScheduledJobsService} from '../scheduled-jobs.service';
-import {FormsModule, UntypedFormControl} from '@angular/forms';
+import {FormsModule, NgForm} from '@angular/forms';
 import {Subscription} from 'rxjs';
-import {type IWebConfigClassPrivate} from 'typeconfig/src/decorators/class/IWebConfigClass';
 import {ConfigPriority, type TAGS} from '../../../../../common/config/public/ClientConfig';
+import {type IWebConfigClassPrivate} from 'typeconfig/src/decorators/class/IWebConfigClass';
 import {Utils} from '../../../../../common/Utils';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {WebConfigClassBuilder} from 'typeconfig/web';
 import {type ISettingsComponent} from './ISettingsComponent';
 import {CustomSettingsEntries} from './CustomSettingsEntries';
 import {NgIconComponent} from '@ng-icons/core';
-import { AsyncPipe, NgTemplateOutlet } from '@angular/common';
+import {NgTemplateOutlet} from '@angular/common';
 import {SettingsEntryComponent} from './settings-entry/settings-entry.component';
 import {JobButtonComponent} from '../workflow/button/job-button.settings.component';
 import {JobProgressComponent} from '../workflow/progress/job-progress.settings.component';
@@ -34,27 +34,51 @@ type ConfigState = RecursiveState & {value: StatefulConfig};
   templateUrl: './template.component.html',
   styleUrls: ['./template.component.css'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, NgIconComponent, NgTemplateOutlet, SettingsEntryComponent, JobButtonComponent, JobProgressComponent, AsyncPipe]
+  imports: [FormsModule, NgIconComponent, NgTemplateOutlet, SettingsEntryComponent, JobButtonComponent, JobProgressComponent]
 })
-export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISettingsComponent {
+export class TemplateComponent implements OnInit, OnDestroy, ISettingsComponent {
 
-  public icon?: string;
-  @Input() ConfigPath!: string;
-  nestedConfigs: { id: string, name?: string, visible: () => boolean, icon?: string }[] = [];
+  readonly ConfigPath = input<string>('');
 
-  @ViewChild('settingsForm', {static: true})
-  form!: UntypedFormControl;
+  readonly form = viewChild.required<NgForm>('settingsForm');
 
-
-  public inProgress = false;
-  public error: string | null = null;
-  public changed = false;
-  public states: ConfigState = {} as ConfigState;
+  public readonly inProgress = signal(false);
+  public readonly error = signal<string | null>(null);
+  public readonly changed = signal(false);
+  /**
+   * An instrumented clone of this card's part of the loaded settings.
+   * The form edits it in place; it is built again only when the settings are loaded again.
+   */
+  public readonly states = computed<ConfigState>(() => {
+    const settings = this.settingsService.settings().clone() as IWebConfigClassPrivate<TAGS> & WebConfig;
+    const configPath = this.ConfigPath();
+    const states = configPath ?
+      settings.__state[configPath] as ConfigState :
+      {value: settings as unknown as StatefulConfig, isConfigType: true, type: WebConfig} as ConfigState;
+    untracked(() => this.instrument(states, null));
+    return states;
+  });
+  public readonly icon = computed(() => this.states().tags?.uiIcon);
+  public readonly nestedConfigs = computed(() => {
+    const states = this.states();
+    const nested: { id: string, name?: string, visible: () => boolean, icon?: string }[] = [];
+    for (const key of this.getKeys(states)) {
+      const st = states.value.__state[key];
+      if (st.isConfigType && st.tags?.uiIcon) {
+        nested.push({
+          id: this.ConfigPath() + '.' + key,
+          name: st.tags?.name,
+          icon: st.tags?.uiIcon,
+          visible: () => !(st.shouldHide && st.shouldHide())
+        });
+      }
+    }
+    return nested;
+  });
   public readonly ConfigStyle = ConfigStyle;
-  protected name!: string; // set by ngOnChanges()
-  protected sliceFN?: (s: IWebConfigClassPrivate<TAGS> & WebConfig) => ConfigState;
+  protected readonly name = computed(() => this.states().tags?.name || this.ConfigPath());
   private subscription: Subscription | null = null;
-  private settingsSubscription: Subscription | null = null;
+  private changeCheck: number | undefined;
 
   constructor(
     protected authService: AuthenticationService,
@@ -67,50 +91,29 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
   }
 
   get Name(): string {
-    return this.changed ? this.name + '*' : this.name;
+    return this.changed() ? this.name() + '*' : this.name();
   }
 
   get Changed(): boolean {
-    return this.changed;
+    return this.changed();
   }
 
   get HasAvailableSettings(): boolean {
-    return !this.states?.shouldHide || !this.states?.shouldHide();
+    const states = this.states();
+    return !states.shouldHide || !states.shouldHide();
   }
 
-  getSaveTitle(isFormValid: boolean): string {
-    if (isFormValid) {
+  getSaveTitle(isFormInvalid: boolean): string {
+    if (isFormInvalid) {
       return $localize`Can't save: invalid form.`;
     }
-    if (!this.changed) {
+    if (!this.changed()) {
       return $localize`Can't save: not changed.`;
     }
-    if (this.inProgress) {
+    if (this.inProgress()) {
       return $localize`Can't save: saving in progress.`;
     }
     return $localize`Click to save.`;
-  }
-
-  ngOnChanges(): void {
-    if (!this.ConfigPath) {
-      this.setSliceFN(c => ({value: c as unknown as StatefulConfig, isConfigType: true, type: WebConfig}));
-    } else {
-      this.setSliceFN(c => c.__state[this.ConfigPath] as ConfigState);
-    }
-    this.name = this.states.tags?.name || this.ConfigPath;
-    this.nestedConfigs = [];
-    for (const key of this.getKeys(this.states)) {
-      if (this.states.value.__state[key].isConfigType &&
-        this.states?.value.__state[key].tags?.uiIcon) {
-        this.nestedConfigs.push({
-          id: this.ConfigPath + '.' + key,
-          name: this.states?.value.__state[key].tags?.name,
-          icon: this.states?.value.__state[key].tags?.uiIcon,
-          visible: () => !(this.states.value.__state[key].shouldHide && this.states.value.__state[key].shouldHide())
-        });
-      }
-    }
-
   }
 
   ngOnInit(): void {
@@ -126,7 +129,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
     this.jobsService.subscribeToProgress();
 
     // TODO: fix after this issue is fixed: https://github.com/angular/angular/issues/24818
-    this.subscription = this.form.valueChanges.subscribe(() => {
+    this.subscription = this.form().valueChanges!.subscribe(() => {
       this.onOptionChange();
     });
 
@@ -134,108 +137,92 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
   }
 
   ngOnDestroy(): void {
+    window.clearTimeout(this.changeCheck);
     if (this.subscription != null) {
       this.jobsService.unsubscribeFromProgress();
       this.subscription.unsubscribe();
     }
-    if (this.settingsSubscription != null) {
-      this.settingsSubscription.unsubscribe();
-    }
   }
 
-  setSliceFN(sliceFN?: (s: IWebConfigClassPrivate<TAGS> & WebConfig) => ConfigState) {
-    if (sliceFN) {
-      this.sliceFN = sliceFN;
-      this.settingsSubscription = this.settingsService.settings.subscribe(
-        this.onNewSettings
-      );
-    }
-  }
+  /** Adds the UI helpers (shouldHide, onChange, the original value) to every state of the tree. */
+  private instrument(st: RecursiveState, parent: RecursiveState | null): void {
+    const shouldHide = (state: RecursiveState) => {
+      return () => {
+        if (state.volatile) {
+          return true;
+        }
 
-  onNewSettings = (s: IWebConfigClassPrivate<TAGS> & WebConfig) => {
-    this.states = this.sliceFN!(s.clone()); // set by setSliceFN() before it subscribes
+        if (state.tags &&
+          ((state.tags.relevant && !state.tags.relevant(parent?.value))
+            || state.tags.secret)) {
+          return true;
+        }
 
-    const instrument = (st: RecursiveState, parent: RecursiveState | null) => {
-      const shouldHide = (state: RecursiveState) => {
-        return () => {
-          if (state.volatile) {
+        // if all sub elements are hidden, hide the parent too.
+        if (state.isConfigType) {
+          const children = (state.value as StatefulConfig)?.__state;
+          if (children && Object.values(children).every(child => child.shouldHide?.())) {
             return true;
           }
+        }
 
-          if (state.tags &&
-            ((state.tags.relevant && !state.tags.relevant(parent?.value))
-              || state.tags.secret)) {
-            return true;
-          }
+        const forcedVisibility = !((state.tags?.priority ?? ConfigPriority.basic) > this.settingsService.configPriority() ||
+          //if this value should not change in Docker, lets hide it
+          (this.settingsService.configPriority() === ConfigPriority.basic &&
+            state.tags?.dockerSensitive && this.settingsService.settings().Environment.isDocker));
 
-          // if all sub elements are hidden, hide the parent too.
-          if (state.isConfigType) {
-            const children = (state.value as StatefulConfig)?.__state;
-            if (children && Object.values(children).every(child => child.shouldHide?.())) {
-              return true;
-            }
-          }
+        if (state.isConfigArrayType) {
+          const values = state.value as StatefulConfig[] | undefined;
+          const defaults = state.default as Record<string, unknown>[] | undefined;
+          const list = values ?? [];
+          for (let i = 0; i < list.length; ++i) {
+            for (const k of Object.keys(list[i].__state)) {
+              if (!Utils.equalsFilter(
+                list[i]?.__state[k]?.value,
+                defaults?.[i]?.[k],
+                ['default', '__propPath', '__created', '__prototype', '__rootConfig'])) {
 
-          const forcedVisibility = !((state.tags?.priority ?? ConfigPriority.basic) > this.settingsService.configPriority ||
-            //if this value should not change in Docker, lets hide it
-            (this.settingsService.configPriority === ConfigPriority.basic &&
-              state.tags?.dockerSensitive && this.settingsService.settings.value.Environment.isDocker));
-
-          if (state.isConfigArrayType) {
-            const values = state.value as StatefulConfig[] | undefined;
-            const defaults = state.default as Record<string, unknown>[] | undefined;
-            const list = values ?? [];
-            for (let i = 0; i < list.length; ++i) {
-              for (const k of Object.keys(list[i].__state)) {
-                if (!Utils.equalsFilter(
-                  list[i]?.__state[k]?.value,
-                  defaults?.[i]?.[k],
-                  ['default', '__propPath', '__created', '__prototype', '__rootConfig'])) {
-
-                  return false;
-                }
+                return false;
               }
             }
-            return !forcedVisibility;
           }
+          return !forcedVisibility;
+        }
 
 
-          return (!forcedVisibility &&
-            Utils.equalsFilter(state.value, state.default,
-              ['__propPath', '__created', '__prototype', '__rootConfig']) &&
-            Utils.equalsFilter(state.original, state.default,
-              ['__propPath', '__created', '__prototype', '__rootConfig']));
-        };
+        return (!forcedVisibility &&
+          Utils.equalsFilter(state.value, state.default,
+            ['__propPath', '__created', '__prototype', '__rootConfig']) &&
+          Utils.equalsFilter(state.original, state.default,
+            ['__propPath', '__created', '__prototype', '__rootConfig']));
       };
-
-      st.shouldHide = shouldHide(st);
-      st.onChange = this.onOptionChange;
-      st.rootConfig = parent?.value as StatefulConfig | undefined;
-      if (typeof st.value !== 'undefined') {
-        st.original = Utils.clone(st.value);
-      }
-
-      if (st.isConfigType && st.value) {
-        const children = (st.value as StatefulConfig).__state;
-        for (const child of Object.values(children)) {
-          instrument(child, st);
-        }
-      }
-      if (st.isConfigArrayType && st.value) {
-        for (const entry of st.value as StatefulConfig[]) {
-          for (const child of Object.values(entry.__state)) {
-            instrument(child, st);
-          }
-        }
-      }
     };
 
-    instrument(this.states, null);
-    this.icon = this.states.tags?.uiIcon;
-  };
+    st.shouldHide = shouldHide(st);
+    st.onChange = this.onOptionChange;
+    st.rootConfig = parent?.value as StatefulConfig | undefined;
+    if (typeof st.value !== 'undefined') {
+      st.original = Utils.clone(st.value);
+    }
+
+    if (st.isConfigType && st.value) {
+      const children = (st.value as StatefulConfig).__state;
+      for (const child of Object.values(children)) {
+        this.instrument(child, st);
+      }
+    }
+    if (st.isConfigArrayType && st.value) {
+      for (const entry of st.value as StatefulConfig[]) {
+        for (const child of Object.values(entry.__state)) {
+          this.instrument(child, st);
+        }
+      }
+    }
+  }
 
   onOptionChange = () => {
-    setTimeout(() => {
+    window.clearTimeout(this.changeCheck);
+    this.changeCheck = window.setTimeout(() => {
       const settingsSame = (value: unknown): boolean => {
         if (!value || typeof value !== 'object') {
           return true;
@@ -252,7 +239,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
         return Object.values(state).every(settingsSame);
       };
 
-      this.changed = !settingsSame(this.states);
+      this.changed.set(!settingsSame(this.states()));
     }, 0);
   };
 
@@ -273,26 +260,26 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
   }
 
   public async save(): Promise<boolean> {
-    this.inProgress = true;
-    this.error = '';
+    this.inProgress.set(true);
+    this.error.set('');
     try {
-      const state = WebConfigClassBuilder.attachInterface(this.states.value).toJSON();
-      await this.settingsService.updateSettings(state, this.ConfigPath);
+      const state = WebConfigClassBuilder.attachInterface(this.states().value).toJSON();
+      await this.settingsService.updateSettings(state, this.ConfigPath());
       await this.getSettings();
       this.notification.success(
         this.Name + ' ' + $localize`settings saved`,
         $localize`Success`
       );
-      this.inProgress = false;
+      this.inProgress.set(false);
       return true;
     } catch (err) {
       console.error(err);
       if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message) {
-        this.error = err.message;
+        this.error.set(err.message);
       }
     }
 
-    this.inProgress = false;
+    this.inProgress.set(false);
     return false;
   }
 
@@ -329,7 +316,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
 
   getProgress(uiJob: { job: string, config?: Record<string, unknown> }): JobProgressDTO {
     const config = uiJob.config ?? this.jobsService.getDefaultConfig(uiJob.job) ?? {};
-    return this.jobsService.progress.value[JobDTOUtils.getHashName(uiJob.job, config)];
+    return this.jobsService.progress()[JobDTOUtils.getHashName(uiJob.job, config)];
   }
 
   protected isExtension(c: ConfigState): boolean {
@@ -340,7 +327,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
   protected async removeExtension(c: ConfigState): Promise<void> {
     const extensionPath = c.value.__state['path'].value as string;
     try {
-      this.inProgress = true;
+      this.inProgress.set(true);
       await this.extensionService.deleteExtension(extensionPath);
       await this.settingsService.getSettings();
       this.notification.success(
@@ -351,7 +338,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
       console.error(err);
       this.notification.error($localize`Failed to delete extension`, errorMessage(err));
     } finally {
-      this.inProgress = false;
+      this.inProgress.set(false);
     }
   }
 
@@ -359,7 +346,7 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
   protected async reloadExtension(c: ConfigState): Promise<void> {
     const extensionPath = c.value.__state['path'].value as string;
     try {
-      this.inProgress = true;
+      this.inProgress.set(true);
       await this.extensionService.reloadExtension(extensionPath);
       await this.settingsService.getSettings();
       this.notification.success(
@@ -370,12 +357,12 @@ export class TemplateComponent implements OnInit, OnChanges, OnDestroy, ISetting
       console.error(err);
       this.notification.error($localize`Failed to reload extension`, errorMessage(err));
     } finally {
-      this.inProgress = false;
+      this.inProgress.set(false);
     }
   }
 
   private async getSettings(): Promise<void> {
     await this.settingsService.getSettings();
-    this.changed = false;
+    this.changed.set(false);
   }
 }

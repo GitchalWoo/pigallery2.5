@@ -1,4 +1,4 @@
-import {Component, forwardRef, type OnDestroy, type OnInit, QueryList, ViewChildren, ChangeDetectionStrategy} from '@angular/core';
+import {Component, forwardRef, type OnDestroy, type OnInit, signal, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {ModalDirective} from 'ngx-bootstrap/modal';
 import {
   type AfterJobTrigger,
@@ -22,7 +22,7 @@ import { type ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, type Valid
 import {SortByTypes, type SortingMethod} from '../../../../../common/entities/SortingMethods';
 import {type MediaPickDTO} from '../../../../../common/entities/MediaPickDTO';
 import {SearchQueryTypes, type TextSearch} from '../../../../../common/entities/SearchQueryDTO';
-import { AsyncPipe, DatePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { PopoverDirective } from 'ngx-bootstrap/popover';
 import { NgIconComponent } from '@ng-icons/core';
 import { JobButtonComponent } from './button/job-button.settings.component';
@@ -60,7 +60,6 @@ import { JobProgressComponent } from './progress/job-progress.settings.component
     SortingMethodSettingsEntryComponent,
     JobProgressComponent,
     ModalDirective,
-    AsyncPipe,
     DatePipe
 ]
 })
@@ -69,7 +68,7 @@ export class WorkflowComponent implements ControlValueAccessor, Validator, OnIni
 
   public schedules: JobScheduleConfig[] = [];
 
-  @ViewChildren('jobModal') public jobModalQL!: QueryList<ModalDirective>;
+  readonly jobModal = viewChild.required<ModalDirective>('jobModal');
 
   public disableButtons = false;
   public JobTriggerTypeMap: { key: number; value: string }[];
@@ -90,7 +89,8 @@ export class WorkflowComponent implements ControlValueAccessor, Validator, OnIni
   protected readonly SortByTypes = SortByTypes;
 
 
-  error = '';
+  /** Set by the job buttons once their start or stop request fails. */
+  readonly error = signal('');
 
   constructor(
     public settingsService: SettingsService,
@@ -149,7 +149,7 @@ export class WorkflowComponent implements ControlValueAccessor, Validator, OnIni
   }
 
   jobTypeChanged(schedule: JobScheduleDTO): void {
-    const job = this.jobsService.availableJobs.value.find(
+    const job = this.jobsService.availableJobs().find(
       (t) => t.Name === schedule.jobName
     );
     schedule.config = schedule.config || {};
@@ -231,13 +231,13 @@ export class WorkflowComponent implements ControlValueAccessor, Validator, OnIni
   }
 
   prepareNewJob(): void {
-    const jobName = this.jobsService.availableJobs.value[0].Name;
+    const jobName = this.jobsService.availableJobs()[0].Name;
     this.newSchedule = new JobScheduleConfig('new job',
       jobName,
       new NeverJobTriggerConfig());
 
     // setup job specific config
-    const job = this.jobsService.availableJobs.value.find(
+    const job = this.jobsService.availableJobs().find(
       (t) => t.Name === jobName
     );
     this.newSchedule.config = this.newSchedule.config || {};
@@ -246,7 +246,7 @@ export class WorkflowComponent implements ControlValueAccessor, Validator, OnIni
         (ct) => (this.newSchedule.config[ct.id] = ct.defaultValue as never)
       );
     }
-    this.jobModalQL.first.show();
+    this.jobModal().show();
   }
 
   addNewJob(): void {
@@ -261,7 +261,7 @@ export class WorkflowComponent implements ControlValueAccessor, Validator, OnIni
         : this.backendTextService.getJobName(jobName) + ' ' + (count + 1);
     this.schedules.push(this.newSchedule);
 
-    this.jobModalQL.first.hide();
+    this.jobModal().hide();
     this.onChange(null); // trigger change detection after adding new job
   }
 

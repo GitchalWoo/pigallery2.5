@@ -1,5 +1,5 @@
-import {EventEmitter, Injectable} from '@angular/core';
-import {BehaviorSubject} from 'rxjs';
+import {Injectable, signal} from '@angular/core';
+import {Subject} from 'rxjs';
 import {type JobProgressDTO, JobProgressStates, type OnTimerJobProgressDTO,} from '../../../../common/entities/job/JobProgressDTO';
 import {NetworkService} from '../../model/network/network.service';
 import {type JobScheduleDTO} from '../../../../common/entities/job/JobScheduleDTO';
@@ -10,12 +10,14 @@ import {type DynamicConfig} from '../../../../common/entities/DynamicConfig';
 
 @Injectable()
 export class ScheduledJobsService {
-  public progress: BehaviorSubject<Record<string, OnTimerJobProgressDTO>>;
-  public onJobFinish: EventEmitter<string> = new EventEmitter<string>();
+  /** Replaced, never changed in place, so readers of the signal see every poll. */
+  public readonly progress = signal<Record<string, OnTimerJobProgressDTO>>({});
+  public readonly onJobFinish = new Subject<string>();
   private timer: number | null = null;
-  public availableJobs: BehaviorSubject<JobDTO[]>;
-  public availableMessengers: BehaviorSubject<string[]>;
-  public jobStartingStopping: Record<string, boolean> = {};
+  public readonly availableJobs = signal<JobDTO[]>([]);
+  public readonly availableMessengers = signal<string[]>([]);
+  /** Jobs whose start or stop request is on its way; their buttons are disabled. */
+  public readonly jobStartingStopping = signal<Readonly<Record<string, boolean>>>({});
   private subscribers = 0;
   private progressRequest = 0;
   private appliedProgressRequest = 0;
@@ -25,29 +27,26 @@ export class ScheduledJobsService {
     private notification: NotificationService,
     private backendTextService: BackendtextService
   ) {
-    this.progress = new BehaviorSubject({});
-    this.availableJobs = new BehaviorSubject<JobDTO[]>([]);
-    this.availableMessengers = new BehaviorSubject<string[]>([]);
   }
 
   public  isValidJob(name: string): boolean {
-    return !!this.availableJobs.value.find(j => j.Name === name);
+    return !!this.availableJobs().find(j => j.Name === name);
   }
 
   private async getAvailableJobs(): Promise<void> {
-    this.availableJobs.next(
+    this.availableJobs.set(
       await this.networkService.getJson<JobDTO[]>('/admin/jobs/available')
     );
   }
 
   public async getAvailableMessengers(): Promise<void> {
-    this.availableMessengers.next(
+    this.availableMessengers.set(
       await this.networkService.getJson<string[]>('/admin/messengers/available')
     );
   }
 
   public getConfigTemplate(JobName: string): DynamicConfig[] | null {
-    const job = this.availableJobs.value.find(
+    const job = this.availableJobs().find(
       (t) => t.Name === JobName
     );
     if (job && job.ConfigTemplate && job.ConfigTemplate.length > 0) {
@@ -68,7 +67,7 @@ export class ScheduledJobsService {
   }
 
   getProgress(schedule: JobScheduleDTO): JobProgressDTO {
-    return this.progress.value[
+    return this.progress()[
       JobDTOUtils.getHashName(schedule.jobName, schedule.config)
       ];
   }
@@ -98,7 +97,7 @@ export class ScheduledJobsService {
     allowParallelRun = false
   ): Promise<void> {
     try {
-      this.jobStartingStopping[jobName] = true;
+      this.setStartingStopping(jobName, true);
       await this.networkService.postJson(
         '/admin/jobs/scheduled/' + jobName + '/start',
         {
@@ -110,17 +109,20 @@ export class ScheduledJobsService {
       // placeholder to force showing running job
       this.addDummyProgress(jobName, config);
     } finally {
-      delete this.jobStartingStopping[jobName];
+      this.setStartingStopping(jobName, false);
       this.forceUpdate();
     }
   }
 
   public async stop(jobName: string): Promise<void> {
-    this.jobStartingStopping[jobName] = true;
-    await this.networkService.postJson(
-      '/admin/jobs/scheduled/' + jobName + '/stop'
-    );
-    delete this.jobStartingStopping[jobName];
+    this.setStartingStopping(jobName, true);
+    try {
+      await this.networkService.postJson(
+        '/admin/jobs/scheduled/' + jobName + '/stop'
+      );
+    } finally {
+      this.setStartingStopping(jobName, false);
+    }
     this.forceUpdate();
   }
 
@@ -133,12 +135,12 @@ export class ScheduledJobsService {
       return;
     }
     this.appliedProgressRequest = request;
-    const prevPrg = this.progress.value;
-    this.progress.next(nextProgress);
+    const prevPrg = this.progress();
+    this.progress.set(nextProgress);
     for (const [hash, previous] of Object.entries(prevPrg)) {
       const state = nextProgress[hash]?.state;
       if (this.isActive(previous.state) && !this.isActive(state)) {
-        this.onJobFinish.emit(hash);
+        this.onJobFinish.next(hash);
         if (state === JobProgressStates.failed) {
           this.notification.warning(
             $localize`Job failed` +
@@ -157,7 +159,7 @@ export class ScheduledJobsService {
   }
 
   protected isAnyJobRunning(): boolean {
-    return Object.values(this.progress.value).some(p => this.isActive(p.state));
+    return Object.values(this.progress()).some(p => this.isActive(p.state));
   }
 
   private isActive(state: JobProgressStates | undefined): boolean {
@@ -180,11 +182,11 @@ export class ScheduledJobsService {
   }
 
   private addDummyProgress(jobName: string, config: Record<string, unknown> | undefined): void {
-    const prgs = this.progress.value;
-    prgs[JobDTOUtils.getHashName(jobName, config)] = {
+    const hashName = JobDTOUtils.getHashName(jobName, config);
+    const dummy: OnTimerJobProgressDTO = {
       jobName,
       state: JobProgressStates.running,
-      HashName: JobDTOUtils.getHashName(jobName, config),
+      HashName: hashName,
       logs: [],
       steps: {
         skipped: 0,
@@ -196,7 +198,19 @@ export class ScheduledJobsService {
         end: Date.now(),
       },
     };
-    this.progress.next(prgs);
+    this.progress.update(prgs => ({...prgs, [hashName]: dummy}));
+  }
+
+  private setStartingStopping(jobName: string, active: boolean): void {
+    this.jobStartingStopping.update(jobs => {
+      const next = {...jobs};
+      if (active) {
+        next[jobName] = true;
+      } else {
+        delete next[jobName];
+      }
+      return next;
+    });
   }
 
 }

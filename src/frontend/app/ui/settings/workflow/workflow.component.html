@@ -1,4 +1,4 @@
-<div [hidden]="!error" class="alert alert-danger" role="alert"><strong>Error: </strong>{{ error }}</div>
+<div [hidden]="!error()" class="alert alert-danger" role="alert"><strong>Error: </strong>{{ error() }}</div>
 @for (schedule of sortedSchedules(); track schedule.name; let i = $index) {
   <div
     class="card bg-body-tertiary mt-2 mb-2  no-changed-settings {{shouldIdent(schedule,sortedSchedules()[i-1])? 'ms-4' : ''}}">
@@ -44,7 +44,7 @@
           </button>
           @if (jobsService.isValidJob(schedule.jobName)) {
             <app-settings-job-button class="ms-md-2 mt-2 mt-md-0"
-              (jobError)="error=$event"
+              (jobError)="error.set($event)"
               [allowParallelRun]="schedule.allowParallelRun"
               [jobName]="schedule.jobName" [config]="schedule.config"
             [shortName]="true"></app-settings-job-button>
@@ -58,7 +58,7 @@
       <div class="row">
 
         <div class="col-md-12">
-          @if (settingsService.configStyle === ConfigStyle.full) {
+          @if (settingsService.configStyle() === ConfigStyle.full) {
             <div class="alert alert-secondary" role="alert"
               >
               <ng-icon size="1.3em" name="ionInformationCircleOutline"></ng-icon>
@@ -75,7 +75,7 @@
                 [id]="'jobName'+i"
                 [jobName]="schedule.jobName"
                 [allowParallelRun]="schedule.allowParallelRun"
-                (jobError)="error=$event"
+                (jobError)="error.set($event)"
               [config]="schedule.config"></app-settings-job-button>
 
             </div>
@@ -94,7 +94,7 @@
                   </option>
                 }
               </select>
-              @if (settingsService.configStyle === ConfigStyle.full) {
+              @if (settingsService.configStyle() === ConfigStyle.full) {
                 <small class="form-text text-muted"
                   i18n>Set the time to run the job.
               </small>
@@ -104,7 +104,7 @@
 
           @if (schedule.trigger.type === JobTriggerType.after) {
             <div class="mb-1 row"
-              [class.mb-3]="settingsService.configStyle === ConfigStyle.full"
+              [class.mb-3]="settingsService.configStyle() === ConfigStyle.full"
               >
               <label class="col-md-2 control-label" [for]="'triggerAfter'+i" i18n>After:</label>
               <div class="col-md-10">
@@ -121,7 +121,7 @@
                     }
                   }
                 </select>
-                @if (settingsService.configStyle === ConfigStyle.full) {
+                @if (settingsService.configStyle() === ConfigStyle.full) {
                   <small class="form-text text-muted"
                     i18n>The job will run after that job finishes.
               </small>
@@ -133,7 +133,7 @@
 
           @if (schedule.trigger.type === JobTriggerType.scheduled) {
             <div class="mb-1 row"
-              [class.mb-3]="settingsService.configStyle === ConfigStyle.full"
+              [class.mb-3]="settingsService.configStyle() === ConfigStyle.full"
               >
               <label class="col-md-2 control-label" [for]="'triggerTime'+i" i18n>At:</label>
               <div class="col-md-10">
@@ -148,7 +148,7 @@
 
           @if (schedule.trigger.type === JobTriggerType.periodic) {
             <div class="mb-1 row"
-              [class.mb-3]="settingsService.configStyle === ConfigStyle.full"
+              [class.mb-3]="settingsService.configStyle() === ConfigStyle.full"
               >
               <label class="col-md-2 control-label" [for]="'periodicity'+i" i18n>At:</label>
               <div class="col-md-10">
@@ -176,7 +176,7 @@
           }
 
           <div class="mb-1 row"
-            [class.mb-3]="settingsService.configStyle === ConfigStyle.full">
+            [class.mb-3]="settingsService.configStyle() === ConfigStyle.full">
             <label class="col-md-2 control-label" [for]="'allowParallelRun'+'_'+i" i18n>Allow parallel run</label>
             <div class="col-md-10">
               <div class="input-group">
@@ -192,7 +192,7 @@
                     [(ngModel)]="schedule.allowParallelRun">
                 </div>
               </div>
-              @if (settingsService.configStyle === ConfigStyle.full) {
+              @if (settingsService.configStyle() === ConfigStyle.full) {
                 <small class="form-text text-muted"
                   i18n>Enables the job to start even if another job is already running.
               </small>
@@ -210,7 +210,7 @@
           <div>
             @if (!configEntry.validIf || schedule.config[configEntry.validIf.configFiled] === configEntry.validIf.equalsValue) {
               <div class="mb-1 row"
-                [class.mb-3]="settingsService.configStyle === ConfigStyle.full">
+                [class.mb-3]="settingsService.configStyle() === ConfigStyle.full">
                 <label class="col-md-2 control-label"
                 [for]="configEntry.id+'_'+i">{{ backendTextService.get(configEntry.name) }}</label>
                 <div class="col-md-10">
@@ -270,7 +270,7 @@
                           (ngModelChange)="onChange($event)"
                           [(ngModel)]="schedule.config[configEntry.id]"
                           class="form-select">
-                          @for (msg of jobsService.availableMessengers | async; track msg) {
+                          @for (msg of jobsService.availableMessengers(); track msg) {
                             <option [ngValue]="msg">{{ msg }}
                             </option>
                           }
@@ -279,7 +279,7 @@
                       @case ('MediaPickDTO-array') {
                         @for (mp of AsMediaPickDTOArray(schedule.config[configEntry.id]); track mp; let j = $index) {
                           <div class="mb-1 row"
-                            [class.mb-3]="settingsService.configStyle === ConfigStyle.full">
+                            [class.mb-3]="settingsService.configStyle() === ConfigStyle.full">
                             <label class="col-md-2 control-label"
                               [for]="configEntry.id+'_'+i">
                               <ng-container>Search Query</ng-container>
@@ -294,7 +294,7 @@
                                   placeholder="Search Query">
                                 </app-gallery-search-field>
                               </div>
-                              @if (settingsService.configStyle === ConfigStyle.full) {
+                              @if (settingsService.configStyle() === ConfigStyle.full) {
                                 <small class="form-text text-muted"
                                   i18n>
                             Search query to list photos and videos.
@@ -303,7 +303,7 @@
                             </div>
                           </div>
                           <div class="mb-1 row"
-                            [class.mb-3]="settingsService.configStyle === ConfigStyle.full">
+                            [class.mb-3]="settingsService.configStyle() === ConfigStyle.full">
                             <label class="col-md-2 control-label"
                             [for]="configEntry.id+'_'+i" i18n>Sort by</label>
                             <div class="col-md-10">
@@ -343,7 +343,7 @@
                                   </button>
                                 </div>
                               </div>
-                              @if (settingsService.configStyle === ConfigStyle.full) {
+                              @if (settingsService.configStyle() === ConfigStyle.full) {
                                 <small class="form-text text-muted"
                                   i18n>
                             Sorts the photos and videos by this.
@@ -352,7 +352,7 @@
                             </div>
                           </div>
                           <div class="mb-1 row"
-                            [class.mb-3]="settingsService.configStyle === ConfigStyle.full">
+                            [class.mb-3]="settingsService.configStyle() === ConfigStyle.full">
                             <label class="col-md-2 control-label"
                             [for]="configEntry.id+'_'+i+'_'+j" i18n>Pick</label>
                             <div class="col-md-10">
@@ -362,7 +362,7 @@
                                   (ngModelChange)="onChange($event)"
                                   [(ngModel)]="mp.pick" required>
                               </div>
-                              @if (settingsService.configStyle === ConfigStyle.full) {
+                              @if (settingsService.configStyle() === ConfigStyle.full) {
                                 <small class="form-text text-muted"
                                   i18n>
                             Number of photos and videos to pick.
@@ -397,7 +397,7 @@
                       }
                     }
                   </div>
-                  @if (settingsService.configStyle === ConfigStyle.full) {
+                  @if (settingsService.configStyle() === ConfigStyle.full) {
                     <small class="form-text text-muted">
                       @if (configEntry.type === 'number-array') {
                         <ng-container i18n>';' separated integers.
@@ -447,13 +447,13 @@
             (change)="jobTypeChanged(newSchedule)"
             [(ngModel)]="newSchedule.jobName"
             name="newJobName" required>
-            @for (availableJob of jobsService.availableJobs | async; track availableJob.Name) {
+            @for (availableJob of jobsService.availableJobs(); track availableJob.Name) {
               <option
                 [ngValue]="availableJob.Name">{{ backendTextService.getJobName(availableJob.Name) }}
               </option>
             }
           </select>
-          @if (settingsService.configStyle === ConfigStyle.full) {
+          @if (settingsService.configStyle() === ConfigStyle.full) {
             <small class="form-text text-muted"
               i18n>Select a job to schedule.
           </small>

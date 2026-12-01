@@ -13,7 +13,7 @@
   </button>
   <div id="sorting-dropdown" *dropdownMenu class="dropdown-menu dropdown-menu-right"
     role="menu" aria-labelledby="button-alignment">
-    @for (type of sortingByTypes; track type) {
+    @for (type of sortingByTypes(); track type) {
       <button type="button" class="dropdown-item " role="menuitem"
         [class.active]="sortingMethod?.method === type.key"
         (click)="setSortingBy(type.key)">

@@ -1,5 +1,5 @@
 import {PRISM_THEME} from '../../../../../../common/config/public/PrismTheme';
-import {Component, forwardRef, Input, type OnChanges, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, forwardRef, input, type OnChanges, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import { type ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, type Validator, FormsModule } from '@angular/forms';
 import {Utils} from '../../../../../../common/Utils';
 import {type propertyTypes} from 'typeconfig/common';
@@ -98,7 +98,7 @@ export class SettingsEntryComponent
     ref?: BsModalRef,
     error?: string
   };
-  @Input() noChangeDetection = false;
+  readonly noChangeDetection = input(false);
   public readonly ConfigStyle = ConfigStyle;
   protected readonly SortByTypes = SortByTypes;
   protected readonly GroupByTypes = GroupByTypes;
@@ -146,7 +146,7 @@ export class SettingsEntryComponent
   }
 
   get changed(): boolean {
-    if (this.Disabled || this.noChangeDetection) {
+    if (this.Disabled || this.noChangeDetection()) {
       return false;
     }
 
@@ -280,7 +280,7 @@ export class SettingsEntryComponent
     if (!this.state?.tags?.uiDisabled) {
       return false;
     }
-    return this.state.tags.uiDisabled(this.state.rootConfig, this.settingsService.settings.value);
+    return this.state.tags.uiDisabled(this.state.rootConfig, this.settingsService.settings());
   }
 
   ngOnChanges(): void {
@@ -374,7 +374,7 @@ export class SettingsEntryComponent
     this.description = this.description || this.state.description;
     if (this.state.tags) {
       if (typeof this.dockerWarning === 'undefined') {
-        this.dockerWarning = this.state.tags.dockerSensitive && this.settingsService.settings.value.Environment.isDocker;
+        this.dockerWarning = this.state.tags.dockerSensitive && this.settingsService.settings().Environment.isDocker;
       }
       this.name = this.name || this.state.tags.name;
       this.allowSpaces = this.allowSpaces || this.state.tags.uiAllowSpaces === true;
