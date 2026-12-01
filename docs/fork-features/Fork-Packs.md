@@ -70,10 +70,10 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S2 | Node 26 everywhere (done, #91) | S–M | S1a, S1b | Docker images |
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` (done, #92) | M | — | Cookie handling |
 | S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors (done: S4a-1 to S4a-5, #93–#97) | L | S3 | — |
-| S4b | Zoneless cutover (phase 6), signal lint rules (done) | M | S4a | — |
+| S4b | Zoneless cutover (phase 6), signal lint rules (done, #100) | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90), S2 (#91), S3 (#92), S4a (#93–#97) and S4b are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90), S2 (#91), S3 (#92), S4a (#93–#97) and S4b (#100) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -283,7 +283,7 @@ Split into five PRs (impact report approved 2026-12-01), each passing its exit r
 - S4a-5: `LightboxService` state (slideshow speed, playback, faces and captions always on, loops, dimmed controls, the four title lists) is read-only signals that follow the URL, written through `setX()` methods (from E8); the unused title and dimmed-controls setters are gone. Zoom and drag are `model()`s of the controls, bound two-way to the lightbox's signals, so the lightbox no longer writes into the controls. The controls' dimming and face state are signals (a single touch tap arrives from the gesture directive's timer), their titles and face box `computed`s, and the slideshow timer an effect that runs while the slideshow is on and the photo is not zoomed: pausing now stops it (before, nothing stopped the timer, so the slideshow went on after Pause). The media component keeps the fork's loader (preview, full-size image on zoom, loading bar, `preventDownload`, error badge) with its state as signals instead of `markForCheck()`; `Paused`, `Muted` and `VideoVolume` still read the video element, and the element's events tell the views to read them again. Upstream's `linkedSignal` rewrite of the media component, its `GestureDirective` and `RouterLink` face links were not taken (user decision, 2026-12-01). The photo transform is a style string: the last `bypassSecurityTrustStyle` is gone. The info panel's keywords, map centre and layers are `computed`s: it showed the first photo's keywords while the lightbox moved on, and its tiles now follow the dark mode (through `leafletLayers`, no effect). The gesture directive and the controls listen through `host` instead of `@HostListener`. No component decorator (`@Input`, `@Output`, `@ViewChild`, `@ViewChildren`) is left in `src/frontend/app`.
 - Decisions (2026-12-01): `ChangeDetectionStrategy.Eager` stays in every area (no OnPush in S4a). Where RxJS orchestrates, the streams stay, with signal adapters. `AuthenticationService` keeps a synchronous `userChanges` stream next to the `user` signal for the services that must react before the next request or to every session transition; an `effect` would run later and merge several changes.
 
-### S4b — Zoneless cutover (M)
+### S4b — Zoneless cutover (M, done, #100)
 
 Branch `port/upstream-s4b-zoneless`. Adapted from `d2a4b3b8` (#1248).
 

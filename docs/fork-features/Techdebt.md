@@ -274,7 +274,7 @@ toast components in `app/ui/toast/` show the toasts, with signals.
 
 ## Completed Zoneless Change Detection (2026-12-01)
 
-F7 ([Fork-Packs](Fork-Packs.md) S4a/S4b): the app runs without Zone.js, as upstream does since #1272.
+F7 ([Fork-Packs](Fork-Packs.md) S4a/S4b, #93–#97 and #100): the app runs without Zone.js, as upstream does since #1272.
 S4a (#93–#97) moved shared state and component APIs to signals with Zone.js still on; S4b removed
 `provideZoneChangeDetection()` and the `zone.js` dependency, added `provideBrowserGlobalErrorListeners()`,
 and turned on the angular-eslint signal rules. Without the zone polyfill, every Vitest spec runs zoneless
