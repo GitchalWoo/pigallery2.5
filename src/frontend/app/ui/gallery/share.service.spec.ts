@@ -3,6 +3,7 @@ import {signal} from '@angular/core';
 import {ShareService} from './share.service';
 import {NavigationService} from '../../model/navigation.service';
 import {AuthenticationService} from '../../model/network/authentication.service';
+import {SessionEpoch} from '../../model/network/session-epoch';
 import {ErrorCodes} from '../../../../common/entities/Error';
 import {SearchQueryTypes, TextSearchQueryMatchTypes} from '../../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
@@ -114,7 +115,7 @@ describe('AuthenticationService.logout of a sharing', () => {
       getPublicSharing: vi.fn().mockResolvedValue({passwordProtected}),
       dropSharing: vi.fn(() => { sharing = false; }),
     };
-    const service = new AuthenticationService(userService as any, networkService as any, shareService as any);
+    const service = new AuthenticationService(userService as any, networkService as any, shareService as any, new SessionEpoch());
     userService.getSessionUser.mockClear();
     return {service, userService, shareService};
   };

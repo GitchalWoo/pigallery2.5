@@ -1,4 +1,12 @@
+import {CUSTOM_ELEMENTS_SCHEMA, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
+import {provideRouter} from '@angular/router';
+import {provideZonelessTesting, rendered} from '../../../../testing/zoneless';
+import {AuthenticationService as AuthenticationServiceToken} from '../../../model/network/authentication.service';
+import {NotificationService as NotificationServiceToken} from '../../../model/notification.service';
+import {NavigationService as NavigationServiceToken} from '../../../model/navigation.service';
+import {GallerySearchFieldComponent} from '../../gallery/search/search-field/search-field.gallery.component';
+import {DirectorySearchListSettingsComponent} from '../directory-search-list/directory-search-list.settings.component';
 import {type UserDTO, UserRoles} from '../../../../../common/entities/UserDTO';
 import {type AuthenticationService} from '../../../model/network/authentication.service';
 import {type NetworkService} from '../../../model/network/network.service';
@@ -76,5 +84,44 @@ describe('UsersComponent OIDC unlink', () => {
     } finally {
       Config.Users.authenticationRequired = required;
     }
+  });
+});
+
+// S4b review: the edit dialog shows the user it loaded after a request, without Zone.js
+describe('UsersComponent edit dialog without Zone.js', () => {
+  it('shows the user after the list request, also when the list did not change', async () => {
+    const admin = {id: 1, name: 'admin', role: UserRoles.Admin};
+    const other = {id: 2, name: 'other', role: UserRoles.User};
+    // the same array every time: the users signal does not change, so it cannot render the dialog by accident
+    const list = [admin, other];
+    const getUsers = vi.fn(() => new Promise<UserDTO[]>(resolve => setTimeout(() => resolve(list))));
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessTesting(),
+        provideRouter([]),
+        {provide: AuthenticationServiceToken, useValue: {
+          user: signal(admin), hasAccount: () => true, isAuthorized: () => true,
+        }},
+        {provide: UsersSettingsService, useValue: {getUsers}},
+        {provide: NotificationServiceToken, useValue: {error: vi.fn(), success: vi.fn()}},
+        {provide: NavigationServiceToken, useValue: {}},
+      ],
+    });
+    TestBed.overrideComponent(UsersComponent, {
+      remove: {imports: [GallerySearchFieldComponent, DirectorySearchListSettingsComponent]},
+      add: {schemas: [CUSTOM_ELEMENTS_SCHEMA]},
+    });
+    const fixture = TestBed.createComponent(UsersComponent);
+    let view = await rendered(fixture);
+    await vi.waitFor(() => expect(view.textContent).toContain('other'));
+    view = await rendered(fixture);
+    const title = () => view.querySelector('#editUserModalLabel')!.textContent;
+    expect(title()).not.toContain('other');
+
+    const editButtons = view.querySelectorAll('ng-icon[name="ionPencil"]');
+    editButtons[editButtons.length - 1].closest('button')!.click();
+    await vi.waitFor(() => expect(getUsers).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(title()).toContain('other'));
+    expect(view.querySelector('#editRole')).not.toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import {NavigationService} from '../../navigation.service';
 import {ErrorCodes} from '../../../../../common/entities/Error';
 import {ShareService} from '../../../ui/gallery/share.service';
 import {ToastService} from '../../../ui/toast/toast.service';
+import {SessionEpoch} from '../session-epoch';
 
 
 /**
@@ -27,19 +28,22 @@ export class SessionErrorHandler {
    * Only a logged-in user is logged out, and never by the requests of the login itself:
    * logout() asks /user/me for the sharing session, so logging out on their error would loop.
    */
-  private canLogOut(request: HttpRequest<unknown>): boolean {
-    return this.authenticationService.hasSession() &&
+  private canLogOut(request: HttpRequest<unknown>, stale: boolean): boolean {
+    // a request of an earlier session (e.g. sent anonymously before the login) cannot end the current one
+    return !stale &&
+      this.authenticationService.hasSession() &&
       !request.url.includes('/user/me') &&
       !request.url.includes('/login') &&
       !request.url.includes('/logout') &&
       !request.url.includes('/publicInfo');
   }
 
-  handle(request: HttpRequest<unknown>, err: HttpErrorResponse): Observable<never> {
+  /** @param stale the request was sent in an earlier session (SessionEpoch) */
+  handle(request: HttpRequest<unknown>, err: HttpErrorResponse, stale = false): Observable<never> {
     // err.error is not an object when the response body is not JSON (e.g. a proxy error page)
     const code = err.error?.error?.code;
     // Not on a wrong password: the guest of a password protected sharing has to stay on its login page.
-    if (err.status === 401 && code !== ErrorCodes.CREDENTIAL_NOT_FOUND && this.canLogOut(request)) {
+    if (err.status === 401 && code !== ErrorCodes.CREDENTIAL_NOT_FOUND && this.canLogOut(request, stale)) {
       if (code === ErrorCodes.NOT_AUTHENTICATED_SHARING && this.shareService.isSharing()) {
         this.shareRecovery ??= this.recoverShare().catch(console.error).finally(() => {
           this.shareRecovery = null;
@@ -52,7 +56,7 @@ export class SessionErrorHandler {
     }
     // an illegal move (e.g. a normal user calls the admin API or fails the CSRF check): log out.
     // Not an ended session: the login does not take the user back to the page they may not use (no login loop).
-    if (err.status === 403 && code === ErrorCodes.NOT_AUTHORISED && this.canLogOut(request)) {
+    if (err.status === 403 && code === ErrorCodes.NOT_AUTHORISED && this.canLogOut(request, stale)) {
       this.authenticationService.logout(code, false).catch(console.error);
     }
     if (err.status === 500 && code === ErrorCodes.INTERNAL) {
@@ -99,7 +103,9 @@ export class SessionErrorHandler {
  */
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {
   const handler = inject(SessionErrorHandler);
+  const sessionEpoch = inject(SessionEpoch);
+  const sentIn = sessionEpoch.current;
   return next(request).pipe(
-    catchError((err: HttpErrorResponse) => handler.handle(request, err))
+    catchError((err: HttpErrorResponse) => handler.handle(request, err, sessionEpoch.isStale(sentIn)))
   );
 };

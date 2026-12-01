@@ -16,6 +16,24 @@ describe('Gallery', () => {
   it('Gallery should open', () => {
     cy.location('pathname').should('include', '/gallery');
   });
+  // S4b review: the map lightbox closes with a delay; leaving the page before it ends must not touch the removed map
+  // (Cypress fails the test on the uncaught error)
+  it('closes the map and leaves the page before the close animation ends', () => {
+    cy.wait('@getContent');
+    cy.get('app-gallery-map').scrollIntoView();
+    cy.get('app-gallery-map button.overlay').click();
+    cy.location('search').should('contain', 'map=');
+    cy.get('app-gallery-map-lightbox .leaflet-container').should('be.visible');
+    // show() ends after 350 ms
+    cy.wait(600);
+    cy.get('body').type('{esc}');
+    cy.location('search').should('not.contain', 'map=');
+    // leave within the 500 ms close timer, in the same document
+    cy.get('app-frame a.nav-link[href="/albums"]').first().click({force: true});
+    cy.location('pathname').should('eq', '/albums');
+    cy.wait(1000);
+    cy.get('app-albums').should('exist');
+  });
   it('Gallery should filter', () => {
     cy.wait('@getContent');
     cy.get('app-gallery-navbar  ng-icon[name="ionFunnelOutline"]').click({scrollBehavior: false});

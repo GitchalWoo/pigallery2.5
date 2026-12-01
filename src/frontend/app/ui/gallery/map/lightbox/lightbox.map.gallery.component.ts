@@ -146,6 +146,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   }[] = [];
   private thumbnailsOnLoad: ThumbnailBase[] = [];
   private leafletMap!: Map; // set by onMapReady(), before the map shows
+  // the delayed end of the close animation; the map may be gone before it runs (the page was left)
+  private hideTimer: number | null = null;
+  private destroyed = false;
   private longPathSEPairs: Record<string, number> = {}; // stores how often a long distance path pair comes up
 
   constructor(
@@ -263,7 +266,12 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.routeSubscription?.unsubscribe();
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -281,7 +289,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     this.lightboxDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     this.mapDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     await Utils.wait(0);
-    this.leafletMap.invalidateSize();
+    if (!this.destroyed) {
+      this.leafletMap.invalidateSize();
+    }
   }
 
   showImages(): void {
@@ -517,6 +527,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     await Utils.wait(0);
     this.lightboxDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     await Utils.wait(350);
+    if (this.destroyed) {
+      return;
+    }
     this.leafletMap.invalidateSize();
     this.centerMap();
     this.controllersVisible.set(true);
@@ -543,10 +556,15 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     this.lightboxDimension.set({...to, top: to.top - PageHelper.ScrollY});
     PageHelper.showScrollY('map-lightbox');
     this.opacity.set(0.0);
-    setTimeout((): void => {
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+    }
+    this.hideTimer = window.setTimeout((): void => {
+      this.hideTimer = null;
       this.visible.set(false);
       this.clearMap();
-      this.leafletMap.setZoom(2);
+      // the map is hidden: an animated zoom would only start a transition that can outlive the map
+      this.leafletMap.setZoom(2, {animate: false});
     }, 500);
   }
 
