@@ -34,7 +34,7 @@ describe('DirectorySearchListSettingsComponent', () => {
     const match = view.querySelector<HTMLSelectElement>('#allowed-match-0');
     match!.value = '!glob';
     match!.dispatchEvent(new Event('change'));
-    expect(component.list).toEqual([{
+    expect(component.list()).toEqual([{
       type: SearchQueryTypes.directory,
       value: '/photos/*',
       matchType: TextSearchQueryMatchTypes.globMatch,
@@ -42,7 +42,7 @@ describe('DirectorySearchListSettingsComponent', () => {
     }]);
 
     view.querySelector<HTMLButtonElement>('[aria-label="Remove directory rule"]')!.click();
-    expect(component.list).toEqual([]);
+    expect(component.list()).toEqual([]);
     expect(changed).toHaveBeenCalledTimes(4);
   });
 });

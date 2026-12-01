@@ -1,4 +1,4 @@
-import {Component, type OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, type OnInit, signal, ChangeDetectionStrategy} from '@angular/core';
 import {type ResponseSharingDTO} from '../../../../../common/entities/SharingDTO';
 import {SettingsService} from '../settings.service';
 import {ShareService} from '../../gallery/share.service';
@@ -15,7 +15,7 @@ import { StringifySearchQuery } from '../../../pipes/StringifySearchQuery';
 })
 export class SharingsListComponent implements OnInit {
 
-  public shares: ResponseSharingDTO[] = [];
+  public readonly shares = signal<ResponseSharingDTO[]>([]);
 
 
   constructor(public sharingService: ShareService,
@@ -28,7 +28,7 @@ export class SharingsListComponent implements OnInit {
   }
 
   get Enabled(): boolean {
-    return this.settingsService.settings.value.Sharing.enabled;
+    return this.settingsService.settings().Sharing.enabled;
   }
 
   async deleteSharing(sharing: ResponseSharingDTO): Promise<void> {
@@ -38,9 +38,9 @@ export class SharingsListComponent implements OnInit {
 
   private async getSharingList(): Promise<void> {
     try {
-      this.shares = await this.sharingService.getSharingList();
+      this.shares.set(await this.sharingService.getSharingList());
     } catch (err) {
-      this.shares = [];
+      this.shares.set([]);
       throw err;
     }
   }

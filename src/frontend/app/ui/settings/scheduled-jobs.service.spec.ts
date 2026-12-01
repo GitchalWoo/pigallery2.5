@@ -16,14 +16,15 @@ describe('ScheduledJobsService', () => {
   function setup() {
     const notifications = {warning: vi.fn(), success: vi.fn()};
     const getJson = vi.fn();
+    const postJson = vi.fn().mockResolvedValue(undefined);
     const service = new ScheduledJobsService(
-      {getJson} as unknown as NetworkService,
+      {getJson, postJson} as unknown as NetworkService,
       notifications as unknown as NotificationService,
       {getJobName: (job: string) => job} as BackendtextService
     );
     const finish = vi.fn();
     service.onJobFinish.subscribe(finish);
-    return {service, getJson, notifications, finish};
+    return {service, getJson, postJson, notifications, finish};
   }
 
   afterEach(() => vi.useRealTimers());
@@ -32,7 +33,7 @@ describe('ScheduledJobsService', () => {
     const {service, getJson, notifications, finish} = setup();
     getJson.mockResolvedValueOnce({}).mockResolvedValueOnce(progress(JobProgressStates.running))
       .mockResolvedValueOnce(progress(JobProgressStates.failed)).mockResolvedValueOnce({});
-    service.progress.next(progress(JobProgressStates.cancelling));
+    service.progress.set(progress(JobProgressStates.cancelling));
 
     await service.forceUpdate();
     expect(finish).toHaveBeenCalledExactlyOnceWith(hash);
@@ -49,13 +50,13 @@ describe('ScheduledJobsService', () => {
     let resolveOlder!: (value: ReturnType<typeof progress>) => void;
     const older = new Promise<ReturnType<typeof progress>>(resolve => resolveOlder = resolve);
     getJson.mockReturnValueOnce(older).mockResolvedValueOnce({});
-    service.progress.next(progress(JobProgressStates.running));
+    service.progress.set(progress(JobProgressStates.running));
 
     const poll = service.forceUpdate();
     await service.forceUpdate();
     resolveOlder(progress(JobProgressStates.running));
     await poll;
-    expect(service.progress.value).toEqual({});
+    expect(service.progress()).toEqual({});
     expect(finish).toHaveBeenCalledExactlyOnceWith(hash);
   });
 
@@ -69,7 +70,7 @@ describe('ScheduledJobsService', () => {
     service.subscribeToProgress();
     await vi.advanceTimersByTimeAsync(0);
     expect(service.getDefaultConfig(name)).toEqual(config);
-    expect(service.progress.value[hash].state).toBe(JobProgressStates.running);
+    expect(service.progress()[hash].state).toBe(JobProgressStates.running);
     expect(getJson).toHaveBeenCalledTimes(2);
     service.unsubscribeFromProgress();
     await vi.advanceTimersByTimeAsync(15000);
@@ -80,5 +81,32 @@ describe('ScheduledJobsService', () => {
     service.subscribeToProgress();
     expect(getJson).toHaveBeenCalledTimes(5);
     service.unsubscribeFromProgress();
+  });
+
+  it('marks a job as starting while its request is on its way, and shows it running at once', async () => {
+    const {service, getJson, postJson} = setup();
+    let answer!: () => void;
+    postJson.mockReturnValueOnce(new Promise<void>(resolve => answer = resolve));
+    getJson.mockReturnValue(new Promise(() => undefined));
+    const before = service.progress();
+
+    const start = service.start(name, config);
+    expect(service.jobStartingStopping()).toEqual({[name]: true});
+    answer();
+    await start;
+    expect(service.jobStartingStopping()).toEqual({});
+    // a new object, so readers of the signal see the placeholder
+    expect(service.progress()).not.toBe(before);
+    expect(before).toEqual({});
+    expect(service.progress()[hash].state).toBe(JobProgressStates.running);
+  });
+
+  it('enables the job again when its stop request fails', async () => {
+    const {service, getJson, postJson} = setup();
+    getJson.mockResolvedValue({});
+    postJson.mockRejectedValueOnce(new Error('offline'));
+
+    await expect(service.stop(name)).rejects.toThrow('offline');
+    expect(service.jobStartingStopping()).toEqual({});
   });
 });

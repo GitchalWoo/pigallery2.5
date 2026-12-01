@@ -1,4 +1,4 @@
-import {Component, forwardRef, Input, type OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, forwardRef, input, ChangeDetectionStrategy} from '@angular/core';
 import {type ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, type Validator} from '@angular/forms';
 import {SortByDirectionalTypes, type SortingMethod} from '../../../../../../../common/entities/SortingMethods';
 import {enumToTranslatedArray} from '../../../../EnumTranslations';
@@ -40,17 +40,13 @@ import {errorMessage} from '../../../../../../../common/entities/Error';
 ]
 })
 export class SortingMethodSettingsEntryComponent
-  implements ControlValueAccessor, Validator, OnInit {
-  @Input() sortingByEnum!: Record<string, number | string> & Record<number, string>;
+  implements ControlValueAccessor, Validator {
+  readonly sortingByEnum = input.required<Record<string, number | string> & Record<number, string>>();
 
   public sortingMethod!: SortingMethod; // set by writeValue()
-  public sortingByTypes: { key: number; value: string }[] = [];
+  public readonly sortingByTypes = computed(() => enumToTranslatedArray(this.sortingByEnum()));
 
   constructor(private notificationService: NotificationService) {
-  }
-
-  ngOnInit(): void {
-    this.sortingByTypes = enumToTranslatedArray(this.sortingByEnum);
   }
 
   public onTouched(): void {

@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, Output, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, input, output, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {JobProgressStates, type OnTimerJobProgressDTO,} from '../../../../../../common/entities/job/JobProgressDTO';
 import {ScheduledJobsService} from '../../scheduled-jobs.service';
 import {NotificationService} from '../../../../model/notification.service';
@@ -17,15 +17,16 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [NgIconComponent]
 })
 export class JobButtonComponent {
-  @Input() jobName!: string;
-  @Input() config!: Record<string, unknown>;
-  @Input() shortName = false;
-  @Input() disabled = false;
-  @Input() soloRun = false;
-  @Input() allowParallelRun = false;
-  @Input() danger = false;
+  readonly jobName = input.required<string>();
+  readonly config = input<Record<string, unknown>>();
+  readonly shortName = input(false);
+  readonly disabled = input(false);
+  readonly soloRun = input(false);
+  readonly allowParallelRun = input(false);
+  readonly danger = input(false);
   JobProgressStates = JobProgressStates;
-  @Output() jobError = new EventEmitter<string>();
+  readonly jobError = output<string>();
+  readonly startingStopping = computed(() => !!this.jobsService.jobStartingStopping()[this.jobName()]);
   private modalRef: BsModalRef | null = null;
 
   constructor(
@@ -36,31 +37,24 @@ export class JobButtonComponent {
   ) {
   }
 
-  private populateConfig() {
-    if (this.config) {
-      return;
-    }
-    const c = this.jobsService.getDefaultConfig(this.jobName); // can return with null
-    if (c) {
-      this.config = c;
-    }
+
+  /**
+   * The given config, else the job's default one once the available jobs are loaded.
+   * Not a computed: the workflow form edits a schedule's config in place, and the
+   * progress is looked up by a hash of its current values.
+   */
+  private get jobConfig(): Record<string, unknown> | undefined {
+    return this.config() ?? this.jobsService.getDefaultConfig(this.jobName()) ?? undefined;
   }
 
-  public get Running(): boolean {
-    return (
-      this.Progress &&
-      (this.Progress.state === JobProgressStates.running ||
-        this.Progress.state === JobProgressStates.cancelling)
-    );
+  get Progress(): OnTimerJobProgressDTO | undefined {
+    return this.jobsService.progress()[JobDTOUtils.getHashName(this.jobName(), this.jobConfig)];
   }
 
-  get Progress(): OnTimerJobProgressDTO {
-    this.populateConfig();
-    return this.jobsService.progress.value[
-      JobDTOUtils.getHashName(this.jobName, this.config)
-      ];
+  get Running(): boolean {
+    const state = this.Progress?.state;
+    return state === JobProgressStates.running || state === JobProgressStates.cancelling;
   }
-
 
   public hideModal(): void {
     this.modalRef?.hide();
@@ -71,7 +65,7 @@ export class JobButtonComponent {
     // if we show the button in short form (at the jobs settings),
     // we assume users know what they are doing,
     // so we do not show a confirm window.
-    if(this.shortName){
+    if (this.shortName()) {
       await this.start();
       return;
     }
@@ -85,18 +79,17 @@ export class JobButtonComponent {
 
   public async start(): Promise<boolean> {
     this.jobError.emit('');
-    this.populateConfig();
     try {
       await this.jobsService.start(
-        this.jobName,
-        this.config,
-        this.soloRun,
-        this.allowParallelRun
+        this.jobName(),
+        this.jobConfig,
+        this.soloRun(),
+        this.allowParallelRun()
       );
       this.notification.success(
         $localize`Job started` +
         ': ' +
-        this.backendTextService.getJobName(this.jobName)
+        this.backendTextService.getJobName(this.jobName())
       );
       return true;
     } catch (err) {
@@ -112,11 +105,11 @@ export class JobButtonComponent {
   public async stop(): Promise<boolean> {
     this.jobError.emit('');
     try {
-      await this.jobsService.stop(this.jobName);
+      await this.jobsService.stop(this.jobName());
       this.notification.info(
         $localize`Stopping job` +
         ': ' +
-        this.backendTextService.getJobName(this.jobName)
+        this.backendTextService.getJobName(this.jobName())
       );
       return true;
     } catch (err) {

@@ -1,3 +1,4 @@
+import {TestBed} from '@angular/core/testing';
 import {type UserDTO, UserRoles} from '../../../../../common/entities/UserDTO';
 import {type AuthenticationService} from '../../../model/network/authentication.service';
 import {type NetworkService} from '../../../model/network/network.service';
@@ -16,7 +17,7 @@ describe('UsersComponent OIDC unlink', () => {
     const network = {deleteJson: vi.fn().mockResolvedValue(undefined), getJson: vi.fn().mockResolvedValue([remaining])};
     const service = new UsersSettingsService(network as unknown as NetworkService);
     const auth = {user: () => current} as unknown as AuthenticationService;
-    const component = new UsersComponent(auth, service, null!, null!, null!);
+    const component = TestBed.runInInjectionContext(() => new UsersComponent(auth, service, null!, null!, null!));
 
     expect(component.canUnlinkOidc(linked)).toBe(true);
     for (const blocked of [remaining, {...linked, id: current.id, name: current.name}, {...linked, role: UserRoles.Developer}]) {
@@ -27,7 +28,7 @@ describe('UsersComponent OIDC unlink', () => {
 
     await component.unlinkOidc(linked);
     expect(network.deleteJson).toHaveBeenCalledWith('/user/2/oidc');
-    expect(component.users).toEqual([remaining]);
+    expect(component.users()).toEqual([remaining]);
   });
 
   it('shows an error when unlinking fails', async () => {
@@ -35,7 +36,7 @@ describe('UsersComponent OIDC unlink', () => {
     const auth = {user: () => ({id: 1, name: 'manager', role: UserRoles.Admin})} as unknown as AuthenticationService;
     const service = {unlinkOidc: vi.fn().mockRejectedValue(new Error('Failed'))} as unknown as UsersSettingsService;
     const notification = {error: vi.fn()};
-    const component = new UsersComponent(auth, service, notification as unknown as NotificationService, null!, null!);
+    const component = TestBed.runInInjectionContext(() => new UsersComponent(auth, service, notification as unknown as NotificationService, null!, null!));
     await component.unlinkOidc(user);
     expect(notification.error).toHaveBeenCalledWith('Could not unlink OIDC identity');
   });
@@ -49,7 +50,7 @@ describe('UsersComponent OIDC unlink', () => {
         hasAccount: () => hasAccount,
         isAuthorized: (minimumRole: UserRoles) => role >= minimumRole,
       } as unknown as AuthenticationService;
-      const component = new UsersComponent(auth, service, null!, null!, null!);
+      const component = TestBed.runInInjectionContext(() => new UsersComponent(auth, service, null!, null!, null!));
       component.ngOnInit();
       expect(component.Enabled).toBe(hasAccount && role >= UserRoles.Admin);
     }
@@ -60,8 +61,8 @@ describe('UsersComponent OIDC unlink', () => {
     const required = Config.Users.authenticationRequired;
     const navigation = {toLogin: vi.fn().mockResolvedValue(true)} as unknown as NavigationService;
     const router = {url: '/admin'} as Router;
-    const component = (hasAccount: boolean) => new UsersComponent(
-      {hasAccount: () => hasAccount} as unknown as AuthenticationService, null!, null!, navigation, router);
+    const component = (hasAccount: boolean) => TestBed.runInInjectionContext(() => new UsersComponent(
+      {hasAccount: () => hasAccount} as unknown as AuthenticationService, null!, null!, navigation, router));
     try {
       Config.Users.authenticationRequired = false;
       expect(component(false).NeedsSignIn).toBe(true);

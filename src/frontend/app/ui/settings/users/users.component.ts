@@ -1,4 +1,4 @@
-import {Component, type OnInit, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, type OnInit, signal, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {ModalDirective} from 'ngx-bootstrap/modal';
 import {type UserDTO, UserRoles} from '../../../../../common/entities/UserDTO';
 import {AuthenticationService} from '../../../model/network/authentication.service';
@@ -27,11 +27,11 @@ import {DirectorySearchListSettingsComponent} from '../directory-search-list/dir
 })
 export class UsersComponent implements OnInit {
 
-  @ViewChild('userModal', {static: false}) public childModal!: ModalDirective;
-  @ViewChild('editUserModal', {static: false}) public editModal!: ModalDirective;
+  readonly childModal = viewChild.required<ModalDirective>('userModal');
+  readonly editModal = viewChild.required<ModalDirective>('editUserModal');
   public newUser = {} as UserDTO;
   public userRoles: { key: number; value: string }[] = [];
-  public users: UserDTO[] = [];
+  public readonly users = signal<UserDTO[]>([]);
   public error: string | null = null;
   public inProgress = false;
 
@@ -137,7 +137,7 @@ export class UsersComponent implements OnInit {
   initNewUser(): void {
     this.newUser = {role: UserRoles.User} as UserDTO;
     this.newUserPasswordConfirm = '';
-    this.childModal.show();
+    this.childModal().show();
   }
 
   async addNewUser(): Promise<void> {
@@ -149,7 +149,7 @@ export class UsersComponent implements OnInit {
       }
       await this.userSettings.createUser(this.newUser);
       await this.getUsersList();
-      this.childModal.hide();
+      this.childModal().hide();
     } catch (e) {
       const err = isErrorDTO(e) ? e : undefined;
       this.notification.error(
@@ -162,18 +162,18 @@ export class UsersComponent implements OnInit {
   async updateRole(user: UserDTO): Promise<void> {
     await this.userSettings.updateRole(user);
     await this.getUsersList();
-    this.childModal.hide();
+    this.childModal().hide();
   }
 
   async deleteUser(user: UserDTO): Promise<void> {
     await this.userSettings.deleteUser(user);
     await this.getUsersList();
-    this.childModal.hide();
+    this.childModal().hide();
   }
 
   async openEditUser(user: UserDTO): Promise<void> {
     await this.getUsersList();
-    const fresh = this.users.find(u => u.id === user.id) || user;
+    const fresh = this.users().find(u => u.id === user.id) || user;
     this.editUser = { ...fresh };
     this.editOriginalUser = Utils.clone(this.editUser);
     const defaultQuery: SearchQueryDTO = { type: SearchQueryTypes.any_text, value: '' } as TextSearch;
@@ -186,7 +186,7 @@ export class UsersComponent implements OnInit {
     } as UserSettingsDTO;
     this.newPassword = '';
     this.confirmNewPassword = '';
-    this.editModal.show();
+    this.editModal().show();
   }
 
 
@@ -229,7 +229,7 @@ export class UsersComponent implements OnInit {
       await this.userSettings.updateSettings(editUser.id, settings);
       this.notification.success($localize`User settings saved successfully`);
       await this.getUsersList();
-      this.editModal.hide();
+      this.editModal().hide();
     } catch (e) {
       const err = isErrorDTO(e) ? e : undefined;
       this.notification.error(
@@ -241,9 +241,9 @@ export class UsersComponent implements OnInit {
 
   private async getUsersList(): Promise<void> {
     try {
-      this.users = await this.userSettings.getUsers();
+      this.users.set(await this.userSettings.getUsers());
     } catch (err) {
-      this.users = [];
+      this.users.set([]);
       if ((err as ErrorDTO).code !== ErrorCodes.USER_MANAGEMENT_DISABLED) {
         throw err;
       }

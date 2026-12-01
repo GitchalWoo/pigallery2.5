@@ -57,6 +57,13 @@ authentication part of phase 2 (user, sharing, notifications, app shell, login p
 Phase 1 is done in S4a-2 (thumbnail state as signals; zoneless tests of the photo and folder
 tiles: generation, failure, replacement preview, caption timer), as is the gallery content
 pipeline of phases 2 and 3 (content, filters, sorting, grid size, navigator, share dialog).
+The settings and jobs part of phase 4 is done in S4a-3 (settings and job state as signals; zoneless
+tests of the job button, job progress, gallery statistic, admin mode and admin menu). Still open for
+S4b there: the settings forms edit the loaded settings object in place, which does not notify the
+`settings` signal (the cards' `states` are rebuilt only when settings load), and the
+`ControlValueAccessor` writes of `SettingsEntryComponent`, `WorkflowComponent` and
+`SortingMethodSettingsEntryComponent`, plus the settings entry's `FileReader` callback, still rely on
+Zone.js.
 
 | Phase | Scope | Exit requirement |
 | --- | --- | --- |

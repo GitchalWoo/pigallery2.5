@@ -1,3 +1,4 @@
+import {TestBed} from '@angular/core/testing';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 import type {AuthenticationService} from '../../../../model/network/authentication.service';
 import {describe, expect, it, vi} from 'vitest';
@@ -7,7 +8,7 @@ import {PRISM_THEME} from '../../../../../../common/config/public/PrismTheme';
 
 describe('Prism selection in saved theme configurations', () => {
   const setup = (themes: ThemeConfig[]) => {
-    const component = new SettingsEntryComponent(null!, null!, null!, null!);
+    const component = TestBed.runInInjectionContext(() => new SettingsEntryComponent(null!, null!, null!, null!));
     component.state = {
       rootConfig: {__state: {availableThemes: {value: themes, arrayType: ThemeConfig}}}
     } as any;
@@ -47,7 +48,7 @@ describe('Prism selection in saved theme configurations', () => {
   });
 
   it('handles theme controls before settings state is bound', () => {
-    const component = new SettingsEntryComponent(null!, null!, null!, null!);
+    const component = TestBed.runInInjectionContext(() => new SettingsEntryComponent(null!, null!, null!, null!));
     component.onChange = vi.fn();
     expect(component.AvailableThemes.map(theme => theme.key)).toEqual(['default', 'prism']);
     expect(component.SelectedThemeSettings).toEqual({theme: 'N/A'});
@@ -71,7 +72,7 @@ describe('role settings', () => {
   it('limits even cached role options to the current user', () => {
     let role = UserRoles.Admin;
     const auth = {isAuthorized: (required: UserRoles) => role >= required};
-    const component = new SettingsEntryComponent(null!, null!, null!, auth as AuthenticationService);
+    const component = TestBed.runInInjectionContext(() => new SettingsEntryComponent(null!, null!, null!, auth as AuthenticationService));
     const state = {isEnumType: true, type: UserRoles, tags: {uiOptions: [UserRoles.Admin, UserRoles.Developer]}} as any;
     expect(component.getOptionsView(state).map(option => option.key)).toEqual([UserRoles.Admin]);
     role = UserRoles.Developer;
@@ -82,7 +83,7 @@ describe('role settings', () => {
 // #1315: the limits of a number setting are shown on its field and the form can't be saved out of them
 describe('number setting limits', () => {
   const setup = (value: number, limits: { min?: number, max?: number } = {min: 8, max: 64}) => {
-    const component = new SettingsEntryComponent(null!, null!, null!, null!);
+    const component = TestBed.runInInjectionContext(() => new SettingsEntryComponent(null!, null!, null!, null!));
     component.writeValue({type: 'unsignedInt', value, default: 16, ...limits} as any);
     return component;
   };

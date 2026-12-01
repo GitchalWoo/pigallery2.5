@@ -1,4 +1,4 @@
-import { Component, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ExtensionInstallerService } from './extension-installer.service';
 import { type ExtensionListItem } from '../../../../../common/entities/extension/ExtensionListItem';
 import { NotificationService } from '../../../model/notification.service';
@@ -16,11 +16,11 @@ import {errorMessage} from '../../../../../common/entities/Error';
     imports: [NgIconComponent, ModalDirective]
 })
 export class ExtensionInstallerComponent {
-  @ViewChild('extensionsModal', { static: false }) public extensionsModal!: ModalDirective;
+  readonly extensionsModal = viewChild.required<ModalDirective>('extensionsModal');
 
-  public extensions: ExtensionListItem[] = [];
-  public loading = false;
-  public error: string | null = null;
+  public readonly extensions = signal<ExtensionListItem[]>([]);
+  public readonly loading = signal(false);
+  public readonly error = signal<string | null>(null);
 
   constructor(
     public settingsService: SettingsService,
@@ -29,22 +29,22 @@ export class ExtensionInstallerComponent {
   ) {}
 
   public openExtensionsModal(): void {
-    this.extensionsModal.show();
+    this.extensionsModal().show();
     this.loadExtensions();
   }
 
   public loadExtensions(): void {
-    this.loading = true;
-    this.error = null;
+    this.loading.set(true);
+    this.error.set(null);
 
     this.extensionService.getExtensions()
       .then(extensions => {
-        this.extensions = extensions;
-        this.loading = false;
+        this.extensions.set(extensions);
+        this.loading.set(false);
       })
       .catch(err => {
-        this.error = 'Failed to load extensions: ' + (err.message || err);
-        this.loading = false;
+        this.error.set('Failed to load extensions: ' + (err.message || err));
+        this.loading.set(false);
         this.notificationService.error('Failed to load extensions', errorMessage(err));
       });
   }
@@ -54,7 +54,7 @@ export class ExtensionInstallerComponent {
       return;
     }
 
-    this.loading = true;
+    this.loading.set(true);
     try {
       await this.extensionService.installExtension(extension.id);
       extension.installed = true;
@@ -64,7 +64,7 @@ export class ExtensionInstallerComponent {
       this.notificationService.error(`Failed to install extension "${extension.name}"`, errorMessage(err));
     }finally {
 
-      this.loading = false;
+      this.loading.set(false);
     }
   }
 }

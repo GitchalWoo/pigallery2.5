@@ -1,7 +1,7 @@
-import {type AfterViewInit, Component, ElementRef, type OnInit, QueryList, ViewChildren, ChangeDetectionStrategy} from '@angular/core';
+import {Component, type OnInit, viewChildren, ChangeDetectionStrategy} from '@angular/core';
 import {NotificationService} from '../../model/notification.service';
 import {NotificationType} from '../../../../common/entities/NotificationDTO';
-import { ViewportScroller, AsyncPipe, DatePipe } from '@angular/common';
+import { ViewportScroller, DatePipe } from '@angular/common';
 import {ConfigStyle, SettingsService} from '../settings/settings.service';
 import {ConfigPriority} from '../../../../common/config/public/ClientConfig';
 import {WebConfig} from '../../../../common/config/private/WebConfig';
@@ -37,16 +37,13 @@ import { ScheduledJobsService } from '../settings/scheduled-jobs.service';
     UsersComponent,
     SharingsListComponent,
     ExtensionInstallerComponent,
-    AsyncPipe,
     DatePipe,
     StringifyEnum
 ]
 })
-export class AdminComponent implements OnInit, AfterViewInit {
-  @ViewChildren('setting') settingsComponents!: QueryList<ISettingsComponent>;
-  @ViewChildren('setting', {read: ElementRef})
-  settingsComponentsElemRef!: QueryList<ElementRef>;
-  contents: ISettingsComponent[] = [];
+export class AdminComponent implements OnInit {
+  /** The settings cards, listed in the side menu. */
+  readonly settingsComponents = viewChildren<ISettingsComponent>('setting');
   configPriorities: { key: number; value: string; }[];
   configStyles: { key: number; value: string; }[];
   public readonly ConfigPriority = ConfigPriority;
@@ -65,10 +62,6 @@ export class AdminComponent implements OnInit, AfterViewInit {
     const wc = WebConfigClassBuilder.attachPrivateInterface(new WebConfig());
     this.configPaths = Object.keys(wc.State as object)
         .filter(s => !wc.__state[s].volatile);
-  }
-
-  ngAfterViewInit(): void {
-    setTimeout(() => (this.contents = this.settingsComponents.toArray()), 0);
   }
 
   ngOnInit(): void {

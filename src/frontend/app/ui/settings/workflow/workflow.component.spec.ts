@@ -1,8 +1,7 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {NO_ERRORS_SCHEMA} from '@angular/core';
-import {AsyncPipe, DatePipe} from '@angular/common';
+import {NO_ERRORS_SCHEMA, signal} from '@angular/core';
+import {DatePipe} from '@angular/common';
 import {FormsModule} from '@angular/forms';
-import {of} from 'rxjs';
 import {ModalDirective} from 'ngx-bootstrap/modal';
 import {provideIcons} from '@ng-icons/core';
 import {
@@ -37,12 +36,12 @@ describe('WorkflowComponent - job details toggle', () => {
             isValidJob: () => true,
             getConfigTemplate: (): unknown[] => [],
             getProgress: (): null => null,
-            progress: of({}),
-            availableJobs: of([]),
-            availableMessengers: of([]),
+            progress: signal({}),
+            availableJobs: signal([]),
+            availableMessengers: signal([]),
           }
         },
-        {provide: SettingsService, useValue: {configStyle: ConfigStyle.full}},
+        {provide: SettingsService, useValue: {configStyle: signal(ConfigStyle.full)}},
         {
           provide: BackendtextService,
           useValue: {getJobName: (n: string) => n, getJobDescription: (): string => null!, get: (n: string) => n}
@@ -54,7 +53,7 @@ describe('WorkflowComponent - job details toggle', () => {
     })
       // only the template of this component is under test: its child components are left unrendered
       .overrideComponent(WorkflowComponent, {
-        set: {imports: [FormsModule, ModalDirective, AsyncPipe, DatePipe], schemas: [NO_ERRORS_SCHEMA]}
+        set: {imports: [FormsModule, ModalDirective, DatePipe], schemas: [NO_ERRORS_SCHEMA]}
       })
       .compileComponents();
     fixture = TestBed.createComponent(WorkflowComponent);

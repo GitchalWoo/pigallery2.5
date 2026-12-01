@@ -1,3 +1,4 @@
+import {TestBed} from '@angular/core/testing';
 import {ExtensionInstallerComponent} from './extension-installer.component';
 import {type SettingsService} from '../settings.service';
 import {type ExtensionInstallerService} from './extension-installer.service';
@@ -9,11 +10,11 @@ import {type ExtensionListItem} from '../../../../../common/entities/extension/E
 describe('ExtensionInstallerComponent errors', () => {
   const create = (installExtension: () => Promise<void>) => {
     const error = vi.fn();
-    const component = new ExtensionInstallerComponent(
+    const component = TestBed.runInInjectionContext(() => new ExtensionInstallerComponent(
       {getSettings: vi.fn()} as unknown as SettingsService,
       {installExtension} as unknown as ExtensionInstallerService,
       {error, success: vi.fn()} as unknown as NotificationService
-    );
+    ));
     return {component, error};
   };
 

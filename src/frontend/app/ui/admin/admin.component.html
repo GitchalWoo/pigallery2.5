@@ -27,7 +27,7 @@
     <div class="form-horizontal">
       <div class="d-flex justify-content-between">
         <div>
-          @let build = (settingsService.settings | async)!.Environment;
+          @let build = settingsService.settings().Environment;
           <div class="version-area" #versionArea
             (mouseenter)="versionDetailsOpen = true"
             (mouseleave)="leaveVersionArea(versionArea)"
@@ -67,17 +67,17 @@
                 dropdownToggle
                 id="config-priority"
                 class="btn btn-danger dropdown-toggle"
-                [class.btn-secondary]="settingsService.configPriority === ConfigPriority.basic"
-                [class.btn-warning]="settingsService.configPriority === ConfigPriority.advanced"
-                [class.btn-danger]="settingsService.configPriority === ConfigPriority.underTheHood"
+                [class.btn-secondary]="settingsService.configPriority() === ConfigPriority.basic"
+                [class.btn-warning]="settingsService.configPriority() === ConfigPriority.advanced"
+                [class.btn-danger]="settingsService.configPriority() === ConfigPriority.underTheHood"
                 data-bs-toggle="dropdown" aria-expanded="false">
-                {{ConfigPriority[settingsService.configPriority] | stringifyEnum}}
+                {{ConfigPriority[settingsService.configPriority()] | stringifyEnum}}
               </button>
               <ul class="dropdown-menu dropdown-menu-right" *dropdownMenu>
                 @for (cp of configPriorities; track cp) {
                   <li>
                     <button type="button" class="dropdown-item"
-                    (click)="settingsService.configPriority = cp.key; settingsService.configSetupChanged()">{{cp.value}}</button>
+                    (click)="settingsService.configPriority.set(cp.key); settingsService.configSetupChanged()">{{cp.value}}</button>
                   </li>
                 }
               </ul>
@@ -87,16 +87,16 @@
                 dropdownToggle
                 id="config-style"
                 class="btn dropdown-toggle"
-                [class.btn-secondary]="settingsService.configStyle === ConfigStyle.full"
-                [class.btn-primary]="settingsService.configStyle === ConfigStyle.compact"
+                [class.btn-secondary]="settingsService.configStyle() === ConfigStyle.full"
+                [class.btn-primary]="settingsService.configStyle() === ConfigStyle.compact"
                 data-bs-toggle="dropdown" aria-expanded="false">
-                {{ConfigStyle[settingsService.configStyle] | stringifyEnum}}
+                {{ConfigStyle[settingsService.configStyle()] | stringifyEnum}}
               </button>
               <ul class="dropdown-menu dropdown-menu-right" *dropdownMenu>
                 @for (cp of configStyles; track cp) {
                   <li>
                     <button type="button" class="dropdown-item"
-                    (click)="settingsService.configStyle = cp.key; settingsService.configSetupChanged()">{{cp.value}}</button>
+                    (click)="settingsService.configStyle.set(cp.key); settingsService.configSetupChanged()">{{cp.value}}</button>
                   </li>
                 }
               </ul>
@@ -113,15 +113,15 @@
               <div class="card-body text-md-start text-center align-content-md-start align-content-center">
                 <h5 i18n="title of left card in settings page that contains settings contents" class="card-title">
                 Menu</h5>
-                @for (s of contents; track s) {
+                @for (s of settingsComponents(); track s.ConfigPath()) {
                   <div class="py-md-1 px-md-0"
                     [hidden]="!s.HasAvailableSettings">
                     <button type="button" class="btn btn-link btn-settings-nav nav-link text-start p-0 text-nowrap"
-                      (click)="viewportScroller.scrollToAnchor(s.ConfigPath)"
+                      (click)="viewportScroller.scrollToAnchor(s.ConfigPath())"
                       >
-                      <ng-icon [name]="s.icon"></ng-icon> {{s.Name}}
+                      <ng-icon [name]="s.icon()"></ng-icon> {{s.Name}}
                     </button>
-                    @for (n of s.nestedConfigs; track n) {
+                    @for (n of s.nestedConfigs(); track n.id) {
                       <button type="button" class="btn btn-link btn-settings-nav nav-link text-start ms-3 p-0  text-nowrap"
                         [hidden]="!n.visible()"
                         (click)="viewportScroller.scrollToAnchor(n.id)">
@@ -165,7 +165,7 @@
         <div class="col-12">
           <div class="text-end">
             <ng-container i18n>Up time</ng-container><!--
-            -->: {{(settingsService.settings | async)!.Environment.upTime | date:'medium'}}
+            -->: {{settingsService.settings().Environment.upTime | date:'medium'}}
           </div>
         </div>
       </div>
