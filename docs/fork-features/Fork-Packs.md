@@ -69,11 +69,11 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | S1b | Test and lint tooling catch-up (done, #90) | M | S1a | — |
 | S2 | Node 26 everywhere (done, #91) | S–M | S1a, S1b | Docker images |
 | S3 | Drop `ngx-cookie-service` and `ngx-toastr` (done, #92) | M | — | Cookie handling |
-| S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors (in progress: S4a-1 (#93), S4a-2 (#94), S4a-3 (#95) and S4a-4 (#96) done) | L | S3 | — |
-| S4b | Zoneless cutover (phase 6), signal lint rules | M | S4a | — |
+| S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors (done: S4a-1 to S4a-5, #93–#97) | L | S3 | — |
+| S4b | Zoneless cutover (phase 6), signal lint rules (done) | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
 
-S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90), S2 (#91) and S3 (#92) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
+S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90), S2 (#91), S3 (#92), S4a (#93–#97) and S4b are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
 - S0 came first so every later pack compiles under strict TypeScript.
 - G1–G5 come right after S0, in one PR with one commit per pack (user decision, 2026-11-29), so UX1 and every later pack are written under the new checks. UX1 came before any other feature work (#84).
@@ -292,6 +292,15 @@ Branch `port/upstream-s4b-zoneless`. Adapted from `d2a4b3b8` (#1248).
 - Gates: full Vitest suite, `npm run build-en`, full Cypress suite (including `bootstrap.cy.ts` for the date and time pickers), and browser checks of thumbnail loading, Timeline scrolling and Back restore, lightbox navigation and slideshow, uploads, map and settings.
 - Lint: turn on angular-eslint's `prefer-signals`, `prefer-output-emitter-ref`, `prefer-signal-model` and `prefer-output-readonly` as errors, so new code cannot bring the decorators back. The OnPush rule follows only for the areas where S4a chose OnPush (see the decisions above); it stays off otherwise.
 - Update AGENTS.md (Angular 22 notes), [Upstream-Porting.md](Upstream-Porting.md) (frontend component row), [Techdebt.md](Techdebt.md) F7 and the zoneless plan's status.
+
+**Done.** Differences from the plan (impact report approved 2026-12-01, with its three recommended answers):
+
+- Angular 22 is zoneless by default, so the cutover removes `provideZoneChangeDetection()` instead of adding `provideZonelessChangeDetection()` (as upstream). Without the zone polyfill, the unit-test builder no longer adds `zone.js/testing`: every Vitest spec runs zoneless, not only those that ask for it.
+- The unused `src/frontend/polyfills.ts` imported `zone.js` and is deleted; `tsconfig.app.json` types `$localize` through `"types": ["@angular/localize"]`, like the spec config (user decision).
+- The audit found three places that only Zone.js rendered, now signals with zoneless specs: the settings SVG icon import (`FileReader`), the search box on Back and Forward, and the share dialog (which updated only through incidental notifications). An ngx-bootstrap modal opened from a template is a root view of its own, which `markForCheck()` of the opening component does not reach; a navigation does not notify Angular by itself. The full Cypress run found two more: the Timeline stayed empty (its template reads the store's plain state, and only the lightbox read the store's signal; it now marks itself for check on every store change), and ngx-leaflet 22.0.0 throws from a resize timer it does not clear when its map is destroyed, an error Zone.js used to swallow (`LeafletResizeGuardDirective` clears it). The users edit dialog marks its view instead of relying on the users list signal. The settings forms and `ControlValueAccessor`s needed no change: `NgModel` marks its view after a write. The impact report's claim that any signal refreshes the whole `Eager` tree was wrong (a signal refreshes only the views that read it; `markForCheck()` and template events refresh more), and is corrected in AGENTS.md.
+- Two specs that waited the zone way were adapted without changing their checks: collection states (`vi.waitFor()` instead of `whenStable()` + `detectChanges()`) and the controls' download item (clicks the menu toggle instead of calling `BsDropdownDirective.show()` from outside Angular).
+- `shell-polish.cy.ts` focused the admin version link before the settings arrived (it has no `href` until then); it waits for `a.version[href]` now, its checks unchanged.
+- Lint: the four rules apply to specs too (user decision; 38 spec stub signals became `readonly`). `GridSizeMenuComponent`'s size is a `model()`. `ChangeDetectionStrategy.Eager` stays explicit on every component (user decision).
 
 ---
 

@@ -14,7 +14,6 @@ later, **L** = cleanup.
 
 | # | Item | Where | Priority | Notes |
 |---|---|---|---|---|
-| F7 | Full zoneless change detection | `main.ts`, `angular.json` | M | **Approved 2026-11-28** as [Fork-Packs](Fork-Packs.md) S4a/S4b, because upstream is zoneless since #1272 (`d2a4b3b8`). Until then the app keeps `provideZoneChangeDetection()` and `zone.js`. PiGallery2 relies on plain RxJS subscriptions, media `onload` handlers, and router/window events without manual `markForCheck()`. Unit tests were modernized to native `async/await` in Vitest. Proposed idea: [Implement zoneless](ZONELESS_MIGRATION_PLAN.md), with component-level preparation, compatibility rules, and validation gates; implementation not started. |
 | T10 | Loaded Timeline days are never dropped | `TimelineStore` | L | The continuous timeline keeps every loaded day for the session (about 1 KB per media), so scrolling through a very large library grows memory. Drop the media of days far from the screen back to `empty` (they reload when they get near again) once a measured library needs it. |
 
 ## Security follow-ups
@@ -272,3 +271,15 @@ F9 ([Fork-Packs](Fork-Packs.md) S3, #92): `ngx-toastr` (Angular 21 peers, kept o
 override) and `ngx-cookie-service` are gone, with the override and the toastr stylesheet. A
 `CookieHelper` reads the CSRF token and writes the two settings cookies; `ToastService` and the
 toast components in `app/ui/toast/` show the toasts, with signals.
+
+## Completed Zoneless Change Detection (2026-12-01)
+
+F7 ([Fork-Packs](Fork-Packs.md) S4a/S4b): the app runs without Zone.js, as upstream does since #1272.
+S4a (#93–#97) moved shared state and component APIs to signals with Zone.js still on; S4b removed
+`provideZoneChangeDetection()` and the `zone.js` dependency, added `provideBrowserGlobalErrorListeners()`,
+and turned on the angular-eslint signal rules. Without the zone polyfill, every Vitest spec runs zoneless
+as well. The 2026-10-08 evaluation below (views waiting for a click) is resolved by those signals; S4b's
+audit fixed the last plain fields that only Zone.js rendered (the settings SVG icon import, the search
+box on Back and Forward, the share dialog, the Timeline page, the users edit dialog, an ngx-leaflet timer
+whose error Zone.js swallowed). [ZONELESS_MIGRATION_PLAN.md](ZONELESS_MIGRATION_PLAN.md)
+has the inventory.
