@@ -1,5 +1,5 @@
 import {PRISM_THEME} from '../../../../../../common/config/public/PrismTheme';
-import {Component, forwardRef, input, type OnChanges, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, forwardRef, input, type OnChanges, signal, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import { type ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, type Validator, FormsModule } from '@angular/forms';
 import {Utils} from '../../../../../../common/Utils';
 import {type propertyTypes} from 'typeconfig/common';
@@ -96,8 +96,13 @@ export class SettingsEntryComponent
   newThemeModalRef: BsModalRef | null = null;
   iconModal?: {
     ref?: BsModalRef,
-    error?: string
   };
+  readonly iconError = signal<string | null>(null);
+  /**
+   * The icon modal is a root view of its own (ngx-bootstrap attaches it to the ApplicationRef), so
+   * markForCheck() here does not reach it. Its template reads this through svgValue instead.
+   */
+  private readonly svgRevision = signal(0);
   readonly noChangeDetection = input(false);
   public readonly ConfigStyle = ConfigStyle;
   protected readonly SortByTypes = SortByTypes;
@@ -142,6 +147,7 @@ export class SettingsEntryComponent
   }
 
   get svgValue(): SVGIconConfig & StatefulConfig {
+    this.svgRevision();
     return this.state.value as SVGIconConfig & StatefulConfig;
   }
 
@@ -547,6 +553,7 @@ export class SettingsEntryComponent
 
   showIconModal(template: TemplateRef<unknown>): void {
     this.iconModal = {};
+    this.iconError.set(null);
     this.iconModal.ref = this.modalService.show(template, {
       class: 'modal-lg',
     });
@@ -585,10 +592,10 @@ export class SettingsEntryComponent
         this.svgValue.viewBox = wb ?? ''; // the renderer falls back to the default for both
       } catch (e) {
         console.error(e);
-        if (this.iconModal) {
-          this.iconModal.error = 'Can\'t parse SVG file: ' + errorMessage(e);
-        }
+        this.iconError.set('Can\'t parse SVG file: ' + errorMessage(e));
       }
+      // a FileReader callback does not notify Angular: the previews follow this signal
+      this.svgRevision.update(r => r + 1);
       this.onChange(null);
     };
     reader.readAsText(file);

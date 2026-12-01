@@ -35,9 +35,11 @@ export class GalleryShareComponent implements OnDestroy {
     return !!(content?.directory || content?.searchResult);
   });
   readonly dropDownItem = input(false);
-  url = '';
-  urlValid = false;
-  shareRequestPending = false;
+  // signals: the dialog is a root view of its own (ngx-bootstrap attaches it to the ApplicationRef), and these
+  // change after a request, when no event of the dialog tells Angular to check it
+  readonly url = signal('');
+  readonly urlValid = signal(false);
+  readonly shareRequestPending = signal(false);
   showSharingList = false;
 
   input = {
@@ -55,7 +57,7 @@ export class GalleryShareComponent implements OnDestroy {
   currentMediaCount = 0;
   currentRecursiveMediaCount = 0;
   currentMediaCountIsLowerBound = false;
-  sharing: ResponseSharingDTO | null = null;
+  readonly sharing = signal<ResponseSharingDTO | null>(null);
   readonly passwordRequired = Config.Sharing.passwordRequired;
   readonly ValidityTypes = ValidityTypes;
 
@@ -203,64 +205,67 @@ export class GalleryShareComponent implements OnDestroy {
   }
 
   async update(): Promise<void> {
-    if (this.shareRequestPending || this.sharing == null || (!this.isDirectorySharing && !this.currentQuery)) {
+    const current = this.sharing();
+    if (this.shareRequestPending() || current == null || (!this.isDirectorySharing && !this.currentQuery)) {
       return;
     }
-    const {id} = this.sharing;
+    const {id} = current;
     const valid = this.calcValidity();
-    this.urlValid = false;
-    this.url = $localize`loading..`;
-    this.shareRequestPending = true;
+    this.urlValid.set(false);
+    this.url.set($localize`loading..`);
+    this.shareRequestPending.set(true);
     try {
       // isDirectorySharing: currentDir is set, otherwise currentQuery
-      this.sharing = this.isDirectorySharing
+      const sharing = this.isDirectorySharing
         ? await this.sharingService.updateSharingByDirectory(
           id, this.buildDirectoryQuery(this.input.recursive), this.input.password, valid, this.currentDir!, this.input.preventDownload)
         : await this.sharingService.updateSharingByQuery(id, this.currentQuery!, this.input.password, valid,
           undefined, undefined, this.input.preventDownload);
-      this.urlValid = true;
-      this.url = this.sharingService.getUrl(this.sharing);
+      this.sharing.set(sharing);
+      this.urlValid.set(true);
+      this.url.set(this.sharingService.getUrl(sharing));
       await this.updateActiveSharesList();
     } finally {
-      this.shareRequestPending = false;
+      this.shareRequestPending.set(false);
     }
   }
 
   async get(): Promise<void> {
-    if (this.shareRequestPending) {
+    if (this.shareRequestPending()) {
       return;
     }
     if(Config.Sharing.passwordRequired && !this.input.password){
-      this.url = $localize`Set password.`;
+      this.url.set($localize`Set password.`);
       return;
     }
     if (!this.isDirectorySharing && !this.currentQuery) {
-      this.url = $localize`Invalid settings`;
+      this.url.set($localize`Invalid settings`);
       return;
     }
     const valid = this.calcValidity();
-    this.urlValid = false;
-    this.url = $localize`loading..`;
-    this.shareRequestPending = true;
+    this.urlValid.set(false);
+    this.url.set($localize`loading..`);
+    this.shareRequestPending.set(true);
     try {
       // isDirectorySharing: currentDir is set, otherwise currentQuery
-      this.sharing = this.isDirectorySharing
+      const sharing = this.isDirectorySharing
         ? await this.sharingService.createSharingByDirectory(
           this.buildDirectoryQuery(this.input.recursive), this.input.password, valid, this.currentDir!, this.input.preventDownload)
         : await this.sharingService.createSharingByQuery(this.currentQuery!, this.input.password, valid,
           undefined, undefined, this.input.preventDownload);
-      this.url = this.sharingService.getUrl(this.sharing);
-      this.urlValid = true;
+      this.sharing.set(sharing);
+      this.url.set(this.sharingService.getUrl(sharing));
+      this.urlValid.set(true);
       await this.updateActiveSharesList();
     } finally {
-      this.shareRequestPending = false;
+      this.shareRequestPending.set(false);
     }
   }
 
   async openModal(template: TemplateRef<unknown>): Promise<void> {
-    this.url = $localize`Click share to get a link.`;
-    this.urlValid = false;
-    this.sharing = null;
+    this.url.set($localize`Click share to get a link.`);
+    this.urlValid.set(false);
+    this.sharing.set(null);
     this.input.password = '';
     this.input.recursive = false;
     this.input.preventDownload = false;
@@ -270,7 +275,7 @@ export class GalleryShareComponent implements OnDestroy {
     this.modalRef = this.modalService.show(template);
   }
 
-  async copy(url = this.url): Promise<void> {
+  async copy(url = this.url()): Promise<void> {
     if (await this.clipboardService.copy(url)) {
       this.onCopy();
     }
@@ -283,12 +288,12 @@ export class GalleryShareComponent implements OnDestroy {
   public hideModal(): void {
     this.modalRef?.hide();
     this.modalRef = null;
-    this.sharing = null;
+    this.sharing.set(null);
   }
 
   async share() {
     await this.get();
-    if (this.urlValid && this.clipboardService.isSupported) {
+    if (this.urlValid() && this.clipboardService.isSupported) {
       await this.copy();
     }
 

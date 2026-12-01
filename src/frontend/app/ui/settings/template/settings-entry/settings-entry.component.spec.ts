@@ -1,3 +1,4 @@
+import {computed} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 import type {AuthenticationService} from '../../../../model/network/authentication.service';
@@ -126,5 +127,24 @@ describe('number setting limits', () => {
     expect(component.validate()).toEqual({required: true});
     component.required = false;
     expect(component.validate()).toBeNull();
+  });
+});
+
+describe('SVG icon import', () => {
+  it('updates the icon previews from the FileReader callback, which does not notify Angular', async () => {
+    const component = TestBed.runInInjectionContext(() => new SettingsEntryComponent(null!, null!, null!, null!));
+    component.state = {value: {items: '', viewBox: ''}} as any;
+    component.onChange = vi.fn();
+    // stands in for a template binding: the icon modal's view refreshes only when something it reads changes
+    const preview = computed(() => component.svgValue.viewBox);
+    expect(preview()).toBe('');
+    const file = new File(['<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'], 'icon.svg', {type: 'image/svg+xml'});
+
+    component.newSvgFile({target: {files: [file]}} as unknown as Event);
+
+    await vi.waitFor(() => expect(component.onChange).toHaveBeenCalledWith(null));
+    expect(preview()).toBe('0 0 24 24');
+    expect(component.svgValue.items).toContain('<path');
+    expect(component.iconError()).toBeNull();
   });
 });

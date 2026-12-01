@@ -1,6 +1,11 @@
 import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {provideRouter, Router} from '@angular/router';
+import {ActivatedRoute, type Params, provideRouter, Router} from '@angular/router';
+import {BehaviorSubject} from 'rxjs';
+import {provideZonelessTesting, rendered} from '../../../../testing/zoneless';
+import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
+import {QueryParams} from '../../../../../common/QueryParams';
+import {SearchQueryTypes, type TextSearch} from '../../../../../common/entities/SearchQueryDTO';
 import {NgIconsModule} from '@ng-icons/core';
 import {ionChevronDownOutline, ionSaveOutline, ionSearchOutline, ionTrashOutline, ionAddOutline} from '@ng-icons/ionicons';
 import {GallerySearchComponent} from './search.gallery.component';
@@ -50,7 +55,7 @@ describe('GallerySearchComponent - Enter key of phone keyboards (#1214)', () => 
   });
 
   it('should search when the navbar form is submitted', async () => {
-    fixture.componentInstance.rawSearchText = 'cat';
+    fixture.componentInstance.rawSearchText.set('cat');
     fixture.componentInstance.validateRawSearchText();
     const form = (fixture.nativeElement as HTMLElement).querySelector('form.navbar-form');
     form!.dispatchEvent(new Event('submit', {cancelable: true}));
@@ -84,5 +89,35 @@ describe('GallerySearchComponent - Enter key of phone keyboards (#1214)', () => 
 
     expect(hide).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('GallerySearchComponent - zoneless', () => {
+  it('shows a search that changed through the URL (Back, Forward) without another event', async () => {
+    const params = new BehaviorSubject<Params>({});
+    TestBed.configureTestingModule({
+      imports: [NgIconsModule.withIcons({ionChevronDownOutline, ionSaveOutline, ionSearchOutline, ionTrashOutline, ionAddOutline})],
+      providers: [
+        provideZonelessTesting(),
+        SearchQueryParserService,
+        provideRouter([]),
+        {provide: ActivatedRoute, useValue: {params}},
+        {provide: AlbumsService, useValue: {}},
+        {provide: AuthenticationService, useValue: {user: signal({role: UserRoles.Admin})}},
+      ],
+    });
+    TestBed.overrideComponent(GallerySearchFieldBaseComponent, {
+      add: {providers: [{provide: AutoCompleteService, useValue: {}}]}
+    });
+    const fixture = TestBed.createComponent(GallerySearchComponent);
+    let view = await rendered(fixture);
+    const input = () => view.querySelector<HTMLInputElement>('input.search-text')!;
+    expect(input().value).toBe('');
+
+    // a route change that no template event started, as a popstate
+    params.next({[QueryParams.gallery.search.query]: SearchQueryUtils.urlify({type: SearchQueryTypes.any_text, value: 'cat'} as TextSearch)});
+    view = await rendered(fixture);
+    expect(fixture.componentInstance.rawSearchText()).toBe('cat');
+    expect(input().value).toBe('cat');
   });
 });

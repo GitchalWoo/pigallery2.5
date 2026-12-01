@@ -31,23 +31,23 @@
             class="form-control input-md"
             type="text"
             readonly
-            [disabled]="!shareForm.form.valid || !urlValid"
-            [ngModel]="shareForm.form.valid ? url: invalidSettings">
+            [disabled]="!shareForm.form.valid || !urlValid()"
+            [ngModel]="shareForm.form.valid ? url() : invalidSettings">
         </div>
         <div class="col-5 col-sm-3">
-          @if (!sharing) {
+          @if (!sharing()) {
             <button
               type="button" id="getShareButton" name="getShareButton"
               (click)="share()"
-              [disabled]="shareRequestPending || !shareForm.form.valid"
+              [disabled]="shareRequestPending() || !shareForm.form.valid"
               class="btn btn-primary btn-block float-end"
             i18n>Share</button>
           }
-          @if (sharing) {
+          @if (sharing()) {
             <button
               type="button" id="copyButton" name="copyButton"
               (click)="copy()"
-              [disabled]="!urlValid || !shareForm.form.valid"
+              [disabled]="!urlValid() || !shareForm.form.valid"
               class="btn btn-primary btn-block float-end"
             i18n>Copy</button>
           }
@@ -85,7 +85,7 @@
     @if (isDirectorySharing) {
       <div class="form-check mb-2">
         <input class="form-check-input" type="checkbox" id="share-recursive" name="share-recursive"
-          [disabled]="shareRequestPending || !canShareSubfolders"
+          [disabled]="shareRequestPending() || !canShareSubfolders"
           [ngModel]="canShareSubfolders && input.recursive" (ngModelChange)="input.recursive = $event; update()"
           [attr.aria-describedby]="canShareSubfolders ? null : 'share-recursive-unavailable'">
         <label class="form-check-label" for="share-recursive" i18n>Include subfolders</label>
@@ -97,7 +97,7 @@
 
     <div class="form-check mb-2">
       <input class="form-check-input" type="checkbox" id="share-prevent-download" name="share-prevent-download"
-        [disabled]="shareRequestPending" [ngModel]="input.preventDownload" (ngModelChange)="input.preventDownload = $event; update()"
+        [disabled]="shareRequestPending()" [ngModel]="input.preventDownload" (ngModelChange)="input.preventDownload = $event; update()"
         aria-describedby="share-prevent-download-info">
       <label class="form-check-label" for="share-prevent-download" i18n>Prevent downloading</label>
       <div id="share-prevent-download-info" class="form-text" i18n>Blocks ZIP and original-file downloads. Guests can still save previews they can see.</div>
@@ -117,7 +117,7 @@
           class="form-control"
           name="share-password"
           type="password"
-          [disabled]="shareRequestPending"
+          [disabled]="shareRequestPending()"
           (change)="update()"
           [(ngModel)]="input.password"
           i18n-placeholder
@@ -134,13 +134,13 @@
         <input class="form-control" [(ngModel)]="input.valid.amount" (change)="update()"
           name="valid-from"
           id="valid-from"
-          [disabled]="shareRequestPending || input.valid.type === ValidityTypes.Forever"
+          [disabled]="shareRequestPending() || input.valid.type === ValidityTypes.Forever"
           type="number" min="1" step="1"/>
       </div>
       <div class="col-4" style="padding-left: 1px">
         <select class="form-select"
           [(ngModel)]="input.valid.type" (change)="update()" name="valid-to"
-          [disabled]="shareRequestPending"
+          [disabled]="shareRequestPending()"
           required>
           <option [ngValue]="ValidityTypes.Minutes" i18n>Minutes</option>
           <option [ngValue]="ValidityTypes.Hours" i18n>Hours</option>
@@ -195,7 +195,7 @@
                   <ng-icon name="ionCopyOutline"></ng-icon>
                 </button>
                 <button type="button" (click)="deleteSharing(share)"
-                  [disabled]="share.sharingKey === sharing?.sharingKey"
+                  [disabled]="share.sharingKey === sharing()?.sharingKey"
                   class="btn btn-sm btn-danger">
                   <ng-icon name="ionTrashOutline" title="Delete" i18n-title></ng-icon>
                 </button>
