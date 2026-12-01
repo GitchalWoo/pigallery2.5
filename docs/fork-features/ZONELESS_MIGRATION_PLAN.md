@@ -64,6 +64,13 @@ S4b there: the settings forms edit the loaded settings object in place, which do
 `ControlValueAccessor` writes of `SettingsEntryComponent`, `WorkflowComponent` and
 `SortingMethodSettingsEntryComponent`, plus the settings entry's `FileReader` callback, still rely on
 Zone.js.
+S4a-4 does the collection pages of phase 2 (albums, faces and duplicates: their lists, loading and error
+states and the duplicates' progressive rendering are signals, with zoneless tests), the search part of
+phase 4 (autocomplete results as signals; the latest request wins) and the map part of phase 5 (the
+dark mode effect on the Leaflet layers, the map lightbox's view state, `fullScreenEnabled` following
+the browser's events). The theme, versions, the media button dialog and the date/time pickers are
+signals or `model()`s too. Still open for S4b: the ngx-bootstrap datepicker, timepicker, modal and
+popover still need browser checks without Zone.js.
 
 | Phase | Scope | Exit requirement |
 | --- | --- | --- |
