@@ -1,5 +1,5 @@
 import {type FakeUser, fakeUser} from '../../../testing/fake-user';
-import {BehaviorSubject} from 'rxjs';
+import {VersionService} from '../../model/version.service';
 import {TimelineStore} from './timeline.store';
 import {MediaDTO} from '../../../../common/entities/MediaDTO';
 import {TimelinePageDTO, TimelineSummaryDTO} from '../../../../common/entities/TimelineDTO';
@@ -56,7 +56,7 @@ describe('TimelineStore', () => {
   let requests: { url: string; query: Record<string, number>; response: Deferred<TimelinePageDTO> }[];
   let summaryRequests: Deferred<TimelineSummaryDTO>[];
   let user: FakeUser;
-  let version: BehaviorSubject<string>;
+  let version: VersionService;
   let store: TimelineStore;
 
   const state = (): Record<number, string> =>
@@ -66,7 +66,8 @@ describe('TimelineStore', () => {
     requests = [];
     summaryRequests = [];
     user = fakeUser({id: 1, name: 'u', role: UserRoles.User} as UserDTO);
-    version = new BehaviorSubject<string>('v1');
+    version = new VersionService({} as never);
+    version.onNewVersion('v1');
     const network = {
       getJson: (url: string, query: Record<string, number>) => {
         if (url === '/timeline/summary') {
@@ -79,7 +80,7 @@ describe('TimelineStore', () => {
         return response.promise;
       }
     };
-    store = new TimelineStore(network as never, {version} as never, {user: user.signal, userChanges: user.changes} as never);
+    store = new TimelineStore(network as never, version, {user: user.signal, userChanges: user.changes} as never);
   });
 
   const loadSummary = async (days: [number, number][]): Promise<void> => {
@@ -178,7 +179,7 @@ describe('TimelineStore', () => {
     await flushMicrotasks();
     const ten = store.days![0];
 
-    version.next('v2');
+    version.onNewVersion('v2');
     expect(store.shouldRefreshSummary).toBe(true);
     store.loadSummary();
     summaryRequests[1].resolve(summaryOf([[11, 4], [10, 1], [9, 3]]));
@@ -192,7 +193,7 @@ describe('TimelineStore', () => {
 
   it('keeps a failed summary refresh stale without retrying automatically', async () => {
     await loadSummary([[10, 1]]);
-    version.next('v2');
+    version.onNewVersion('v2');
     store.loadSummary();
     summaryRequests[1].reject('down');
     await flushMicrotasks();

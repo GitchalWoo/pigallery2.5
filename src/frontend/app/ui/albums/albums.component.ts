@@ -1,4 +1,4 @@
-import {Component, ElementRef, HostListener, type OnInit, TemplateRef, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ElementRef, HostListener, type OnInit, signal, TemplateRef, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {AlbumsService} from './albums.service';
 import {BsModalRef, BsModalService} from 'ngx-bootstrap/modal';
 import {SearchQueryTypes, type TextSearch,} from '../../../../common/entities/SearchQueryDTO';
@@ -6,7 +6,6 @@ import {UserRoles} from '../../../../common/entities/UserDTO';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {PiTitleService} from '../../model/pi-title.service';
 import {FrameComponent} from '../frame/frame.component';
-import { AsyncPipe } from '@angular/common';
 import {AlbumComponent} from './album/album.component';
 import {NgIconComponent} from '@ng-icons/core';
 import {FormsModule} from '@angular/forms';
@@ -30,15 +29,14 @@ import {SpinnerComponent} from '../utils/spinner/spinner.component';
     FormsModule,
     GallerySearchQueryBuilderComponent,
     SavedSearchPopupComponent,
-    AsyncPipe,
     EmptyStateComponent,
     SpinnerComponent
 ]
 })
 export class AlbumsComponent implements OnInit {
-  @ViewChild('container', {static: true}) container!: ElementRef;
-  public size!: number; // set by updateSize(), which ngOnInit() calls
-  loadError = false;
+  readonly container = viewChild.required<ElementRef>('container');
+  public readonly size = signal(0); // set by updateSize(), which ngOnInit() calls after the share check
+  readonly loadError = signal(false);
   public savedSearch = {
     name: '',
     searchQuery: {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
@@ -59,9 +57,9 @@ export class AlbumsComponent implements OnInit {
   }
 
   loadAlbums(): void {
-    this.loadError = false;
+    this.loadError.set(false);
     this.albumsService.getAlbums().catch(() => {
-      this.loadError = true;
+      this.loadError.set(true);
     });
   }
 
@@ -108,11 +106,11 @@ export class AlbumsComponent implements OnInit {
   }
 
   private updateSize(): void {
-    const element = this.container.nativeElement as HTMLElement;
+    const element = this.container().nativeElement as HTMLElement;
     const style = getComputedStyle(element);
     const width = Math.max(1, element.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0));
     const columns = Math.max(1, Math.round(width / 225));
-    this.size = Math.max(1, Math.floor(width / columns) - 4);
+    this.size.set(Math.max(1, Math.floor(width / columns) - 4));
   }
 }
 

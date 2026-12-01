@@ -58,7 +58,8 @@ export class GalleryCacheService {
         localStorage.setItem(GalleryCacheService.VERSION, ver);
       }
     };
-    this.versionService.version.subscribe(onNewVersion);
+    onNewVersion(this.versionService.version());
+    this.versionService.versionChanges.subscribe(onNewVersion);
     this.authenticationService.userChanges.subscribe(() => this.updateMediaCacheOwner());
   }
 
@@ -417,7 +418,7 @@ export class GalleryCacheService {
       if (currentUserStr !== null) {
         localStorage.setItem('currentUser', currentUserStr);
       }
-      const version = this.versionService.version.value;
+      const version = this.versionService.version();
       if (version !== null) {
         localStorage.setItem(GalleryCacheService.VERSION, version);
       }

@@ -1,5 +1,4 @@
-import {Injectable} from '@angular/core';
-import {BehaviorSubject} from 'rxjs';
+import {Injectable, signal} from '@angular/core';
 import {ThemeModes} from '../../../common/config/public/ClientConfig';
 import {Config} from '../../../common/config/public/Config';
 import {GalleryCacheService} from '../ui/gallery/cache.gallery.service';
@@ -9,8 +8,10 @@ import {GalleryCacheService} from '../ui/gallery/cache.gallery.service';
   providedIn: 'root'
 })
 export class ThemeService {
-  mode: ThemeModes = ThemeModes.light;
-  public readonly darkMode = new BehaviorSubject<boolean>(false);
+  private readonly _mode = signal<ThemeModes>(ThemeModes.light);
+  public readonly mode = this._mode.asReadonly();
+  private readonly _darkMode = signal(false);
+  public readonly darkMode = this._darkMode.asReadonly();
   public readonly matcher = window.matchMedia('(prefers-color-scheme: dark)');
 
   constructor(private cachingService: GalleryCacheService) {
@@ -24,10 +25,9 @@ export class ThemeService {
     } else {
       this.setMode(Config.Gallery.Themes.defaultMode);
     }
-    this.darkMode.subscribe((darkMode: boolean) => {
-          this.applyMode(darkMode);
-        }
-    );
+    // applied right away (not in an effect), so the page has its theme before the app renders;
+    // setMode returns early for the default light mode, so apply it here once
+    this.applyMode(this.darkMode());
     this.syncThemeColorOnStylesheetLoad();
   }
 
@@ -35,14 +35,14 @@ export class ThemeService {
   private stylesheetSyncRegistered = false;
 
   listenToModePreference() {
-    if (this.mode !== ThemeModes.auto) {
+    if (this.mode() !== ThemeModes.auto) {
       return;
     }
-    this.darkMode.next(window.matchMedia('(prefers-color-scheme: dark)').matches);
+    this.setDarkMode(window.matchMedia('(prefers-color-scheme: dark)').matches);
 
     this.stopListening();
     this.modeListener = (event: MediaQueryListEvent) => {
-      this.darkMode.next(event.matches);
+      this.setDarkMode(event.matches);
     };
     this.matcher.addEventListener('change', this.modeListener);
   }
@@ -88,25 +88,25 @@ export class ThemeService {
   }
 
   setMode(mode: ThemeModes) {
-    if (this.mode === mode) {
+    if (this.mode() === mode) {
       return;
     }
-    this.mode = mode;
-    if (this.mode === ThemeModes.light) {
-      this.darkMode.next(false);
+    this._mode.set(mode);
+    if (mode === ThemeModes.light) {
+      this.setDarkMode(false);
       this.stopListening();
-    } else if (this.mode === ThemeModes.dark) {
-      this.darkMode.next(true);
+    } else if (mode === ThemeModes.dark) {
+      this.setDarkMode(true);
       this.stopListening();
-    } else if (this.mode === ThemeModes.auto) {
+    } else if (mode === ThemeModes.auto) {
       this.listenToModePreference();
     }
-    this.cachingService.setThemeMode(this.mode);
+    this.cachingService.setThemeMode(mode);
   }
 
 
   toggleMode() {
-    switch (this.mode) {
+    switch (this.mode()) {
       case ThemeModes.light:
         this.setMode(ThemeModes.dark);
         break;
@@ -118,5 +118,9 @@ export class ThemeService {
         break;
     }
   }
-}
 
+  private setDarkMode(dark: boolean): void {
+    this._darkMode.set(dark);
+    this.applyMode(dark);
+  }
+}

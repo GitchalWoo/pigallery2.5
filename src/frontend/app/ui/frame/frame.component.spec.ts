@@ -15,6 +15,7 @@ import {UploaderService} from '../gallery/uploader/uploader.service';
 import {LanguageComponent} from '../language/language.component';
 import {FrameComponent} from './frame.component';
 import {Config} from '../../../../common/config/public/Config';
+import {ThemeModes} from '../../../../common/config/public/ClientConfig';
 import {NavigationService} from '../../model/navigation.service';
 
 describe('FrameComponent navbar', () => {
@@ -29,7 +30,7 @@ describe('FrameComponent navbar', () => {
         {provide: NavigationService, useValue: navigation},
         {provide: NotificationService, useValue: {numberOfNotifications: notifications}},
         {provide: QueryService, useValue: {getParams: () => ({})}},
-        {provide: ThemeService, useValue: {toggleMode: vi.fn()}},
+        {provide: ThemeService, useValue: {toggleMode: vi.fn(), mode: signal(ThemeModes.light)}},
         {provide: GalleryService, useValue: {autoPollInterval: 0}},
         {provide: UploaderService, useValue: {canUpload: () => false}},
       ],

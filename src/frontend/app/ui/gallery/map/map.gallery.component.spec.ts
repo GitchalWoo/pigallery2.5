@@ -1,6 +1,6 @@
+import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
-import {BehaviorSubject} from 'rxjs';
 import {GalleryMapComponent} from './map.gallery.component';
 import {MapService} from './map.service';
 import {QueryService} from '../../../model/query.service';
@@ -28,7 +28,7 @@ class MockQueryService {
 }
 
 class MockThemeService {
-  darkMode = new BehaviorSubject(false);
+  darkMode = signal(false);
 }
 
 const makePhoto = (name: string, gps?: {latitude?: number; longitude?: number}): PhotoDTO => ({
@@ -68,13 +68,33 @@ describe('GalleryMapComponent - markers', () => {
     expect(component.layers.dark.options.referrerPolicy).toBe('strict-origin-when-cross-origin');
   });
 
+  it('swaps the tile layer when the dark mode changes', () => {
+    const theme = TestBed.inject(ThemeService) as unknown as MockThemeService;
+    const shown = new Set<unknown>([component.layers.light]);
+    component.leafletMap = {
+      hasLayer: (l: unknown) => shown.has(l),
+      removeLayer: (l: unknown) => shown.delete(l),
+      addLayer: (l: unknown) => shown.add(l),
+    } as never;
+    TestBed.tick();
+    expect([...shown]).toEqual([component.layers.light]);
+
+    theme.darkMode.set(true);
+    TestBed.tick();
+    expect([...shown]).toEqual([component.layers.dark]);
+
+    theme.darkMode.set(false);
+    TestBed.tick();
+    expect([...shown]).toEqual([component.layers.light]);
+  });
+
   it('should create markers for photos on the equator (lat 0) and prime meridian (lng 0)', () => {
-    component.photos = [
+    fixture.componentRef.setInput('photos', [
       makePhoto('Greenwich.jpg', {latitude: 51.4779, longitude: 0}),
       makePhoto('Equator.jpg', {latitude: 0, longitude: -78.4558}),
       makePhoto('NullIsland.jpg', {latitude: 0, longitude: 0}),
       makePhoto('NoGps.jpg'),
-    ];
+    ]);
     component.ngOnChanges();
 
     expect(component.markerLayer.map(m => m.getLatLng())).toEqual([

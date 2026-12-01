@@ -1,4 +1,4 @@
-import {Component, Input, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {BsModalRef, BsModalService} from 'ngx-bootstrap/modal';
 import {type SearchQueryDTO} from '../../../../../common/entities/SearchQueryDTO';
 import { NgIconComponent } from '@ng-icons/core';
@@ -12,8 +12,8 @@ import { JsonPipe } from '@angular/common';
     imports: [NgIconComponent, JsonPipe]
 })
 export class SavedSearchPopupComponent {
-  @Input() disabled!: boolean;
-  @Input() savedSearchDTO!: { name: string; searchQuery: SearchQueryDTO };
+  readonly disabled = input(false);
+  readonly savedSearchDTO = input.required<{ name: string; searchQuery: SearchQueryDTO }>();
   private modalRef: BsModalRef | null = null;
 
   constructor(private modalService: BsModalService) {

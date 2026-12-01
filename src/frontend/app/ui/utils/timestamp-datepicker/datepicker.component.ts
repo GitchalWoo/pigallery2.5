@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, Output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, model, ChangeDetectionStrategy} from '@angular/core';
 import { BsDatepickerInputDirective, BsDatepickerDirective } from 'ngx-bootstrap/datepicker';
 import { FormsModule } from '@angular/forms';
 
@@ -13,30 +13,24 @@ import { FormsModule } from '@angular/forms';
     ]
 })
 export class TimeStampDatePickerComponent {
-  timestampValue = 0;
-  @Output() timestampChange = new EventEmitter<number>();
+  readonly timestamp = model(0);
+  readonly name = input.required<string>();
 
-  date: Date = new Date();
-  @Input() name!: string;
+  private readonly date: Date = new Date();
 
-  @Input()
-  public get timestamp(): number {
-    return this.timestampValue;
-  }
-
-  public set timestamp(val: number) {
-    this.date.setTime(val);
-    if (this.timestampValue === val) {
-      return;
-    }
-    this.timestampValue = val;
-    this.timestampChange.emit(this.timestampValue);
+  /**
+   * The picker's value. Always the same Date, changed in place: giving [ngModel] a new Date
+   * for every value makes the picker report it again, in an endless loop.
+   */
+  get pickerDate(): Date {
+    this.date.setTime(this.timestamp());
+    return this.date;
   }
 
   onChange(date: Date | string): void {
-    this.timestamp = new Date(date).getTime();
+    const val = new Date(date).getTime();
+    if (val !== this.timestamp()) {
+      this.timestamp.set(val);
+    }
   }
 }
-
-
-

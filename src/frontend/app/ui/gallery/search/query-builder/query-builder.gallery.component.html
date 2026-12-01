@@ -1,8 +1,8 @@
 <app-gallery-search-field-base [(ngModel)]="rawSearchText"
                                (ngModelChange)="validateRawSearchText()"
                                (searchSubmit)="searchSubmit.emit()"
-                               [placeholder]="placeholder"
-                               [enterKeyHint]="enterKeyHint"
+                               [placeholder]="placeholder()"
+                               [enterKeyHint]="enterKeyHint()"
                                class="rounded-2"
                                name="form-search-field">
 

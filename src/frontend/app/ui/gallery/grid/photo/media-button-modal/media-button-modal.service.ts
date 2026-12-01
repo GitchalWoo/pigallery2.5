@@ -1,7 +1,6 @@
-import {Injectable} from '@angular/core';
+import {Injectable, signal} from '@angular/core';
 import {errorMessage} from '../../../../../../../common/entities/Error';
 import type {IMediaRequestBodyData} from '../../../../../../../common/entities/extension/IClientUIConfig';
-import {BehaviorSubject} from 'rxjs';
 import {GridMedia} from '../../GridMedia';
 import {type IClientMediaButtonConfigWithBaseApiPath} from '../photo.grid.gallery.component';
 import {NotificationService} from '../../../../../model/notification.service';
@@ -19,7 +18,9 @@ export interface MediaButtonModalData {
   providedIn: 'root'
 })
 export class MediaButtonModalService {
-  private modalData$ = new BehaviorSubject<MediaButtonModalData | null>(null);
+  private readonly _modalData = signal<MediaButtonModalData | null>(null);
+  /** The open dialog (null while none is open); replaced, never changed in place. */
+  public readonly modalData = this._modalData.asReadonly();
   private savedModalValues: Record<string, string | number | boolean | null | undefined> = {};
 
   constructor(
@@ -29,12 +30,8 @@ export class MediaButtonModalService {
   ) {
   }
 
-  get modalData() {
-    return this.modalData$.asObservable();
-  }
-
   showModal(button: IClientMediaButtonConfigWithBaseApiPath, media: GridMedia): void {
-    this.modalData$.next({
+    this._modalData.set({
       button,
       media,
       visible: true
@@ -42,7 +39,7 @@ export class MediaButtonModalService {
   }
 
   hideModal(): void {
-    this.modalData$.next(null);
+    this._modalData.set(null);
   }
 
   async executeButtonAction(button: IClientMediaButtonConfigWithBaseApiPath, media: GridMedia, formData?: IMediaRequestBodyData): Promise<void> {

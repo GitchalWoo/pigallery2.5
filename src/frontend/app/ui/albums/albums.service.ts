@@ -1,19 +1,18 @@
-import {Injectable} from '@angular/core';
+import {Injectable, signal} from '@angular/core';
 import {NetworkService} from '../../model/network/network.service';
-import {BehaviorSubject} from 'rxjs';
 import {type AlbumBaseDTO} from '../../../../common/entities/album/AlbumBaseDTO';
 import {type SearchQueryDTO} from '../../../../common/entities/SearchQueryDTO';
 
 @Injectable()
 export class AlbumsService {
-  public albums: BehaviorSubject<AlbumBaseDTO[] | null>;
+  /** null until the first list arrives */
+  public readonly albums = signal<AlbumBaseDTO[] | null>(null);
 
   constructor(private networkService: NetworkService) {
-    this.albums = new BehaviorSubject<AlbumBaseDTO[] | null>(null);
   }
 
   public async getAlbums(): Promise<void> {
-    this.albums.next(
+    this.albums.set(
         (await this.networkService.getJson<AlbumBaseDTO[]>('/albums')).sort(
             (a, b): number => a.name.localeCompare(b.name)
         )

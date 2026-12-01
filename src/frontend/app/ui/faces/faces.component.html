@@ -3,8 +3,8 @@
   <app-faces-navbar navbar-appendix></app-faces-navbar>
 
   <div body #container class="container-fluid">
-    @if ((facesService.persons | async) === null) {
-      @if (loadError) {
+    @if (facesService.persons() === null) {
+      @if (loadError()) {
         <app-empty-state class="page-state" icon="ionWarningOutline">
           <span role="alert" i18n>Could not load faces.</span>
           <button action type="button" class="btn btn-primary" (click)="loadFaces()" i18n>Retry</button>
@@ -13,19 +13,19 @@
         <app-spinner></app-spinner>
       }
     } @else {
-      @let favouritePeople = favourites | async;
-      @let otherPeople = nonFavourites | async;
+      @let favouritePeople = favourites();
+      @let otherPeople = nonFavourites();
       @for (person of favouritePeople; track person.id) {
-        <app-face [person]="person" [size]="size"></app-face>
+        <app-face [person]="person" [size]="size()"></app-face>
       }
-      @if ((favouritePeople?.length ?? 0) > 0 && (otherPeople?.length ?? 0) > 0) {
+      @if (favouritePeople.length > 0 && otherPeople.length > 0) {
         <hr/>
       }
       @for (person of otherPeople; track person.id) {
-        <app-face [person]="person" [size]="size"></app-face>
+        <app-face [person]="person" [size]="size()"></app-face>
       }
 
-      @if (otherPeople?.length === 0 && favouritePeople?.length === 0) {
+      @if (otherPeople.length === 0 && favouritePeople.length === 0) {
         <app-empty-state class="page-state" icon="ionPeopleOutline">
           <ng-container i18n>No faces to show.</ng-container>
           <span hint i18n>Tag faces in your photo manager, then index the photos again.</span>

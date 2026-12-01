@@ -4,6 +4,9 @@ import {GallerySearchFieldBaseComponent} from './search-field-base.gallery.compo
 import {AutoCompleteService} from '../autocomplete.service';
 import {AutoCompleteRenderItem} from '../AutoCompleteRenderItem';
 import {SearchQueryTypes} from '../../../../../../common/entities/SearchQueryDTO';
+import {type AutoCompleteResult, type RenderableAutoCompleteItem} from '../autocomplete.service';
+import {Config} from '../../../../../../common/config/public/Config';
+import {provideZonelessTesting, rendered} from '../../../../../testing/zoneless';
 
 describe('GallerySearchFieldBaseComponent - Enter key hint', () => {
 
@@ -48,10 +51,10 @@ describe('GallerySearchFieldBaseComponent - autocomplete accessibility', () => {
     return {fixture, el, input: el.querySelector('input.search-text') as HTMLInputElement};
   };
   const showSuggestions = (fixture: ReturnType<typeof create>['fixture']) => {
-    fixture.componentInstance.autoCompleteRenders = [
+    fixture.componentInstance.autoCompleteRenders.set([
       new AutoCompleteRenderItem('Alice', 'al', SearchQueryTypes.person, 'person:Alice'),
       new AutoCompleteRenderItem('Albania', 'al', SearchQueryTypes.position, 'position:Albania'),
-    ];
+    ]);
     fixture.detectChanges();
   };
 
@@ -106,5 +109,110 @@ describe('GallerySearchFieldBaseComponent - autocomplete accessibility', () => {
     const b = create();
 
     expect(a.input.getAttribute('aria-controls')).not.toBe(b.input.getAttribute('aria-controls'));
+  });
+});
+
+describe('GallerySearchFieldBaseComponent - autocomplete results', () => {
+  const oldEnabled = Config.Search.AutoComplete.enabled;
+  const item = (value: string): RenderableAutoCompleteItem =>
+    ({value, type: SearchQueryTypes.keyword, queryHint: value});
+  const deferred = () => {
+    let resolve!: (items: RenderableAutoCompleteItem[] | null) => void;
+    let reject!: (e: unknown) => void;
+    const promise = new Promise<RenderableAutoCompleteItem[] | null>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return {promise, resolve, reject};
+  };
+  let autoComplete: ReturnType<typeof vi.fn<(text: {current: string}) => AutoCompleteResult>>;
+
+  beforeEach(() => {
+    Config.Search.AutoComplete.enabled = true;
+    autoComplete = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideZonelessTesting()]
+    });
+    TestBed.overrideComponent(GallerySearchFieldBaseComponent, {
+      set: {providers: [{provide: AutoCompleteService, useValue: {autoComplete, getPrefixLessSearchText: (t: string) => t}}]}
+    });
+  });
+
+  afterEach(() => {
+    Config.Search.AutoComplete.enabled = oldEnabled;
+  });
+
+  const create = async () => {
+    const fixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    await rendered(fixture);
+    const type = (text: string) => {
+      fixture.componentInstance.rawSearchText.set(text);
+      fixture.componentInstance.onSearchChange();
+    };
+    const options = async () => Array.from((await rendered(fixture)).querySelectorAll('[role="option"]'))
+      .map(o => o.textContent!.trim());
+    return {fixture, type, options};
+  };
+
+  it('shows the keywords at once and the server results when they arrive', async () => {
+    const more = deferred();
+    autoComplete.mockReturnValue({items: [item('kw')], more: more.promise});
+    const {type, options} = await create();
+
+    type('al');
+    expect(await options()).toEqual(['kw']);
+
+    more.resolve([item('alice'), item('kw')]);
+    await vi.waitFor(async () => expect(await options()).toEqual(['alice', 'kw']));
+  });
+
+  it('drops the late server results of an older request', async () => {
+    const first = deferred();
+    const second = deferred();
+    autoComplete
+      .mockReturnValueOnce({items: [], more: first.promise})
+      .mockReturnValueOnce({items: [], more: second.promise});
+    const {type, options} = await create();
+
+    type('a');
+    type('ab');
+    second.resolve([item('abba')]);
+    await vi.waitFor(async () => expect(await options()).toEqual(['abba']));
+
+    first.resolve([item('alice')]);
+    await first.promise;
+    await Promise.resolve();
+    expect(await options()).toEqual(['abba']);
+  });
+
+  it('keeps the shown items when the server fails or the answer is no longer valid', async () => {
+    const failed = deferred();
+    const stale = deferred();
+    autoComplete
+      .mockReturnValueOnce({items: [item('kw')], more: failed.promise})
+      .mockReturnValueOnce({items: [item('kw2')], more: stale.promise});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const {type, options} = await create();
+
+    type('a');
+    failed.reject(new Error('offline'));
+    await vi.waitFor(() => expect(error).toHaveBeenCalled());
+    expect(await options()).toEqual(['kw']);
+
+    type('ab');
+    stale.resolve(null);
+    await stale.promise;
+    await Promise.resolve();
+    expect(await options()).toEqual(['kw2']);
+  });
+
+  it('shows the hint of the first suggestion while the field has focus', async () => {
+    autoComplete.mockReturnValue({items: [item('person:alice')], more: null});
+    const {fixture, type} = await create();
+    fixture.componentInstance.onFocus();
+    type('person:al');
+    expect(fixture.componentInstance.SearchHint()).toBe('person:alice');
+    fixture.componentInstance.onFocusLost();
+    expect(fixture.componentInstance.SearchHint()).toBe('person:al');
   });
 });

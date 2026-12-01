@@ -1,4 +1,4 @@
-import {Component, Input, type OnDestroy, type OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, type OnDestroy, type OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {type MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {IconThumbnail, ThumbnailManagerService,} from '../../gallery/thumbnailManager.service';
 import {MediaIcon} from '../../gallery/MediaIcon';
@@ -13,7 +13,7 @@ import { PopoverDirective } from 'ngx-bootstrap/popover';
     imports: [PopoverDirective]
 })
 export class DuplicatesPhotoComponent implements OnInit, OnDestroy {
-  @Input() media!: MediaDTO;
+  readonly media = input.required<MediaDTO>();
 
   thumbnail!: IconThumbnail; // set by ngOnInit()
 
@@ -21,7 +21,7 @@ export class DuplicatesPhotoComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.thumbnail = this.thumbnailService.getIcon(new MediaIcon(this.media));
+    this.thumbnail = this.thumbnailService.getIcon(new MediaIcon(this.media()));
   }
 
   ngOnDestroy(): void {

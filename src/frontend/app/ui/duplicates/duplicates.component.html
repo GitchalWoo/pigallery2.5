@@ -1,8 +1,8 @@
 <app-frame>
 
   <div body class="container">
-    @if (renderedDirGroups === null) {
-      @if (loadError) {
+    @if (renderedDirGroups() === null) {
+      @if (loadError()) {
         <app-empty-state class="page-state" icon="ionWarningOutline">
           <span role="alert" i18n>Could not load duplicates.</span>
           <button action type="button" class="btn btn-primary" (click)="loadDuplicates()" i18n>Retry</button>
@@ -11,17 +11,17 @@
         <app-spinner></app-spinner>
       }
     } @else {
-      @if ( duplicateCount.photos >0) {
+      @if ( duplicateCount().photos >0) {
         <div class="alert alert-secondary" role="alert" i18n>
-          Listing <strong>{{duplicateCount.pairs}}</strong> duplicates ({{duplicateCount.photos}} photos).
+          Listing <strong>{{duplicateCount().pairs}}</strong> duplicates ({{duplicateCount().photos}} photos).
         </div>
       }
-      @if ( duplicateCount.photos ===0) {
+      @if ( duplicateCount().photos ===0) {
         <div class="alert alert-secondary" role="alert" i18n>
         No duplicates found
       </div>
       }
-      @for (group of renderedDirGroups; track group) {
+      @for (group of renderedDirGroups(); track group) {
         <div>
           <strong>{{group.name}}</strong>
           @for (pairs of group.duplicates; track pairs) {

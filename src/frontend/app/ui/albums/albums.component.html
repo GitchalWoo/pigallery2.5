@@ -12,9 +12,9 @@
   </div>
 
   <div body #container class="container-fluid">
-    @let albums = albumsService.albums | async;
+    @let albums = albumsService.albums();
     @if (albums === null) {
-      @if (loadError) {
+      @if (loadError()) {
         <app-empty-state class="page-state" icon="ionWarningOutline">
           <span role="alert" i18n>Could not load albums.</span>
           <button action type="button" class="btn btn-primary" (click)="loadAlbums()" i18n>Retry</button>
@@ -25,13 +25,13 @@
     }
     <div class="album-tiles">
       @for (album of albums; track album.id) {
-        <app-album [album]="album" [size]="size"></app-album>
+        <app-album [album]="album" [size]="size()"></app-album>
       }
 
-      @if (CanCreateAlbum && albums !== null && size > 0) {
+      @if (CanCreateAlbum && albums !== null && size() > 0) {
         <button type="button" class="add-saved-search btn btn-secondary"
-          [style.width.px]="size"
-          [style.height.px]="size"
+          [style.width.px]="size()"
+          [style.height.px]="size()"
           (click)="openModal(modal)">
           <ng-icon name="ionAddOutline" aria-hidden="true"></ng-icon>
           <span i18n>Add saved search</span>

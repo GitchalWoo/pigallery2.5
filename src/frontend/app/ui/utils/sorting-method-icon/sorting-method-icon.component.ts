@@ -1,4 +1,4 @@
-import {Component, Input, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, ChangeDetectionStrategy} from '@angular/core';
 import {GroupSortByTypes} from '../../../../../common/entities/SortingMethods';
 
 import { NgIconComponent } from '@ng-icons/core';
@@ -11,6 +11,6 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [NgIconComponent]
 })
 export class SortingMethodIconComponent {
-  @Input() method!: number;
+  readonly method = input.required<number>();
   public readonly GroupSortByTypes = GroupSortByTypes;
 }

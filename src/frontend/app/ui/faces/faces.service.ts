@@ -1,26 +1,25 @@
-import {Injectable} from '@angular/core';
+import {Injectable, signal} from '@angular/core';
 import {NetworkService} from '../../model/network/network.service';
-import {BehaviorSubject} from 'rxjs';
 import {type PersonDTO} from '../../../../common/entities/PersonDTO';
 import {type SortingMethod} from '../../../../common/entities/SortingMethods';
 import {Config} from '../../../../common/config/public/Config';
 
 @Injectable()
 export class FacesService {
-  public persons: BehaviorSubject<PersonDTO[] | null>;
-  public sorting: BehaviorSubject<SortingMethod>;
+  /** null until the first list arrives; replaced (never changed in place) on every change */
+  public readonly persons = signal<PersonDTO[] | null>(null);
+  public readonly sorting = signal<SortingMethod>({
+    method: Config.Faces.sorting.method,
+    ascending: Config.Faces.sorting.ascending
+  });
 
   constructor(private networkService: NetworkService) {
-    this.persons = new BehaviorSubject<PersonDTO[] | null>(null);
-    this.sorting = new BehaviorSubject<SortingMethod>({
-      method: Config.Faces.sorting.method,
-      ascending: Config.Faces.sorting.ascending
-    });
   }
 
   public isDefaultSorting(){
-    return this.sorting.value.method === Config.Faces.sorting.method &&
-      this.sorting.value.ascending === Config.Faces.sorting.ascending;
+    const sorting = this.sorting();
+    return sorting.method === Config.Faces.sorting.method &&
+      sorting.ascending === Config.Faces.sorting.ascending;
   }
 
   public async setFavourite(
@@ -31,19 +30,19 @@ export class FacesService {
       '/person/' + person.name,
       {isFavourite}
     );
-    const updatesList = this.persons.getValue();
+    const updatesList = this.persons();
     if (updatesList?.some(p => p.id === updated.id)) {
-      this.persons.next(updatesList.map(p => p.id === updated.id ? updated : p));
+      this.persons.set(updatesList.map(p => p.id === updated.id ? updated : p));
     }
   }
 
   public async getPersons(): Promise<void> {
-    this.persons.next(
+    this.persons.set(
       await this.networkService.getJson<PersonDTO[]>('/person')
     );
   }
 
   public setSorting(sorting: SortingMethod): void {
-    this.sorting.next(sorting);
+    this.sorting.set(sorting);
   }
 }

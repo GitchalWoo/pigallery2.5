@@ -1,5 +1,5 @@
 import {TextSearchMatchingTypes} from './TextSearchMatchingTypes';
-import {Component, EventEmitter, forwardRef, Input, Output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, forwardRef, input, output, ChangeDetectionStrategy} from '@angular/core';
 import {
   DatePatternFrequency,
   type DatePatternSearch,
@@ -61,8 +61,8 @@ export class GallerySearchQueryEntryComponent
   public SearchQueryTypes = SearchQueryTypes;
   public DatePatternFrequency = DatePatternFrequency;
   public TextSearchQueryMatchTypes = TextSearchQueryMatchTypes;
-  @Output() delete = new EventEmitter<void>();
-  @Input() id = 'NA';
+  readonly delete = output<void>();
+  readonly id = input('NA');
 
   public locationInputText = '';
 

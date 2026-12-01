@@ -180,10 +180,7 @@ describe('GalleryComponent', () => {
         },
         {
           provide: MediaButtonModalService, useValue: {
-            modalData: {
-              subscribe: () => {
-              }
-            }
+            modalData: signal(null)
           }
         },
         {provide: SearchQueryParserService, useValue: {stringify: () => ''}},

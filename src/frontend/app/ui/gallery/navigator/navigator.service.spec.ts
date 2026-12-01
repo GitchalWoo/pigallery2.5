@@ -1,4 +1,5 @@
-import {BehaviorSubject, of} from 'rxjs';
+import {of} from 'rxjs';
+import {VersionService} from '../../../model/version.service';
 import {signal} from '@angular/core';
 import {GalleryNavigatorService} from './navigator.service';
 import {GalleryCacheService} from '../cache.gallery.service';
@@ -14,7 +15,7 @@ describe('GalleryNavigatorService grid size', () => {
   const setup = (initial = folder('Lake')) => {
     const content = signal<ContentWrapperWithError>(initial);
     const cache = new GalleryCacheService(
-      {version: new BehaviorSubject(null)} as never, {user: signal(null), userChanges: of(null)} as never,
+      new VersionService({} as never), {user: signal(null), userChanges: of(null)} as never,
       {getSharingKey: () => null} as never
     );
     const service = new GalleryNavigatorService(cache, {content} as never);

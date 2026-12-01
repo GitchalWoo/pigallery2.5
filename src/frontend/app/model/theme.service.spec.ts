@@ -89,3 +89,82 @@ describe('ThemeService phone metadata', () => {
     expect(meta.content).toBe('rgb(25, 27, 31)');
   });
 });
+
+describe('ThemeService state', () => {
+  const oldEnabled = Config.Gallery.Themes.enabled;
+  const oldMode = document.documentElement.getAttribute('data-bs-theme');
+  let listeners: ((event: MediaQueryListEvent) => void)[];
+  let systemDark: boolean;
+
+  beforeEach(() => {
+    Config.Gallery.Themes.enabled = true;
+    listeners = [];
+    systemDark = false;
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
+      get matches() {
+        return systemDark;
+      },
+      addEventListener: (_: string, l: (event: MediaQueryListEvent) => void) => listeners.push(l),
+      removeEventListener: (_: string, l: (event: MediaQueryListEvent) => void) => {
+        listeners = listeners.filter(x => x !== l);
+      },
+    }) as unknown as MediaQueryList);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    Config.Gallery.Themes.enabled = oldEnabled;
+    if (oldMode === null) {
+      document.documentElement.removeAttribute('data-bs-theme');
+    } else {
+      document.documentElement.setAttribute('data-bs-theme', oldMode);
+    }
+  });
+
+  const createService = (mode: ThemeModes | null) => {
+    const setThemeMode = vi.fn();
+    const service = new ThemeService({getThemeMode: () => mode, setThemeMode} as unknown as GalleryCacheService);
+    return {service, setThemeMode};
+  };
+
+  it('applies the cached dark mode while it is constructed, before the app renders', () => {
+    const {service} = createService(ThemeModes.dark);
+    expect(service.mode()).toBe(ThemeModes.dark);
+    expect(service.darkMode()).toBe(true);
+    expect(document.documentElement.getAttribute('data-bs-theme')).toBe('dark');
+  });
+
+  it('applies the default light mode too, though setMode has nothing to change', () => {
+    document.documentElement.setAttribute('data-bs-theme', 'dark');
+    const {service} = createService(ThemeModes.light);
+    expect(service.darkMode()).toBe(false);
+    expect(document.documentElement.hasAttribute('data-bs-theme')).toBe(false);
+  });
+
+  it('cycles light, dark and auto, and stores each mode', () => {
+    const {service, setThemeMode} = createService(ThemeModes.light);
+    service.toggleMode();
+    expect(service.mode()).toBe(ThemeModes.dark);
+    expect(service.darkMode()).toBe(true);
+    service.toggleMode();
+    expect(service.mode()).toBe(ThemeModes.auto);
+    expect(service.darkMode()).toBe(false); // the system is light
+    service.toggleMode();
+    expect(service.mode()).toBe(ThemeModes.light);
+    expect(setThemeMode.mock.calls.map(c => c[0])).toEqual([ThemeModes.dark, ThemeModes.auto, ThemeModes.light]);
+  });
+
+  it('follows the system preference in auto mode only', () => {
+    const {service} = createService(ThemeModes.auto);
+    expect(service.darkMode()).toBe(false);
+    expect(listeners.length).toBe(1);
+
+    listeners[0]({matches: true} as MediaQueryListEvent);
+    expect(service.darkMode()).toBe(true);
+    expect(document.documentElement.getAttribute('data-bs-theme')).toBe('dark');
+
+    service.setMode(ThemeModes.light);
+    expect(listeners.length).toBe(0);
+    expect(service.darkMode()).toBe(false);
+  });
+});

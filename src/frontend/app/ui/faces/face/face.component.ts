@@ -1,7 +1,6 @@
-import {Component, Input, type OnDestroy, type OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, type OnDestroy, type OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {type PersonDTO} from '../../../../../common/entities/PersonDTO';
-import {DomSanitizer, type SafeStyle} from '@angular/platform-browser';
 import {PersonThumbnail, ThumbnailManagerService,} from '../../gallery/thumbnailManager.service';
 import {FacesService} from '../faces.service';
 import {AuthenticationService} from '../../../model/network/authentication.service';
@@ -10,28 +9,29 @@ import {SearchQueryTypes, type TextSearch, TextSearchQueryMatchTypes,} from '../
 
 import { NgIconComponent } from '@ng-icons/core';
 import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
+import {CssUrlPipe} from '../../../pipes/CssUrlPipe';
 
 @Component({
     selector: 'app-face',
-    host: {'[style.width.px]': 'size + 2'}, // reserve the card border without letting long names expand it
+    host: {'[style.width.px]': 'size() + 2'}, // reserve the card border without letting long names expand it
     templateUrl: './face.component.html',
     styleUrls: ['./face.component.css'],
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
     RouterLink,
-    NgIconComponent
+    NgIconComponent,
+    CssUrlPipe
 ]
 })
 export class FaceComponent implements OnInit, OnDestroy {
-  @Input() person!: PersonDTO;
-  @Input() size!: number;
+  readonly person = input.required<PersonDTO>();
+  readonly size = input.required<number>();
 
   public thumbnail: PersonThumbnail | null = null;
   public searchQueryDTOstr!: string; // set by ngOnInit()
 
   constructor(
       private thumbnailService: ThumbnailManagerService,
-      private sanitizer: DomSanitizer,
       private faceService: FacesService,
       public authenticationService: AuthenticationService
   ) {
@@ -45,22 +45,13 @@ export class FaceComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.thumbnail = this.thumbnailService.getPersonThumbnail(this.person);
+    const person = this.person();
+    this.thumbnail = this.thumbnailService.getPersonThumbnail(person);
     this.searchQueryDTOstr = SearchQueryUtils.urlify({
       type: SearchQueryTypes.person,
-      value: this.person.name,
+      value: person.name,
       matchType: TextSearchQueryMatchTypes.exact_match,
     } as TextSearch);
-  }
-
-  getSanitizedThUrl(): SafeStyle {
-    return this.sanitizer.bypassSecurityTrustStyle(
-        'url(' +
-        this.thumbnail!.Src!.replace(/\(/g, '%28') // the template calls it for an available thumbnail
-            .replace(/'/g, '%27')
-            .replace(/\)/g, '%29') +
-        ')'
-    );
   }
 
   ngOnDestroy(): void {
@@ -73,7 +64,7 @@ export class FaceComponent implements OnInit, OnDestroy {
     $event.preventDefault();
     $event.stopPropagation();
     await this.faceService
-        .setFavourite(this.person, !this.person.isFavourite)
+        .setFavourite(this.person(), !this.person().isFavourite)
         .catch(console.error);
   }
 }

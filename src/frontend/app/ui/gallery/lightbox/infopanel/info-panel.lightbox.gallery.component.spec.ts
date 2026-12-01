@@ -1,6 +1,6 @@
+import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
-import {BehaviorSubject} from 'rxjs';
 import {NgIconsModule} from '@ng-icons/core';
 import {ionCalendarOutline, ionFolderOutline, ionImageOutline, ionLocationOutline, ionVideocamOutline} from '@ng-icons/ionicons';
 import {By} from '@angular/platform-browser';
@@ -41,7 +41,7 @@ class MockAuthenticationService {
 }
 
 class MockThemeService {
-  darkMode = new BehaviorSubject(false);
+  darkMode = signal(false);
 }
 
 class MockContentLoaderService {

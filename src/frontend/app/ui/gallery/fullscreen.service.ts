@@ -1,5 +1,4 @@
-import {Injectable} from '@angular/core';
-import {Event} from '../../../../common/event/Event';
+import {Injectable, signal} from '@angular/core';
 
 
 type FullScreenDocument = Document & {
@@ -13,12 +12,18 @@ type FullScreenDocument = Document & {
 
 @Injectable()
 export class FullScreenService {
-  OnFullScreenChange = new Event<boolean>();
+  private readonly _fullScreenEnabled = signal(false);
+  /**
+   * Whether the page shows an element in full screen. Updated from the browser's change events,
+   * so it also follows leaving full screen with Esc or the browser's own controls.
+   */
+  public readonly fullScreenEnabled = this._fullScreenEnabled.asReadonly();
   private readonly onNativeChange = (): void => {
-    this.OnFullScreenChange.trigger(this.isFullScreenEnabled());
+    this._fullScreenEnabled.set(this.isFullScreenEnabled());
   };
 
   constructor() {
+    this._fullScreenEnabled.set(this.isFullScreenEnabled());
     if (typeof document !== 'undefined') {
       document.addEventListener('fullscreenchange', this.onNativeChange);
       document.addEventListener('webkitfullscreenchange', this.onNativeChange);

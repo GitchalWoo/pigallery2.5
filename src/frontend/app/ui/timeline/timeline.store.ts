@@ -81,7 +81,7 @@ export class TimelineStore {
         this.reset();
       }
     });
-    versionService.version.subscribe((version): void => {
+    versionService.versionChanges.subscribe((version): void => {
       if (version && this.summary && this.summaryVersion && version !== this.summaryVersion) {
         this.summaryStale = true;
         this.summaryFailed = false;
@@ -142,7 +142,7 @@ export class TimelineStore {
           throw new Error('Empty timeline summary');
         }
         this.summary = summary;
-        this.summaryVersion = this.versionService.version.value;
+        this.summaryVersion = this.versionService.version();
         this.summaryStale = false;
         this.summaryFailed = false;
         this.applySummary(summary.days ?? []);
