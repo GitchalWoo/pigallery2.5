@@ -7,7 +7,7 @@ import {
   LOCALE_ID,
   type OnDestroy,
   type OnInit,
-  ViewChild,
+  viewChild,
   ChangeDetectionStrategy,
   afterNextRender,
   computed,
@@ -78,7 +78,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
   private static readonly LOAD_DELAY_MS = 120;
   private static readonly LOAD_MAX_WAIT_MS = 400;
 
-  @ViewChild(GalleryGridComponent, {static: false}) grid!: GalleryGridComponent;
+  private readonly grid = viewChild(GalleryGridComponent);
 
   mediaGroups: MediaGroup[] = [];
   ready = false;
@@ -125,7 +125,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
       return this.isPhotoPending() ? null : [];
     }),
     revealMedia: (media: MediaDTO): Promise<LightboxGridTile | null> =>
-      this.grid?.revealMedia(media) ?? Promise.resolve(null),
+      this.grid()?.revealMedia(media) ?? Promise.resolve(null),
     getMediaId: getTimelineMediaId,
     getQueryParams: (media?: MediaDTO): Params => media ?
       {...this.photoQueryParams(media), [QueryParams.gallery.photo]: getTimelineMediaId(media)} : {},
@@ -214,11 +214,12 @@ export class TimelineComponent implements OnInit, OnDestroy {
   /** The scrubber picked a month: scrolls to its newest day. */
   jumpToMonth(key: string): void {
     const group = this.firstGroupOfMonth(key);
-    if (!group || !this.grid) {
+    const grid = this.grid();
+    if (!group || !grid) {
       return;
     }
     this.currentMonthKey = key;
-    this.grid.scrollToGroup(group.key!); // the timeline keys its groups by day
+    grid.scrollToGroup(group.key!); // the timeline keys its groups by day
     this.scheduleLoad();
   }
 
@@ -283,7 +284,7 @@ export class TimelineComponent implements OnInit, OnDestroy {
   }
 
   private firstVisibleDay(): number | null {
-    const group = this.grid?.firstVisibleGroup();
+    const group = this.grid()?.firstVisibleGroup();
     return group ? this.groupDays.get(group) ?? null : null;
   }
 
@@ -359,14 +360,15 @@ export class TimelineComponent implements OnInit, OnDestroy {
   }
 
   private scrollToPendingMonth(): void {
-    if (this.pendingMonth === null || !this.grid) {
+    const grid = this.grid();
+    if (this.pendingMonth === null || !grid) {
       return;
     }
     const group = this.firstGroupOfMonth(this.pendingMonth);
     if (group) {
       this.currentMonthKey = this.pendingMonth;
       this.pendingMonth = null;
-      this.grid.scrollToGroup(group.key!); // the timeline keys its groups by day
+      grid.scrollToGroup(group.key!); // the timeline keys its groups by day
     } else if (this.store.days) {
       this.pendingMonth = null; // not in the timeline (anymore)
     }
@@ -395,10 +397,11 @@ export class TimelineComponent implements OnInit, OnDestroy {
   }
 
   private loadVisibleDays(): void {
-    if (!this.grid || !this.store.days || this.scrubberDragged) {
+    const grid = this.grid();
+    if (!grid || !this.store.days || this.scrubberDragged) {
       return;
     }
-    const days = this.grid
+    const days = grid
       .groupsNear(TimelineComponent.LOAD_SCREENS_ABOVE, TimelineComponent.LOAD_SCREENS_BELOW)
       .filter((g): boolean => !!g.placeholderCount)
       .map((g): number | undefined => this.groupDays.get(g))

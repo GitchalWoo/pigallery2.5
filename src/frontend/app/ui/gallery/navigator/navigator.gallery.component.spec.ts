@@ -1,7 +1,6 @@
 import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
-import {BehaviorSubject, firstValueFrom} from 'rxjs';
 import {GalleryNavigatorComponent} from './navigator.gallery.component';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {QueryService} from '../../../model/query.service';
@@ -18,6 +17,8 @@ import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
 import {By} from '@angular/platform-browser';
 import {GridSizes} from '../../../../../common/entities/GridSizes';
 import {GridSizeMenuComponent} from '../../utils/grid-size-menu/grid-size-menu.component';
+import {provideZonelessTesting, rendered} from '../../../../testing/zoneless';
+import {NgIconComponent} from '@ng-icons/core';
 
 class MockAuthenticationService {
   user = signal(null);
@@ -38,7 +39,7 @@ class MockQueryService {
 }
 
 class MockContentLoaderService {
-  content = new BehaviorSubject<ContentWrapperWithError>({
+  content = signal<ContentWrapperWithError>({
     directory: {
       name: 'Lake',
       path: 'Vacation/',
@@ -52,20 +53,24 @@ class MockContentLoaderService {
 }
 
 class MockFilterService {
-  activeFilters = new BehaviorSubject({areFiltersActive: false, filtersVisible: false});
+  filteredContent = signal({content: null, filters: {areFiltersActive: false, filtersVisible: false}});
 }
 
 class MockSortingService {
-  sorting = new BehaviorSubject({method: 1, ascending: true});
-  grouping = new BehaviorSubject({method: 1, ascending: true});
+  sorting = signal({method: 1, ascending: true});
+  grouping = signal({method: 1, ascending: true});
   isDefaultSortingAndGrouping() {
     return true;
   }
 }
 
 class MockNavigatorService {
-  gpxFilesCount = new BehaviorSubject(0);
+  girdSize = signal(GridSizes.medium);
 }
+
+// its view queries need an injection context
+const createNavigator = (...args: ConstructorParameters<typeof GalleryNavigatorComponent>): GalleryNavigatorComponent =>
+  TestBed.runInInjectionContext(() => new GalleryNavigatorComponent(...args));
 
 describe('GalleryNavigatorComponent - zip download link', () => {
   let component: GalleryNavigatorComponent;
@@ -134,40 +139,40 @@ describe('GalleryNavigatorComponent - zip download link', () => {
 
 describe('GalleryNavigatorComponent directory parents', () => {
   it('links available parents and clears the shortcut when the immediate parent is unavailable', async () => {
-    const content = new BehaviorSubject<ContentWrapperWithError>({
+    const content = signal<ContentWrapperWithError>({
       directory: {path: 'one/two', name: 'three', availableParents: [false, true, true]},
       searchResult: null
     } as ContentWrapperWithError);
     const router = {navigate: vi.fn().mockResolvedValue(true)};
-    const component = new GalleryNavigatorComponent(
+    const component = createNavigator(
       {user: () => ({role: UserRoles.LimitedGuest})} as any, {getParams: () => ({sk: 'share'})} as any,
       {content} as any, null!, null!, null!, router as any, null!
     );
 
-    expect((await firstValueFrom(component.routes)).map(crumb => crumb.route))
+    expect((component.routes()).map(crumb => crumb.route))
       .toEqual([null, 'one', 'one/two', null]);
     component.navigateToParentDirectory();
     expect(router.navigate).toHaveBeenCalledWith(['/gallery', 'one/two'], {queryParams: {sk: 'share'}});
 
-    content.next({...content.value, directory: {...content.value.directory!, availableParents: [true, true, false]}});
+    content.set({...content(), directory: {...content().directory!, availableParents: [true, true, false]}});
     // '' and not '/': the folder is one URL segment, so '/' would become /gallery/%2F
-    expect((await firstValueFrom(component.routes)).map(crumb => crumb.route)).toEqual(['', 'one', null, null]);
+    expect((component.routes()).map(crumb => crumb.route)).toEqual(['', 'one', null, null]);
     component.navigateToParentDirectory();
     expect(router.navigate).toHaveBeenCalledOnce();
   });
 
   it('opens the root from a top level folder', async () => {
-    const content = new BehaviorSubject<ContentWrapperWithError>({
+    const content = signal<ContentWrapperWithError>({
       directory: {path: './', name: 'Nyaralás', availableParents: [true]},
       searchResult: null
     } as ContentWrapperWithError);
     const router = {navigate: vi.fn().mockResolvedValue(true)};
-    const component = new GalleryNavigatorComponent(
+    const component = createNavigator(
       {user: () => ({role: UserRoles.Admin})} as never, {getParams: () => ({})} as never,
       {content} as never, null!, null!, null!, router as never, null!
     );
 
-    const routes = await firstValueFrom(component.routes);
+    const routes = component.routes();
     expect(routes.map(crumb => crumb.route)).toEqual(['', null]);
     expect(routes[0].title).toBe('key: alt + up');
     component.onKeyPress(new KeyboardEvent('keydown', {key: 'ArrowUp', altKey: true}));
@@ -177,24 +182,27 @@ describe('GalleryNavigatorComponent directory parents', () => {
 
 // all media of a folder are in the same folder: sorting or grouping it by directory is meaningless
 describe('GalleryNavigatorComponent sorting by directory', () => {
-  const content = new BehaviorSubject<ContentWrapperWithError>(null!);
-  const component = new GalleryNavigatorComponent(
-    null!, {getParams: () => ({})} as never, {content} as never, null!, null!, null!, null!, null!
-  );
+  const content = signal<ContentWrapperWithError>(null!);
+  let component: GalleryNavigatorComponent;
+  beforeEach(() => {
+    component = createNavigator(
+      null!, {getParams: () => ({})} as never, {content} as never, null!, null!, null!, null!, null!
+    );
+  });
   const offered = (): boolean[] => [
     component.visibleSortingByTypes.some((t) => t.key === SortByTypes.Directory),
     component.visibleGroupingByTypes.some((t) => t.key === GroupByTypes.Directory)
   ];
 
   it('should not be offered for a folder', () => {
-    content.next({directory: {path: 'Vacation/', name: 'Árvíztűrő tükörfúrógép'}} as unknown as ContentWrapperWithError);
+    content.set({directory: {path: 'Vacation/', name: 'Árvíztűrő tükörfúrógép'}} as unknown as ContentWrapperWithError);
     expect(offered()).toEqual([false, false]);
     // the other methods stay
     expect(component.visibleSortingByTypes.map(t => t.key)).toContain(SortByTypes.Name);
   });
 
   it('should not be offered for an exact directory search', () => {
-    content.next({
+    content.set({
       searchResult: {
         searchQuery: {type: SearchQueryTypes.directory, matchType: TextSearchQueryMatchTypes.exact_match, value: './Vacation/Lake'}
       }
@@ -203,9 +211,9 @@ describe('GalleryNavigatorComponent sorting by directory', () => {
   });
 
   it('should be offered for a search and a flattened folder', () => {
-    content.next({searchResult: {searchQuery: {type: SearchQueryTypes.any_text, value: 'Lake'}}} as unknown as ContentWrapperWithError);
+    content.set({searchResult: {searchQuery: {type: SearchQueryTypes.any_text, value: 'Lake'}}} as unknown as ContentWrapperWithError);
     expect(offered()).toEqual([true, true]);
-    content.next({
+    content.set({
       searchResult: {
         searchQuery: {type: SearchQueryTypes.directory, matchType: TextSearchQueryMatchTypes.globMatch, value: 'Vacation/Lake/*'}
       }
@@ -215,16 +223,19 @@ describe('GalleryNavigatorComponent sorting by directory', () => {
 });
 
 describe('GalleryNavigatorComponent flatten folder', () => {
-  const content = new BehaviorSubject<ContentWrapperWithError>(null!);
-  const component = new GalleryNavigatorComponent(
-    null!, {getParams: () => ({})} as never, {content} as never, null!, null!, null!, null!, null!
-  );
+  const content = signal<ContentWrapperWithError>(null!);
+  let component: GalleryNavigatorComponent;
+  beforeEach(() => {
+    component = createNavigator(
+      null!, {getParams: () => ({})} as never, {content} as never, null!, null!, null!, null!, null!
+    );
+  });
   const flattenQuery = () => SearchQueryUtils.parseURLifiedQuery(component.getDirectoryFlattenSearchQuery());
 
   // "<folder>*" would also match the sibling folders that start with the same name
   // (e.g.: "Árvíztűrő tükörfúrógép 2"). "<folder>/*" matches the folder and its subfolders only (SearchManager.expandDirectoryGlobs).
   it('should not search the sibling folders that start with the same name', () => {
-    content.next({directory: {path: 'Vacation/Lake/', name: 'Árvíztűrő tükörfúrógép'}} as unknown as ContentWrapperWithError);
+    content.set({directory: {path: 'Vacation/Lake/', name: 'Árvíztűrő tükörfúrógép'}} as unknown as ContentWrapperWithError);
     expect(flattenQuery()).toEqual({
       type: SearchQueryTypes.directory,
       matchType: TextSearchQueryMatchTypes.globMatch,
@@ -233,16 +244,19 @@ describe('GalleryNavigatorComponent flatten folder', () => {
   });
 
   it('should search everything from the root', () => {
-    content.next({directory: {path: './', name: '.'}} as unknown as ContentWrapperWithError);
+    content.set({directory: {path: './', name: '.'}} as unknown as ContentWrapperWithError);
     expect((flattenQuery() as TextSearch).value).toBe('./*');
   });
 });
 
 // long (e.g. Hungarian) labels on a phone: the menu opens leftwards from its button and would run off the screen
 describe('GalleryNavigatorComponent sorting menu on a phone', () => {
-  const component = new GalleryNavigatorComponent(
-    null!, null!, {content: new BehaviorSubject<ContentWrapperWithError>(null!)} as never, null!, null!, null!, null!, null!
-  );
+  let component: GalleryNavigatorComponent;
+  beforeEach(() => {
+    component = createNavigator(
+      null!, null!, {content: signal<ContentWrapperWithError>(null!)} as never, null!, null!, null!, null!, null!
+    );
+  });
   // the menu as the browser lays it out without a shift, moved by its margin
   const menu = (left: number, width: number): HTMLElement => {
     const el = document.createElement('div');
@@ -250,7 +264,7 @@ describe('GalleryNavigatorComponent sorting menu on a phone', () => {
       const shift = -(parseFloat(el.style.marginRight) || 0);
       return {left: left + shift, right: left + width + shift} as DOMRect;
     };
-    component.sortingMenu = {nativeElement: el};
+    Object.defineProperty(component, 'sortingMenu', {value: () => ({nativeElement: el}), configurable: true, writable: true});
     return el;
   };
 
@@ -307,7 +321,7 @@ describe('GalleryNavigatorComponent sorting menu on a phone', () => {
 describe('GalleryNavigatorComponent grid size menu', () => {
   it('shows the shared grid size menu and saves a choice through the navigator service', async () => {
     const navigator = {
-      girdSize: new BehaviorSubject(GridSizes.large),
+      girdSize: signal(GridSizes.large),
       isDefaultGridSize: () => false,
       setGridSize: vi.fn(),
     };
@@ -333,5 +347,49 @@ describe('GalleryNavigatorComponent grid size menu', () => {
     expect(instance.isDefault()).toBe(false);
     instance.sizeChange.emit(GridSizes.small);
     expect(navigator.setGridSize).toHaveBeenCalledWith(GridSizes.small);
+  });
+});
+
+// Phase 2/3 of ZONELESS_MIGRATION_PLAN.md: the navigator follows the service signals without a zone tick
+describe('GalleryNavigatorComponent without Zone.js', () => {
+  it('updates the breadcrumb, the sorting and the grid size when the services change', async () => {
+    const navigator = {
+      girdSize: signal(GridSizes.large),
+      isDefaultGridSize: () => false,
+      setGridSize: vi.fn(),
+    };
+    await TestBed.configureTestingModule({
+      imports: [GalleryNavigatorComponent],
+      providers: [
+        provideZonelessTesting(),
+        {provide: AuthenticationService, useValue: {canSearch: () => true, isAuthenticated: () => true, user: signal({role: UserRoles.Admin})}},
+        {provide: QueryService, useClass: MockQueryService},
+        {provide: ContentLoaderService, useClass: MockContentLoaderService},
+        {provide: FilterService, useClass: MockFilterService},
+        {provide: GallerySortingService, useClass: MockSortingService},
+        {provide: GalleryNavigatorService, useValue: navigator},
+        provideRouter([]),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GalleryNavigatorComponent);
+    const crumbs = (element: HTMLElement): string[] =>
+      Array.from(element.querySelectorAll('#directory-path li')).map(li => li.textContent!.trim());
+    const menu = () => fixture.debugElement.query(By.directive(GridSizeMenuComponent)).componentInstance as GridSizeMenuComponent;
+    const sortingArrow = (): string =>
+      (fixture.debugElement.query(By.css('#button-alignment > ng-icon')).componentInstance as NgIconComponent).name() as string;
+    let element = await rendered(fixture);
+    expect(crumbs(element)).toEqual(['Home', 'Vacation', 'Lake']);
+    expect(menu().size()).toBe(GridSizes.large);
+
+    const loader = TestBed.inject(ContentLoaderService) as unknown as MockContentLoaderService;
+    loader.content.set({directory: {name: 'Balaton nyár', path: 'Vacation/2026/'}} as unknown as ContentWrapperWithError);
+    navigator.girdSize.set(GridSizes.small);
+    const sorting = TestBed.inject(GallerySortingService) as unknown as MockSortingService;
+    expect(sortingArrow()).toBe('ionArrowUpOutline');
+    sorting.sorting.set({method: 1, ascending: false});
+    element = await rendered(fixture);
+    expect(crumbs(element)).toEqual(['Home', 'Vacation', '2026', 'Balaton nyár']);
+    expect(menu().size()).toBe(GridSizes.small);
+    expect(sortingArrow()).toBe('ionArrowDownOutline');
   });
 });

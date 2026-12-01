@@ -1,6 +1,5 @@
 import {Config} from '../../../../../common/config/public/Config';
-import {Component, type OnDestroy, type OnInit, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
-import {type ContentWrapper} from '../../../../../common/entities/ContentWrapper';
+import {Component, computed, type OnDestroy, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {NotificationService} from '../../../model/notification.service';
 import {BsModalRef, BsModalService} from 'ngx-bootstrap/modal';
 import {Subscription} from 'rxjs';
@@ -26,8 +25,7 @@ import {Utils} from '../../../../../common/Utils';
     StringifyEnum
 ]
   })
-  export class PhotoFrameBuilderGalleryComponent implements OnInit, OnDestroy {
-    enabled = true;
+  export class PhotoFrameBuilderGalleryComponent implements OnDestroy {
     url = '';
     showSettings = false;
     // Options
@@ -45,7 +43,10 @@ import {Utils} from '../../../../../common/Utils';
     // Enum option names for selects
     readonly LightBoxTitleTextsArr = Utils.enumToArray(LightBoxTitleTexts).map(v=>v.value);
 
-  contentSubscription: Subscription | null = null;
+  readonly enabled = computed((): boolean => {
+    const content = this.contentLoaderService.content();
+    return !!(content?.directory || content?.searchResult);
+  });
 
   modalRef: BsModalRef | null = null;
 
@@ -145,31 +146,15 @@ import {Utils} from '../../../../../common/Utils';
     this.showSettings = !this.showSettings;
   }
 
-
-  ngOnInit(): void {
-    this.contentSubscription = this.contentLoaderService.content.subscribe(
-        (content: ContentWrapper) => {
-          this.enabled = !!(content?.directory || content?.searchResult);
-          if (!this.enabled) {
-            return;
-          }
-          // this.data.directory = Utils.concatUrls((<DirectoryDTO>content.directory).path, (<DirectoryDTO>content.directory).name);
-        }
-    );
-  }
-
   ngOnDestroy(): void {
-    if (this.contentSubscription !== null) {
-      this.contentSubscription.unsubscribe();
-    }
-
     if (this.subscription !== null) {
       this.subscription.unsubscribe();
     }
   }
 
+
   openModal(template: TemplateRef<unknown>): boolean | undefined {
-    if (!this.enabled) {
+    if (!this.enabled()) {
       return undefined;
     }
     if (this.modalRef) {

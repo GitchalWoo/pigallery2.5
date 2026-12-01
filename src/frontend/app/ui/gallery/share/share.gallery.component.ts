@@ -1,4 +1,4 @@
-import {Component, Input, type OnDestroy, type OnInit, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, effect, input, type OnDestroy, signal, TemplateRef, ChangeDetectionStrategy, untracked} from '@angular/core';
 import {Utils} from '../../../../../common/Utils';
 import {ShareService} from '../share.service';
 import {type ContentWrapper} from '../../../../../common/entities/ContentWrapper';
@@ -6,7 +6,6 @@ import {type ResponseSharingDTO} from '../../../../../common/entities/SharingDTO
 import {Config} from '../../../../../common/config/public/Config';
 import {NotificationService} from '../../../model/notification.service';
 import {BsModalRef, BsModalService} from 'ngx-bootstrap/modal';
-import {Subscription} from 'rxjs';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import { ClipboardService } from '../../../model/clipboard.service';
@@ -30,9 +29,12 @@ import { SearchQueryUtils } from '../../../../../common/SearchQueryUtils';
     StringifySearchQuery
 ]
 })
-export class GalleryShareComponent implements OnInit, OnDestroy {
-  enabled = true;
-  @Input() dropDownItem = false;
+export class GalleryShareComponent implements OnDestroy {
+  readonly enabled = computed((): boolean => {
+    const content = this.galleryService.content();
+    return !!(content?.directory || content?.searchResult);
+  });
+  readonly dropDownItem = input(false);
   url = '';
   urlValid = false;
   shareRequestPending = false;
@@ -54,14 +56,14 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
   currentRecursiveMediaCount = 0;
   currentMediaCountIsLowerBound = false;
   sharing: ResponseSharingDTO | null = null;
-  contentSubscription: Subscription | null = null;
   readonly passwordRequired = Config.Sharing.passwordRequired;
   readonly ValidityTypes = ValidityTypes;
 
   modalRef: BsModalRef | null = null;
   invalidSettings = $localize`Invalid settings`;
 
-  activeShares: ResponseSharingDTO[] = [];
+  // loaded after the content changes
+  readonly activeShares = signal<ResponseSharingDTO[]>([]);
   private activeSharesRequest = 0;
 
   text = {
@@ -79,54 +81,50 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
   ) {
     this.text.Yes = $localize`Yes`;
     this.text.No = $localize`No`;
+    effect(() => {
+      const content = this.galleryService.content();
+      untracked(() => void this.onContent(content));
+    });
   }
 
   public get IsAdmin() {
     return (this.authService.user()?.role ?? 0) > UserRoles.Admin;
   }
 
-  ngOnInit(): void {
-    this.contentSubscription = this.galleryService.content.subscribe(
-        async (content: ContentWrapper) => {
-          this.activeSharesRequest++;
-          this.activeShares = [];
-          this.enabled = !!(content?.directory || content?.searchResult);
-          this.currentDir = null;
-          this.currentQuery = null;
-          this.sharingTarget = '';
-          this.currentMediaCount = 0;
-          this.currentRecursiveMediaCount = 0;
-          this.currentMediaCountIsLowerBound = false;
+  private async onContent(content: ContentWrapper): Promise<void> {
+    this.activeSharesRequest++;
+    this.activeShares.set([]);
+    this.currentDir = null;
+    this.currentQuery = null;
+    this.sharingTarget = '';
+    this.currentMediaCount = 0;
+    this.currentRecursiveMediaCount = 0;
+    this.currentMediaCountIsLowerBound = false;
 
-          if (content?.searchResult) {
-            const sr = content.searchResult;
-            this.currentQuery = sr.searchQuery;
-            this.sharingTarget = $localize`Search query`;
-            this.currentMediaCount = (sr.media ? sr.media.length : 0);
-            this.currentMediaCountIsLowerBound = !!sr.resultOverflow;
-          } else if (content?.directory) {
-            this.currentDir = SearchQueryUtils.normalizeDirectoryPath(
-              Utils.concatUrls(content.directory.path, content.directory.name)) || '/';
-            this.sharingTarget = this.currentDir;
-            // Prefer mediaCount, fallback to media length if needed
-            this.currentMediaCount = (typeof content?.directory.cache?.mediaCount === 'number' ? content.directory.cache?.mediaCount : (content.directory.media ? content.directory.media.length : 0));
-            this.currentRecursiveMediaCount = content.directory.cache?.recursiveMediaCount ?? this.currentMediaCount;
-            this.currentMediaCountIsLowerBound = false;
-          }
+    if (content?.searchResult) {
+      const sr = content.searchResult;
+      this.currentQuery = sr.searchQuery;
+      this.sharingTarget = $localize`Search query`;
+      this.currentMediaCount = (sr.media ? sr.media.length : 0);
+      this.currentMediaCountIsLowerBound = !!sr.resultOverflow;
+    } else if (content?.directory) {
+      this.currentDir = SearchQueryUtils.normalizeDirectoryPath(
+        Utils.concatUrls(content.directory.path, content.directory.name)) || '/';
+      this.sharingTarget = this.currentDir;
+      // Prefer mediaCount, fallback to media length if needed
+      this.currentMediaCount = (typeof content?.directory.cache?.mediaCount === 'number' ? content.directory.cache?.mediaCount : (content.directory.media ? content.directory.media.length : 0));
+      this.currentRecursiveMediaCount = content.directory.cache?.recursiveMediaCount ?? this.currentMediaCount;
+      this.currentMediaCountIsLowerBound = false;
+    }
 
-          if (!this.enabled) {
-            return;
-          }
-          await this.updateActiveSharesList();
-        }
-    );
+    if (!(content?.directory || content?.searchResult)) {
+      return;
+    }
+    await this.updateActiveSharesList();
   }
 
   ngOnDestroy(): void {
     this.activeSharesRequest++;
-    if (this.contentSubscription !== null) {
-      this.contentSubscription.unsubscribe();
-    }
   }
 
 
@@ -151,11 +149,11 @@ export class GalleryShareComponent implements OnInit, OnDestroy {
       }
       const lists = await Promise.all(queries.map(query => this.sharingService.getSharingListForQuery(query)));
       if (request === this.activeSharesRequest) {
-        this.activeShares = [...new Map(lists.flat().map(share => [share.sharingKey, share])).values()];
+        this.activeShares.set([...new Map(lists.flat().map(share => [share.sharingKey, share])).values()]);
       }
     } catch (e) {
       if (request === this.activeSharesRequest) {
-        this.activeShares = [];
+        this.activeShares.set([]);
       }
       console.error(e);
     }

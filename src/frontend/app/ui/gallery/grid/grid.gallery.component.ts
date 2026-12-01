@@ -40,7 +40,6 @@ import {ParseIntPipe} from '../../../pipes/ParseIntPipe';
 import {ScrollRestorationService} from '../../../model/scroll-restoration.service';
 import {NavigationEnd, Params, Router, RouterLink} from '@angular/router';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {type Subscription} from 'rxjs';
 import {type GroupedMarkdown} from '../blog/blog.service';
 
 @Component({
@@ -87,14 +86,11 @@ export class GalleryGridComponent
   readonly placeholderAspect = input<number | null>(null);
   // new content (e.g. a loaded group above the screen) keeps what is on the screen where it is, see keepContent()
   readonly keepContentAnchor = input(false);
-  private readonly groupingSignal = signal<GroupingMethod>(
-    this.sortingService.grouping?.value ?? {method: GroupByTypes.NoGrouping, ascending: true}
+  private readonly groupingSignal = computed((): GroupingMethod =>
+    this.sortingService.grouping?.() ?? {method: GroupByTypes.NoGrouping, ascending: true}
   );
-  private readonly navGridSizeSignal = signal<GridSizes>(
-    this.navigatorService.girdSize?.value ?? GridSizes.medium
-  );
-  private readonly groupedMarkdownsSignal = signal<GroupedMarkdown[]>([]);
-  private readonly rxSubscriptions: Subscription[] = [];
+  private readonly navGridSizeSignal = computed((): GridSizes => this.navigatorService.girdSize?.() ?? GridSizes.medium);
+  private readonly groupedMarkdownsSignal = computed((): GroupedMarkdown[] => this.blogService.groupedMarkdowns?.() ?? []);
 
   readonly headerMethod = computed((): GroupingMethod['method'] => this.groupHeaderMethod() ?? this.groupingSignal().method);
   // all media in grid order, also the ones that are not rendered; null while the content loads
@@ -253,28 +249,6 @@ export class GalleryGridComponent
   private static readonly skeletonArrays: number[][] = [];
 
   constructor() {
-    const groupingSub = this.sortingService.grouping?.subscribe(g => {
-      if (g) {
-        this.groupingSignal.set(g);
-      }
-    });
-    if (groupingSub) {
-      this.rxSubscriptions.push(groupingSub);
-    }
-    const gridSizeSub = this.navigatorService.girdSize?.subscribe(s => {
-      if (s !== undefined) {
-        this.navGridSizeSignal.set(s);
-      }
-    });
-    if (gridSizeSub) {
-      this.rxSubscriptions.push(gridSizeSub);
-    }
-    const blogSub = this.blogService.groupedMarkdowns?.subscribe(m => {
-      this.groupedMarkdownsSignal.set(m ?? []);
-    });
-    if (blogSub) {
-      this.rxSubscriptions.push(blogSub);
-    }
     // a browser back comes back to the same place of a huge grid
     this.scrollRestoration.setScrollOffset(this.scrollOffset);
     // a new grid size keeps the first photo of the screen on the screen
@@ -356,7 +330,6 @@ export class GalleryGridComponent
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    this.rxSubscriptions.forEach(s => s?.unsubscribe?.());
     this.scrollRestoration.clearScrollOffset(this.scrollOffset);
     this.scroller.destroy();
     this.pendingRenders.forEach(resolve => resolve());

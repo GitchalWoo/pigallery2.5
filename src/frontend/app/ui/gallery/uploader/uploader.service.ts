@@ -64,7 +64,7 @@ export class UploaderService {
   }
 
   public canUpload(): boolean {
-    const dir = this.contentLoaderService.content.value?.directory;
+    const dir = this.contentLoaderService.content()?.directory;
     if (!Config.Upload.enabled ||
       !this.authService.isAuthenticated() ||
       (this.authService.user()?.role ?? 0) < Config.Upload.minimumRole ||
@@ -96,7 +96,7 @@ export class UploaderService {
     for (const file of filesIn) {
       files.push(file);
     }
-    const dirDto = this.contentLoaderService.content.value.directory;
+    const dirDto = this.contentLoaderService.content().directory;
     if (!dirDto) {
       return; // uploads go to the open directory
     }
@@ -125,7 +125,7 @@ export class UploaderService {
 
     for (const f of supportedFiles) {
       // Check if the file already exists in the current directory
-      const dir = this.contentLoaderService.content.value.directory;
+      const dir = this.contentLoaderService.content().directory;
       let fileExists = false;
       if (dir) {
         fileExists = (dir.media && dir.media.some(m => m.name === f.name)) ||

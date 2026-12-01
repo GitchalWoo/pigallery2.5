@@ -1,4 +1,4 @@
-import {Component, Input, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, ChangeDetectionStrategy} from '@angular/core';
 
 import { NgIconComponent } from '@ng-icons/core';
 
@@ -10,7 +10,7 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [NgIconComponent]
 })
 export class GalleryPhotoLoadingComponent {
-  @Input() animate!: boolean;
-  @Input() error!: boolean;
+  readonly animate = input(false);
+  readonly error = input(false);
 }
 

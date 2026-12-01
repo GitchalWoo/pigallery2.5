@@ -1,7 +1,5 @@
-import {Component, EventEmitter, Input, Output, type OnChanges, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, input, model, ChangeDetectionStrategy} from '@angular/core';
 import {BlogService, type GroupedMarkdown} from './blog.service';
-import {Observable} from 'rxjs';
-import { AsyncPipe } from '@angular/common';
 import { MarkdownComponent } from 'ngx-markdown';
 import { NgIconComponent } from '@ng-icons/core';
 import { FileDTOToRelativePathPipe } from '../../../pipes/FileDTOToRelativePathPipe';
@@ -14,31 +12,22 @@ import { FileDTOToRelativePathPipe } from '../../../pipes/FileDTOToRelativePathP
     imports: [
     MarkdownComponent,
     NgIconComponent,
-    AsyncPipe,
     FileDTOToRelativePathPipe
 ]
 })
-export class GalleryBlogComponent implements OnChanges {
-  @Input() open!: boolean;
+export class GalleryBlogComponent {
+  readonly open = model(false);
   /**
    * Blog is inserted to the top (when date is null) and to all date groups, when date is set
    */
-  @Input() date!: Date;
-  @Output() openChange = new EventEmitter<boolean>();
-  mkObservable!: Observable<GroupedMarkdown[]>; // set by ngOnChanges()
+  readonly date = input<Date | null | undefined>(null);
+  readonly markdowns = computed((): GroupedMarkdown[] | undefined => this.blogService.getMarkDowns(this.date()));
 
   constructor(public blogService: BlogService) {
   }
 
-
-  ngOnChanges(): void {
-    this.mkObservable = this.blogService.getMarkDowns(this.date);
-  }
-
-
   toggleCollapsed(): void {
-    this.open = !this.open;
-    this.openChange.emit(this.open);
+    this.open.update(open => !open);
   }
 }
 

@@ -72,7 +72,7 @@
       </div>
         }
         <app-gallery-directories class="directories"
-        [directories]="directoryContent?.directories || []"></app-gallery-directories>
+        [directories]="directoryContent()?.directories || []"></app-gallery-directories>
         @if (ShowMarkDown || ShowMap) {
           <div class="blog-map-row">
             @if (ShowMarkDown) {
@@ -84,12 +84,12 @@
               <app-gallery-map
                 class="rounded"
                 [class.rounded-start-0]="ShowMarkDown"
-                [photos]="$safeNavigationMigration(directoryContent?.mediaGroups) | photosOnly"
-              [gpxFiles]="$safeNavigationMigration(directoryContent?.metaFile) | gpxFiles"></app-gallery-map>
+                [photos]="directoryContent()?.mediaGroups | photosOnly"
+              [gpxFiles]="directoryContent()?.metaFile | gpxFiles"></app-gallery-map>
             }
           </div>
         }
-        <app-gallery-grid [mediaGroups]="$safeNavigationMigration(directoryContent?.mediaGroups)"
+        <app-gallery-grid [mediaGroups]="directoryContent()?.mediaGroups"
           [mediaIdFn]="mediaIdFn"></app-gallery-grid>
       }
       @if ((!ContentWrapper.directory || ContentWrapper.directory.isPartial)

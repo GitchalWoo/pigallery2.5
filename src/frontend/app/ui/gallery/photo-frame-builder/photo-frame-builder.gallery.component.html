@@ -1,4 +1,4 @@
-<button type="button" class="dropdown-item {{enabled? '' : 'disabled'}}" (click)="openModal(photoFrameModal)">
+<button type="button" class="dropdown-item {{enabled() ? '' : 'disabled'}}" (click)="openModal(photoFrameModal)">
   <ng-icon name="ionImagesOutline"></ng-icon>
   <ng-container i18n>Photo frame link</ng-container>
 </button>

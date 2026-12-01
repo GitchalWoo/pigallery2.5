@@ -1,6 +1,6 @@
-import {Injectable, OnDestroy} from '@angular/core';
+import {Injectable, OnDestroy, signal} from '@angular/core';
 import {ActivatedRoute, type Params, Router} from '@angular/router';
-import {BehaviorSubject, Subscription} from 'rxjs';
+import {Subscription} from 'rxjs';
 import {Config} from '../../../../common/config/public/Config';
 import {QueryParams} from '../../../../common/QueryParams';
 
@@ -8,7 +8,7 @@ import {QueryParams} from '../../../../common/QueryParams';
   providedIn: 'root'
 })
 export class GalleryService implements OnDestroy {
-  public autoPollIntervalS = new BehaviorSubject(Config.Gallery.AutoUpdate.enable ? Config.Gallery.AutoUpdate.interval : 0);
+  public readonly autoPollIntervalS = signal(Config.Gallery.AutoUpdate.enable ? Config.Gallery.AutoUpdate.interval : 0);
   private subscription: Subscription;
 
   constructor(private route: ActivatedRoute,
@@ -26,12 +26,12 @@ export class GalleryService implements OnDestroy {
   }
 
   get autoPollInterval(): number {
-    return this.autoPollIntervalS.value;
+    return this.autoPollIntervalS();
   }
 
   set autoPollInterval(value: number) {
-    if (this.autoPollIntervalS.value != value) {
-      this.autoPollIntervalS.next(value);
+    if (this.autoPollIntervalS() != value) {
+      this.autoPollIntervalS.set(value);
     }
     this.updateQuery(QueryParams.gallery.autoPollInterval, Config.Gallery.AutoUpdate.enable ? Config.Gallery.AutoUpdate.interval : 0, value);
   }

@@ -1,4 +1,4 @@
-import {Component, Input, type OnDestroy, type OnInit, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, type OnDestroy, type OnInit, ChangeDetectionStrategy} from '@angular/core';
 import {DomSanitizer, type SafeStyle} from '@angular/platform-browser';
 import {type SubDirectoryDTO} from '../../../../../../common/entities/DirectoryDTO';
 import {RouterLink} from '@angular/router';
@@ -21,8 +21,9 @@ import { IconComponent } from '../../../../icon.component';
 ]
 })
 export class GalleryDirectoryComponent implements OnInit, OnDestroy {
-  @Input() directory!: SubDirectoryDTO;
-  @Input() size!: number;
+  readonly directory = input.required<SubDirectoryDTO>();
+  readonly size = input.required<number>();
+  // its state is signals: the cover appears when the thumbnail is generated
   thumbnail: Thumbnail | null = null;
 
   constructor(
@@ -33,7 +34,7 @@ export class GalleryDirectoryComponent implements OnInit, OnDestroy {
   }
 
   public get SamplePhoto(): CoverPhotoDTO | null | undefined {
-    return this.directory.cache?.cover;
+    return this.directory().cache?.cover;
   }
 
   getSanitizedThUrl(): SafeStyle {
@@ -53,7 +54,7 @@ export class GalleryDirectoryComponent implements OnInit, OnDestroy {
    }*/
 
   getDirectoryPath(): string {
-    return Utils.concatUrls(this.directory.path, this.directory.name);
+    return Utils.concatUrls(this.directory().path, this.directory().name);
   }
 
   ngOnDestroy(): void {
@@ -63,10 +64,10 @@ export class GalleryDirectoryComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    const cover = this.directory.cache?.cover;
+    const cover = this.directory().cache?.cover;
     if (cover) {
       this.thumbnail = this.thumbnailService.getThumbnail(
-          new Media(cover, this.size, this.size)
+          new Media(cover, this.size(), this.size())
       );
     }
   }

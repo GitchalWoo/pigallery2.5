@@ -10,7 +10,7 @@
         </div>
         <div class="ms-auto text-end col-auto">
           <app-grid-size-menu
-            [size]="navigatorService.girdSize.value"
+            [size]="navigatorService.girdSize()"
             [isDefault]="navigatorService.isDefaultGridSize()"
             (sizeChange)="navigatorService.setGridSize($event)"></app-grid-size-menu>
         </div>

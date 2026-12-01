@@ -1,8 +1,6 @@
-import {Injectable} from '@angular/core';
-import {BehaviorSubject, Observable} from 'rxjs';
+import {computed, Injectable, linkedSignal} from '@angular/core';
 import {type PhotoDTO} from '../../../../../common/entities/PhotoDTO';
-import {type DirectoryContent} from '../contentLoader.service';
-import {map, switchMap} from 'rxjs/operators';
+import {ContentLoaderService, type DirectoryContent} from '../contentLoader.service';
 import {Config} from '../../../../../common/config/public/Config';
 import {Utils} from '../../../../../common/Utils';
 
@@ -39,6 +37,12 @@ export interface ActiveFilters {
     maxFilter: number;
   };
   selectedFilters: SelectedFilter[];
+}
+
+export interface FilteredContent {
+  content: DirectoryContent | null | undefined;
+  // the filters after filtering: it updates their options and date range
+  filters: ActiveFilters;
 }
 
 @Injectable()
@@ -135,35 +139,62 @@ export class FilterService {
     },
   ];
 
-  public readonly activeFilters = new BehaviorSubject<ActiveFilters>({
-    filtersVisible: false,
-    areFiltersActive: false,
-    dateFilter: {
-      minDate: 0,
-      maxDate: Date.now(),
-      minFilter: Number.MIN_VALUE,
-      maxFilter: Number.MAX_VALUE,
-    },
-    selectedFilters: [
-      {
-        filter: this.AVAILABLE_FILTERS[0],
-        options: [],
-      },
-      {
-        filter: this.AVAILABLE_FILTERS[1],
-        options: [],
-      },
-      {
-        filter: this.AVAILABLE_FILTERS[7],
-        options: [],
-      },
-      {
-        filter: this.AVAILABLE_FILTERS[4],
-        options: [],
-      },
-    ],
+  constructor(private contentLoader: ContentLoaderService) {
+  }
+
+  // The filter UI edits this object in place (ngModel) and then calls onFilterChange().
+  // New content resets the selected options and the date range.
+  public readonly activeFilters = linkedSignal<DirectoryContent | null | undefined, ActiveFilters>({
+    source: () => this.contentLoader.originalContent(),
+    computation: (_content, previous) => {
+      const filters = previous?.value ?? this.getInitialFilters();
+      FilterService.resetFilterValues(filters);
+      return {...filters};
+    }
   });
-  public statistic: { date: Date; endDate: Date; dateStr: string; count: number; max: number; }[] = [];
+  public readonly statistic = computed(() => this.getStatistic(this.contentLoader.originalContent()));
+  // Filtering also updates the options and the date range of the active filters, so the UI reads them from here.
+  public readonly filteredContent = computed((): FilteredContent => {
+    const filters = this.activeFilters();
+    return {content: this.applyFilters(this.contentLoader.originalContent(), filters), filters};
+  });
+
+  private getInitialFilters(): ActiveFilters {
+    return {
+      filtersVisible: false,
+      areFiltersActive: false,
+      dateFilter: {
+        minDate: 0,
+        maxDate: Date.now(),
+        minFilter: Number.MIN_VALUE,
+        maxFilter: Number.MAX_VALUE,
+      },
+      selectedFilters: [
+        {
+          filter: this.AVAILABLE_FILTERS[0],
+          options: [],
+        },
+        {
+          filter: this.AVAILABLE_FILTERS[1],
+          options: [],
+        },
+        {
+          filter: this.AVAILABLE_FILTERS[7],
+          options: [],
+        },
+        {
+          filter: this.AVAILABLE_FILTERS[4],
+          options: [],
+        },
+      ],
+  };
+  }
+
+  private static resetFilterValues(filters: ActiveFilters): void {
+    filters.dateFilter.minFilter = Number.MIN_VALUE;
+    filters.dateFilter.maxFilter = Number.MAX_VALUE;
+    filters.selectedFilters.forEach((f) => (f.options = []));
+  }
 
   private getStatistic(prefiltered: DirectoryContent | null | undefined): { date: Date, endDate: Date, dateStr: string, count: number, max: number }[] {
     if (!prefiltered ||
@@ -263,152 +294,140 @@ export class FilterService {
     return ret;
   }
 
-  public applyFilters(
-    directoryContent: Observable<DirectoryContent | null | undefined>
-  ): Observable<DirectoryContent | null | undefined> {
-    return directoryContent.pipe(
-      switchMap((dirContent: DirectoryContent | null | undefined) => {
-        this.statistic = this.getStatistic(dirContent);
-        this.resetFilters(false);
-        return this.activeFilters.pipe(
-          map((afilters) => {
-            if (!dirContent || !dirContent.media || (!afilters.filtersVisible && !afilters.areFiltersActive)) {
-              return dirContent;
-            }
+  private applyFilters(dirContent: DirectoryContent | null | undefined, afilters: ActiveFilters): DirectoryContent | null | undefined {
+    if (!dirContent || !dirContent.media || (!afilters.filtersVisible && !afilters.areFiltersActive)) {
+      return dirContent;
+    }
 
-            // clone, so the original won't get overwritten
-            const c = {
-              media: dirContent.media,
-              directories: dirContent.directories,
-              metaFile: dirContent.metaFile,
+    // clone, so the original won't get overwritten
+    const c = {
+      media: dirContent.media,
+      directories: dirContent.directories,
+      metaFile: dirContent.metaFile,
+    };
+
+    /* Date Selector */
+    if (c.media.length > 0) {
+      // Update date filter range
+      afilters.dateFilter.minDate = c.media.reduce(
+        (p, curr) => Math.min(p, Utils.getTimeMS(curr.metadata.creationDate, curr.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset)),
+        Number.MAX_VALUE - 1
+      );
+      afilters.dateFilter.maxDate = c.media.reduce(
+        (p, curr) => Math.max(p, Utils.getTimeMS(curr.metadata.creationDate, curr.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset)),
+        Number.MIN_VALUE + 1
+      );
+      // Add a few sec padding
+      afilters.dateFilter.minDate -= ((afilters.dateFilter.minDate % 1000) + 1000);
+      afilters.dateFilter.maxDate += ((1000 - (afilters.dateFilter.maxDate % 1000)) + 1000);
+
+      if (afilters.dateFilter.minFilter === Number.MIN_VALUE) {
+        afilters.dateFilter.minFilter = afilters.dateFilter.minDate;
+      }
+      if (afilters.dateFilter.maxFilter === Number.MAX_VALUE) {
+        afilters.dateFilter.maxFilter = afilters.dateFilter.maxDate;
+      }
+
+      // Apply Date filter
+      c.media = c.media.filter(
+        (m) =>
+          Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset) >= afilters.dateFilter.minFilter &&
+          Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset) <= afilters.dateFilter.maxFilter
+      );
+    } else {
+      afilters.dateFilter.minDate = Number.MIN_VALUE;
+      afilters.dateFilter.maxDate = Number.MAX_VALUE;
+      afilters.dateFilter.minFilter = Number.MIN_VALUE;
+      afilters.dateFilter.maxFilter = Number.MAX_VALUE;
+    }
+
+    // filters
+    for (const f of afilters.selectedFilters) {
+
+      /* Update filter options */
+      const valueMap: Record<string, { name: string | number, count: number, selected: boolean }> = {};
+      f.options.forEach((o) => {
+        valueMap[o.name] = o;
+        o.count = 0; // reset count so unknown options can be removed at the end
+      });
+      if (f.filter.isArrayValue) {
+        c.media.forEach((m) => {
+          (f.filter.mapFn(m as PhotoDTO) as string[])?.forEach((v) => {
+            valueMap[v] = valueMap[v] || {
+              name: v,
+              count: 0,
+              selected: true,
             };
+            valueMap[v].count++;
+          });
+        });
+      } else {
+        c.media.forEach((m) => {
+          const key = f.filter.mapFn(m as PhotoDTO) as string;
+          valueMap[key] = valueMap[key] || {
+            name: key,
+            count: 0,
+            selected: true,
+          };
+          valueMap[key].count++;
+        });
+      }
+      f.options = Object.values(valueMap)
+        .filter((o) => o.count > 0)
+        // sort by count and alpha. if counts are the same
+        .sort((a, b) =>
+          a.count == b.count && (a.name !== undefined && b.name !== undefined) ?
+            Number.isFinite(a.name) && Number.isFinite(b.name) ? (a.name as number) - (b.name as number) : a.name.toString().localeCompare(b.name.toString()) :
+            b.count - a.count);
 
-            /* Date Selector */
-            if (c.media.length > 0) {
-              // Update date filter range
-              afilters.dateFilter.minDate = c.media.reduce(
-                (p, curr) => Math.min(p, Utils.getTimeMS(curr.metadata.creationDate, curr.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset)),
-                Number.MAX_VALUE - 1
-              );
-              afilters.dateFilter.maxDate = c.media.reduce(
-                (p, curr) => Math.max(p, Utils.getTimeMS(curr.metadata.creationDate, curr.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset)),
-                Number.MIN_VALUE + 1
-              );
-              // Add a few sec padding
-              afilters.dateFilter.minDate -= ((afilters.dateFilter.minDate % 1000) + 1000);
-              afilters.dateFilter.maxDate += ((1000 - (afilters.dateFilter.maxDate % 1000)) + 1000);
-
-              if (afilters.dateFilter.minFilter === Number.MIN_VALUE) {
-                afilters.dateFilter.minFilter = afilters.dateFilter.minDate;
-              }
-              if (afilters.dateFilter.maxFilter === Number.MAX_VALUE) {
-                afilters.dateFilter.maxFilter = afilters.dateFilter.maxDate;
-              }
-
-              // Apply Date filter
-              c.media = c.media.filter(
-                (m) =>
-                  Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset) >= afilters.dateFilter.minFilter &&
-                  Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset) <= afilters.dateFilter.maxFilter
-              );
-            } else {
-              afilters.dateFilter.minDate = Number.MIN_VALUE;
-              afilters.dateFilter.maxDate = Number.MAX_VALUE;
-              afilters.dateFilter.minFilter = Number.MIN_VALUE;
-              afilters.dateFilter.maxFilter = Number.MAX_VALUE;
+      /* Apply filters */
+      f.options.forEach((opt) => {
+        if (opt.selected) {
+          return;
+        }
+        if (f.filter.isArrayValue) {
+          c.media = c.media.filter((m) => {
+            const mapped = f.filter.mapFn(m as PhotoDTO) as string[];
+            if (!mapped) {
+              return true;
             }
-
-            // filters
-            for (const f of afilters.selectedFilters) {
-
-              /* Update filter options */
-              const valueMap: Record<string, { name: string | number, count: number, selected: boolean }> = {};
-              f.options.forEach((o) => {
-                valueMap[o.name] = o;
-                o.count = 0; // reset count so unknown options can be removed at the end
-              });
-              if (f.filter.isArrayValue) {
-                c.media.forEach((m) => {
-                  (f.filter.mapFn(m as PhotoDTO) as string[])?.forEach((v) => {
-                    valueMap[v] = valueMap[v] || {
-                      name: v,
-                      count: 0,
-                      selected: true,
-                    };
-                    valueMap[v].count++;
-                  });
-                });
-              } else {
-                c.media.forEach((m) => {
-                  const key = f.filter.mapFn(m as PhotoDTO) as string;
-                  valueMap[key] = valueMap[key] || {
-                    name: key,
-                    count: 0,
-                    selected: true,
-                  };
-                  valueMap[key].count++;
-                });
-              }
-              f.options = Object.values(valueMap)
-                .filter((o) => o.count > 0)
-                // sort by count and alpha. if counts are the same
-                .sort((a, b) =>
-                  a.count == b.count && (a.name !== undefined && b.name !== undefined) ?
-                    Number.isFinite(a.name) && Number.isFinite(b.name) ? (a.name as number) - (b.name as number) : a.name.toString().localeCompare(b.name.toString()) :
-                    b.count - a.count);
-
-              /* Apply filters */
-              f.options.forEach((opt) => {
-                if (opt.selected) {
-                  return;
-                }
-                if (f.filter.isArrayValue) {
-                  c.media = c.media.filter((m) => {
-                    const mapped = f.filter.mapFn(m as PhotoDTO) as string[];
-                    if (!mapped) {
-                      return true;
-                    }
-                    // Keep photos that have at least one of the selected values
-                    return mapped.some(value =>
-                      f.options.find(opt => opt.name === value && opt.selected)
-                    );
-                  });
-                } else {
-                  c.media = c.media.filter(
-                    (m) =>
-                      (f.filter.mapFn(m as PhotoDTO) as string) !== opt.name
-                  );
-                }
-              });
-            }
-            // If the number of photos did not change, the filters are not active
-            afilters.areFiltersActive = c.media.length !== dirContent.media.length;
-            return c;
-          })
-        );
-      })
-    );
+            // Keep photos that have at least one of the selected values
+            return mapped.some(value =>
+              f.options.find(opt => opt.name === value && opt.selected)
+            );
+          });
+        } else {
+          c.media = c.media.filter(
+            (m) =>
+              (f.filter.mapFn(m as PhotoDTO) as string) !== opt.name
+          );
+        }
+      });
+    }
+    // If the number of photos did not change, the filters are not active
+    afilters.areFiltersActive = c.media.length !== dirContent.media.length;
+    return c;
   }
 
   public onFilterChange(): void {
-    this.activeFilters.next(this.activeFilters.value);
+    // a new object, so the filters are applied again
+    this.activeFilters.update((f) => ({...f}));
   }
 
   setShowingFilters(value: boolean): void {
-    if (this.activeFilters.value.filtersVisible === value) {
+    const filters = this.activeFilters();
+    if (filters.filtersVisible === value) {
       return;
     }
-    this.activeFilters.value.filtersVisible = value;
-    if ((!this.activeFilters.value.filtersVisible && !this.activeFilters.value.areFiltersActive)) {
+    filters.filtersVisible = value;
+    if ((!filters.filtersVisible && !filters.areFiltersActive)) {
       this.resetFilters(false);
     }
     this.onFilterChange();
   }
 
   resetFilters(triggerChangeDetection = true): void {
-    this.activeFilters.value.dateFilter.minFilter = Number.MIN_VALUE;
-    this.activeFilters.value.dateFilter.maxFilter = Number.MAX_VALUE;
-    this.activeFilters.value.selectedFilters.forEach((f) => (f.options = []));
+    FilterService.resetFilterValues(this.activeFilters());
     if (triggerChangeDetection) {
       this.onFilterChange();
     }

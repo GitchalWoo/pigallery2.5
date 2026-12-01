@@ -11,6 +11,9 @@ import {provideRouter} from '@angular/router';
 import {PageHelper} from '../../../../model/page.helper';
 import {QueryService} from '../../../../model/query.service';
 import {type IMetadataFilter} from '../../../../../../common/entities/extension/IClientUIConfig';
+import {ThumbnailLoaderService, type ThumbnailLoadingListener} from '../../thumbnailLoader.service';
+import {Config} from '../../../../../../common/config/public/Config';
+import {provideZonelessTesting, rendered} from '../../../../../testing/zoneless';
 
 class MockThumbnailManagerService {
   mockThumbnail: any = {
@@ -328,7 +331,7 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
       resolveDecode = resolve;
     });
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     imgEl.decode = () => decodePromise;
 
     component.onImageLoad();
@@ -343,7 +346,7 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
     fixture.componentRef.setInput('gridMedia', makeGridMedia());
     fixture.detectChanges();
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     Object.defineProperty(imgEl, 'complete', {value: true, configurable: true});
     Object.defineProperty(imgEl, 'naturalWidth', {value: 100, configurable: true});
     imgEl.decode = () => Promise.reject(new Error('decode failed'));
@@ -357,7 +360,7 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
     fixture.componentRef.setInput('gridMedia', makeGridMedia());
     fixture.detectChanges();
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     Object.defineProperty(imgEl, 'complete', {value: false, configurable: true});
     Object.defineProperty(imgEl, 'naturalWidth', {value: 0, configurable: true});
     imgEl.decode = () => Promise.reject(new Error('decode failed'));
@@ -376,7 +379,7 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
       resolveDecode = resolve;
     });
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     imgEl.decode = () => decodePromise;
 
     component.onImageLoad();
@@ -396,15 +399,14 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
       resolveDecode = resolve;
     });
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     imgEl.decode = () => decodePromise;
 
     component.onImageLoad();
 
-    // Image element replaced in ViewChild
-    component.imageRef = {
-      nativeElement: document.createElement('img'),
-    };
+    // Image element replaced in the view query
+    const replaced = {nativeElement: document.createElement('img')};
+    Object.defineProperty(component, 'imageRef', {value: () => replaced});
 
     resolveDecode();
     await decodePromise;
@@ -420,7 +422,7 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
       resolveDecode = resolve;
     });
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     imgEl.decode = () => decodePromise;
 
     component.onImageLoad();
@@ -444,7 +446,7 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
       resolveDecode = resolve;
     });
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     imgEl.src = 'http://example.com/thumb-old.jpg';
     Object.defineProperty(imgEl, 'currentSrc', {
       value: 'http://example.com/thumb-old.jpg',
@@ -482,7 +484,7 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
       resolveDecode = resolve;
     });
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     imgEl.decode = () => decodePromise;
 
     component.onImageLoad();
@@ -498,7 +500,7 @@ describe('GalleryPhotoComponent - Loading feedback and error handling', () => {
     fixture.componentRef.setInput('gridMedia', makeGridMedia());
     fixture.detectChanges();
 
-    const imgEl = component.imageRef.nativeElement;
+    const imgEl = component.imageRef()!.nativeElement;
     Object.defineProperty(imgEl, 'complete', {value: true, configurable: true});
     Object.defineProperty(imgEl, 'naturalWidth', {value: 200, configurable: true});
 
@@ -547,7 +549,7 @@ describe('GalleryPhotoComponent - Geometry and Visibility', () => {
   });
 
   it('isInView() should return true when container overlaps viewport', () => {
-    vi.spyOn(component.container.nativeElement, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(component.container()!.nativeElement, 'getBoundingClientRect').mockReturnValue({
       top: 100,
       left: 100,
       bottom: 300,
@@ -560,7 +562,7 @@ describe('GalleryPhotoComponent - Geometry and Visibility', () => {
   });
 
   it('isInView() should return false when container is fully outside viewport', () => {
-    const el = component.container.nativeElement;
+    const el = component.container()!.nativeElement;
 
     // Above viewport
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
@@ -608,7 +610,7 @@ describe('GalleryPhotoComponent - Geometry and Visibility', () => {
   });
 
   it('isInView() should return false for edge-only contact and zero-size elements', () => {
-    const el = component.container.nativeElement;
+    const el = component.container()!.nativeElement;
 
     // Edge contact on top (bottom == 0)
     vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
@@ -662,7 +664,7 @@ describe('GalleryPhotoComponent - Geometry and Visibility', () => {
     vi.spyOn(PageHelper, 'ScrollY', 'get').mockReturnValue(900);
     vi.spyOn(PageHelper, 'ScrollX', 'get').mockReturnValue(30);
 
-    vi.spyOn(component.imageRef.nativeElement, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(component.imageRef()!.nativeElement, 'getBoundingClientRect').mockReturnValue({
       top: 120,
       left: 80,
       width: 196,
@@ -682,14 +684,14 @@ describe('GalleryPhotoComponent - Geometry and Visibility', () => {
     vi.spyOn(PageHelper, 'ScrollY', 'get').mockReturnValue(100);
     vi.spyOn(PageHelper, 'ScrollX', 'get').mockReturnValue(20);
 
-    vi.spyOn(component.imageRef.nativeElement, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(component.imageRef()!.nativeElement, 'getBoundingClientRect').mockReturnValue({
       top: 0,
       left: 0,
       width: 0,
       height: 0,
     } as DOMRect);
 
-    vi.spyOn(component.container.nativeElement, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(component.container()!.nativeElement, 'getBoundingClientRect').mockReturnValue({
       top: 50,
       left: 40,
       width: 200,
@@ -706,14 +708,14 @@ describe('GalleryPhotoComponent - Geometry and Visibility', () => {
   });
 
   it('getDimension() should fall back to zero dimensions when neither element has usable geometry', () => {
-    vi.spyOn(component.imageRef.nativeElement, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(component.imageRef()!.nativeElement, 'getBoundingClientRect').mockReturnValue({
       top: 0,
       left: 0,
       width: 0,
       height: 0,
     } as DOMRect);
 
-    vi.spyOn(component.container.nativeElement, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(component.container()!.nativeElement, 'getBoundingClientRect').mockReturnValue({
       top: 0,
       left: 0,
       width: 0,
@@ -727,5 +729,91 @@ describe('GalleryPhotoComponent - Geometry and Visibility', () => {
       width: 0,
       height: 0,
     });
+  });
+});
+
+// Phase 1 of ZONELESS_MIGRATION_PLAN.md: the tile follows its thumbnail and its caption timer by itself
+describe('GalleryPhotoComponent without Zone.js', () => {
+  let listener: ThumbnailLoadingListener | null;
+
+  beforeEach(async () => {
+    listener = null;
+    const loader = {
+      loadImage: (_media: unknown, _priority: unknown, l: ThumbnailLoadingListener) => {
+        listener = l;
+        return {priority: 0};
+      },
+      removeTask: () => undefined,
+    };
+    await TestBed.configureTestingModule({
+      imports: [GalleryPhotoComponent],
+      providers: [
+        provideZonelessTesting(),
+        ThumbnailManagerService,
+        {provide: ThumbnailLoaderService, useValue: loader},
+        {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: QueryService, useClass: MockQueryService},
+        provideRouter([]),
+      ],
+    }).compileComponents();
+  });
+
+  // a tile whose own thumbnail size is not generated yet; with a smaller one, the smaller is its preview
+  const render = (withPreview: boolean) => {
+    // big enough to have a smaller thumbnail size below its own
+    const tile = new GridMedia(makeGridMedia().media, 1000, 1000, 0);
+    const sizes = Config.Media.Photo.generateThumbnailMap();
+    const own = sizes[tile.getThumbnailSize()];
+    tile.media.missingThumbnails = withPreview ? own : Object.values(sizes).reduce((a, b) => a | b, 0);
+    const fixture = TestBed.createComponent(GalleryPhotoComponent);
+    fixture.componentRef.setInput('gridMedia', tile);
+    return {fixture, tile};
+  };
+
+  it('shows the thumbnail once it is generated', async () => {
+    const {fixture, tile} = render(false);
+    let element = await rendered(fixture);
+    expect(element.querySelector('img')).toBeNull();
+    expect(element.querySelector('app-gallery-grid-photo-loading')).not.toBeNull();
+
+    listener!.onLoad();
+    element = await rendered(fixture);
+    expect(element.querySelector('img')!.getAttribute('src')).toBe(tile.getThumbnailPath());
+  });
+
+  it('shows the failure of the thumbnail generation', async () => {
+    const {fixture} = render(false);
+    let element = await rendered(fixture);
+    expect(element.querySelector('app-gallery-grid-photo-loading .static')).toBeNull();
+
+    listener!.onError(new Event('error'));
+    element = await rendered(fixture);
+    expect(element.querySelector('app-gallery-grid-photo-loading .static')).not.toBeNull();
+  });
+
+  it('replaces the smaller preview with the generated thumbnail', async () => {
+    const {fixture, tile} = render(true);
+    let element = await rendered(fixture);
+    expect(element.querySelector('img')!.getAttribute('src')).toBe(tile.getReplacementThumbnailPath());
+
+    listener!.onLoad();
+    element = await rendered(fixture);
+    expect(element.querySelector('img')!.getAttribute('src')).toBe(tile.getThumbnailPath());
+  });
+
+  it('hides the caption after its timer', async () => {
+    const {fixture} = render(false);
+    const component = fixture.componentInstance;
+    await rendered(fixture);
+    component.mouseOver();
+    let element = await rendered(fixture);
+    expect(element.querySelector('.info')).not.toBeNull();
+
+    component.mouseOut();
+    await new Promise(resolve => setTimeout(resolve, 600));
+    element = await rendered(fixture);
+    expect(element.querySelector('.info')).toBeNull();
   });
 });

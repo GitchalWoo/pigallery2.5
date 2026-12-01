@@ -1,4 +1,4 @@
-<button type="button" class="dropdown-item {{enabled? '' : 'disabled'}}" (click)="openModal(randomModal)">
+<button type="button" class="dropdown-item {{enabled() ? '' : 'disabled'}}" (click)="openModal(randomModal)">
   <ng-icon name="ionShuffleOutline"></ng-icon>
   <ng-container i18n>Random link</ng-container>
 </button>

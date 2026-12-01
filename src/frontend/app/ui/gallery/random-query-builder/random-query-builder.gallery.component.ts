@@ -1,10 +1,9 @@
-import {Component, type OnDestroy, type OnInit, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {type ContentWrapper} from '../../../../../common/entities/ContentWrapper';
 import {Config} from '../../../../../common/config/public/Config';
 import {NotificationService} from '../../../model/notification.service';
 import {BsModalRef, BsModalService} from 'ngx-bootstrap/modal';
 import {NetworkService} from '../../../model/network/network.service';
-import {Subscription} from 'rxjs';
 import {type SearchQueryDTO, SearchQueryTypes, type TextSearch, TextSearchQueryMatchTypes} from '../../../../../common/entities/SearchQueryDTO';
 import {ContentLoaderService} from '../contentLoader.service';
 import { NgIconComponent } from '@ng-icons/core';
@@ -25,22 +24,22 @@ import {Utils} from '../../../../../common/Utils';
         GallerySearchQueryBuilderComponent,
     ]
 })
-export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
+export class RandomQueryBuilderGalleryComponent {
   public searchQueryDTO: SearchQueryDTO = {
     type: SearchQueryTypes.any_text,
     value: '',
   } as TextSearch;
-  enabled = false;
   url = '';
 
-  contentSubscription: Subscription | null = null;
+  private readonly shownQuery = computed((): SearchQueryDTO | null =>
+    RandomQueryBuilderGalleryComponent.getShownQuery(this.contentLoaderService.content()));
+  readonly enabled = computed((): boolean => this.shownQuery() !== null);
 
   modalRef: BsModalRef | null = null;
 
   /**
    * The random link starts with the photos on the screen: the query of the opened search or the opened folder.
    */
-  private shownQuery: SearchQueryDTO | null = null;
 
   constructor(
       public contentLoaderService: ContentLoaderService,
@@ -60,21 +59,6 @@ export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
     );
   }
 
-  ngOnInit(): void {
-    this.contentSubscription = this.contentLoaderService.content.subscribe(
-        (content: ContentWrapper) => {
-          this.shownQuery = RandomQueryBuilderGalleryComponent.getShownQuery(content);
-          this.enabled = this.shownQuery !== null;
-        }
-    );
-  }
-
-  ngOnDestroy(): void {
-    if (this.contentSubscription !== null) {
-      this.contentSubscription.unsubscribe();
-    }
-  }
-
   static getShownQuery(content: ContentWrapper): SearchQueryDTO | null {
     if (content?.searchResult) {
       return content.searchResult.searchQuery;
@@ -90,7 +74,8 @@ export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
   }
 
   openModal(template: TemplateRef<unknown>): boolean | undefined {
-    if (!this.shownQuery) {
+    const shownQuery = this.shownQuery();
+    if (!shownQuery) {
       return undefined;
     }
     if (this.modalRef) {
@@ -98,7 +83,7 @@ export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
     }
 
     // a copy: the builder must not change the query of the shown search
-    this.searchQueryDTO = structuredClone(this.shownQuery);
+    this.searchQueryDTO = structuredClone(shownQuery);
     this.onQueryChange();
     this.modalRef = this.modalService.show(template, {class: 'modal-lg'});
     document.body.style.paddingRight = '0px';

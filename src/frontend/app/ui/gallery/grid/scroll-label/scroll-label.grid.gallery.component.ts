@@ -143,7 +143,7 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
   }
 
   private labelFn(): ScrollLabelFn | null {
-    return this.sortingService.getScrollLabelFn(this.sortingService.sorting.value, this.sortingService.grouping.value);
+    return this.sortingService.getScrollLabelFn(this.sortingService.sorting(), this.sortingService.grouping());
   }
 
   private update(): void {

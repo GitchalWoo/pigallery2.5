@@ -1,16 +1,17 @@
-import {Injectable, type OnDestroy} from '@angular/core';
+import {computed, DestroyRef, inject, Injectable, Injector, signal} from '@angular/core';
+import {takeUntilDestroyed, toObservable} from '@angular/core/rxjs-interop';
 import {Router} from '@angular/router';
 import {NetworkService} from '../../model/network/network.service';
 import {ContentWrapperUtils, type ContentWrapperWithError, type PackedContentWrapperWithError} from '../../../../common/entities/ContentWrapper';
 import {type SubDirectoryDTO,} from '../../../../common/entities/DirectoryDTO';
 import {type ResponseSharingDTO} from '../../../../common/entities/SharingDTO';
 import {GalleryCacheService} from './cache.gallery.service';
-import {BehaviorSubject, EMPTY, from, Observable, Subject, Subscription, timer} from 'rxjs';
+import {EMPTY, from, Subject, timer} from 'rxjs';
 import {Config} from '../../../../common/config/public/Config';
 import {ShareService} from './share.service';
 import {QueryParams} from '../../../../common/QueryParams';
 import {ErrorCodes, getErrorCode, errorMessage} from '../../../../common/entities/Error';
-import {filter, map, startWith, switchMap} from 'rxjs/operators';
+import {filter, startWith, switchMap} from 'rxjs/operators';
 import {type MediaDTO} from '../../../../common/entities/MediaDTO';
 import {type FileDTO} from '../../../../common/entities/FileDTO';
 import {GalleryService} from './gallery.service';
@@ -19,15 +20,21 @@ import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
 import {NotificationService} from '../../model/notification.service';
 
 @Injectable()
-export class ContentLoaderService implements OnDestroy {
-  public content: BehaviorSubject<ContentWrapperWithError>;
-  public originalContent: Observable<DirectoryContent | null | undefined>;
+export class ContentLoaderService {
+  // setContent() decides what is new content: each set is a change, also of the same object (e.g. another account)
+  private readonly contentState = signal<ContentWrapperWithError>({} as ContentWrapperWithError, {equal: () => false});
+  public readonly content = this.contentState.asReadonly();
+  public readonly originalContent = computed((): DirectoryContent | null | undefined => {
+    const c = this.content();
+    return c?.directory ? c.directory : c?.searchResult;
+  });
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private contentGeneration: number | null = null;
   private ongoingContentRequest: symbol | null = null;
   private fallbackNavigation: string | null = null;
   private lastContentRequest: { type: 'directory' | 'search', value: string } | null = null;
   private pollingTimerRestart = new Subject<void>();
-  private pollingSub: Subscription | null = null;
 
   constructor(
     private networkService: NetworkService,
@@ -37,21 +44,12 @@ export class ContentLoaderService implements OnDestroy {
     private router: Router,
     private notificationService: NotificationService
   ) {
-    this.content = new BehaviorSubject<ContentWrapperWithError>(
-      {} as ContentWrapperWithError
-    );
-    this.originalContent = this.content.pipe(
-      map((c) => (c?.directory ? c?.directory : c?.searchResult))
-    );
     this.setupAutoUpdate();
   }
 
-  ngOnDestroy(): void {
-    this.unSubPolling();
-  }
-
   setupAutoUpdate() {
-    this.pollingSub = this.galleryService.autoPollIntervalS.pipe(
+    // polling is time based, so it stays a stream
+    toObservable(this.galleryService.autoPollIntervalS, {injector: this.injector}).pipe(
       switchMap(interval => {
         if (!interval) {
           return EMPTY; // stop polling
@@ -71,20 +69,20 @@ export class ContentLoaderService implements OnDestroy {
           )
         );
       })
-    ).subscribe({
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       error: err => console.error(err)
     });
   }
 
   setContent(content: ContentWrapperWithError, generation = this.galleryCacheService.getMediaCacheGeneration()): void {
-    const previous = this.content.value;
+    const previous = this.content();
     if (this.contentGeneration === generation && previous?.error === content?.error &&
         JSON.stringify(previous?.directory?.availableParents) === JSON.stringify(content?.directory?.availableParents) &&
         ContentWrapperUtils.equals(previous, content)) {
       return;
     }
     this.contentGeneration = generation;
-    this.content.next(content);
+    this.contentState.set(content);
   }
 
   public get isCurrentAccountContent(): boolean {
@@ -95,7 +93,7 @@ export class ContentLoaderService implements OnDestroy {
     const generation = this.galleryCacheService.getMediaCacheGeneration();
     const request = Symbol();
     const cachedCw = this.galleryCacheService.getDirectory(directoryName);
-    const alreadyShown = this.content.value;
+    const alreadyShown = this.content();
     const shown = forceReload && this.contentGeneration === generation && this.lastContentRequest?.type === 'directory' &&
       this.lastContentRequest.value === directoryName && alreadyShown?.directory && !alreadyShown.error
       ? alreadyShown : ContentWrapperUtils.unpack(cachedCw);
@@ -219,7 +217,7 @@ export class ContentLoaderService implements OnDestroy {
     const generation = this.galleryCacheService.getMediaCacheGeneration();
     const request = Symbol();
     const shown = forceReload && this.contentGeneration === generation && this.lastContentRequest?.type === 'search' &&
-      this.lastContentRequest.value === queryStr && this.content.value?.searchResult && !this.content.value.error;
+      this.lastContentRequest.value === queryStr && this.content()?.searchResult && !this.content().error;
     this.ongoingContentRequest = request;
     this.lastContentRequest = {type: 'search', value: queryStr};
 
@@ -270,7 +268,7 @@ export class ContentLoaderService implements OnDestroy {
   }
 
   public get canRetry(): boolean {
-    return !!this.content.value?.error && this.lastContentRequest !== null;
+    return !!this.content()?.error && this.lastContentRequest !== null;
   }
 
   private setError(error: string): void {
@@ -278,7 +276,7 @@ export class ContentLoaderService implements OnDestroy {
   }
 
   isSearchResult(): boolean {
-    return !!this.content.value.searchResult;
+    return !!this.content().searchResult;
   }
 
   public async reloadCurrentContent(): Promise<void> {
@@ -293,13 +291,6 @@ export class ContentLoaderService implements OnDestroy {
     }
   }
 
-  private unSubPolling() {
-
-    if (this.pollingSub) {
-      this.pollingSub.unsubscribe();
-      this.pollingSub = null;
-    }
-  }
 }
 
 
