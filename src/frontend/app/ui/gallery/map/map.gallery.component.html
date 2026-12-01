@@ -5,7 +5,7 @@
   <div
     class="leaflet-map"
     style="border-radius: inherit"
-    leaflet
+    leaflet appLeafletResizeGuard
     [leafletOptions]="options"
     [leafletLayers]="markerLayer"
     (leafletMapReady)="onMapReady($event)">

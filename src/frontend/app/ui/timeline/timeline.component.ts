@@ -310,6 +310,10 @@ export class TimelineComponent implements OnInit, OnDestroy {
 
   private onStoreChange(): void {
     this.storeTick.update(v => v + 1);
+    // the template reads the store's plain state (days, summary, error) and the groups built from it;
+    // storeTick reaches only the lightbox's computeds. Without this, nothing renders the summary, and the
+    // afterNextRender() below, which loads the days near the screen, never runs.
+    this.changeDetector.markForCheck();
     if (this.store.shouldRefreshSummary) {
       this.store.loadSummary().catch(console.error);
     }

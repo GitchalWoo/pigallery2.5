@@ -10,7 +10,7 @@
       [style.width.px]="mapDimension().width"
       [style.height.px]="mapDimension().height"
 
-      leaflet
+      leaflet appLeafletResizeGuard
       [leafletOptions]="mapOptions"
       (leafletMapZoom)="onLeafletZoom()"
       (leafletMapReady)="onMapReady($event)">

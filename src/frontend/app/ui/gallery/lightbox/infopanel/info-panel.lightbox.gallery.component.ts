@@ -20,6 +20,7 @@ import { DatePipe } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {RouterLink} from '@angular/router';
 import {LeafletModule} from '@bluehalo/ngx-leaflet';
+import {LeafletResizeGuardDirective} from '../../map/leaflet-resize-guard.directive';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
 import {FileSizePipe} from '../../../../pipes/FileSizePipe';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
@@ -32,7 +33,7 @@ import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
   imports: [
     NgIconComponent,
     RouterLink,
-    LeafletModule,
+    LeafletModule, LeafletResizeGuardDirective,
     DatePipe,
     DurationPipe,
     FileSizePipe

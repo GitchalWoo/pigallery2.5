@@ -9,6 +9,7 @@ import {type LatLngLiteral, Map, type MapOptions, Marker, marker, tileLayer, Til
 import {ThemeService} from '../../../model/theme.service';
 import {MarkerFactory} from './MarkerFactory';
 import {LeafletModule} from '@bluehalo/ngx-leaflet';
+import {LeafletResizeGuardDirective} from './leaflet-resize-guard.directive';
 import {QueryService} from '../../../model/query.service';
 import {Router} from '@angular/router';
 
@@ -17,7 +18,7 @@ import {Router} from '@angular/router';
   templateUrl: './map.gallery.component.html',
   styleUrls: ['./map.gallery.component.css'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [GalleryMapLightboxComponent, LeafletModule]
+  imports: [GalleryMapLightboxComponent, LeafletModule, LeafletResizeGuardDirective]
 })
 export class GalleryMapComponent implements OnChanges, IRenderable {
   readonly photos = input.required<PhotoDTO[]>();
