@@ -34,6 +34,19 @@ describe('Gallery', () => {
     cy.wait(1000);
     cy.get('app-albums').should('exist');
   });
+  // S4b review: the opening zoom (fitBounds) can still run when the page is left; Leaflet's transition end must not
+  // run on the removed map. The controls appear right after the map is centered, when that zoom starts.
+  it('closes the map and leaves the page while the opening zoom runs', () => {
+    cy.wait('@getContent');
+    cy.get('app-gallery-map').scrollIntoView();
+    cy.get('app-gallery-map button.overlay').click();
+    cy.get('app-gallery-map-lightbox #controllers-container').should('exist');
+    cy.get('body').type('{esc}');
+    cy.get('app-frame a.nav-link[href="/albums"]').first().click({force: true});
+    cy.location('pathname').should('eq', '/albums');
+    cy.wait(1000);
+    cy.get('app-albums').should('exist');
+  });
   it('Gallery should filter', () => {
     cy.wait('@getContent');
     cy.get('app-gallery-navbar  ng-icon[name="ionFunnelOutline"]').click({scrollBehavior: false});

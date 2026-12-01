@@ -598,7 +598,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     if (!bounds) {
       return;
     }
-    this.leafletMap.fitBounds(bounds);
+    // no zoom animation: Leaflet 1.9.4's remove() does not stop it, so leaving the page while it runs threw in its
+    // transition end on the removed map; the lightbox's own opening animation covers this step anyway
+    this.leafletMap.fitBounds(bounds, {animate: false});
   }
 
   private addArchForLongDistancePaths(path: LatLngLiteral[]) {
