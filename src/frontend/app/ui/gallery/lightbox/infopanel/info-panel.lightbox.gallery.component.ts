@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, type OnChanges, type OnInit, Output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ChangeDetectionStrategy, computed, input, output} from '@angular/core';
 import {type CameraMetadata, type PhotoDTO, type PhotoMetadata, type PositionMetaData,} from '../../../../../../common/entities/PhotoDTO';
 import {Config} from '../../../../../../common/config/public/Config';
 import {type MediaDTO, MediaDTOUtils,} from '../../../../../../common/entities/MediaDTO';
@@ -13,7 +13,7 @@ import {
   TextSearchQueryMatchTypes,
 } from '../../../../../../common/entities/SearchQueryDTO';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
-import {latLng, type LatLng, type LatLngLiteral, type MapOptions, marker, Marker, TileLayer, tileLayer} from 'leaflet';
+import {latLng, type LatLng, type LatLngLiteral, type Layer, type MapOptions, marker, TileLayer, tileLayer} from 'leaflet';
 import {ThemeService} from '../../../../model/theme.service';
 import {ContentLoaderService} from '../../contentLoader.service';
 import { DatePipe } from '@angular/common';
@@ -38,20 +38,57 @@ import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
     FileSizePipe
 ]
 })
-export class InfoPanelLightboxComponent implements OnInit, OnChanges {
-  @Input() media!: MediaDTO;
-  @Output() closed = new EventEmitter();
+export class InfoPanelLightboxComponent {
+  readonly media = input.required<MediaDTO>();
+  readonly closed = output();
 
   public readonly mapEnabled: boolean;
   public readonly searchEnabled: boolean;
-  public keywords: { value: string; type: SearchQueryTypes }[] | null = null;
+  // the faces and keywords of the shown media; the panel stays open while the lightbox goes to the next media
+  readonly keywords = computed((): { value: string; type: SearchQueryTypes }[] | null => {
+    const metadata = this.media().metadata as PhotoMetadata;
+    if (!metadata.keywords?.length && !metadata.faces?.length) {
+      return null;
+    }
+    let keywords: { value: string; type: SearchQueryTypes }[] = [];
+    if (Config.Faces.enabled) {
+      const names: string[] = (metadata.faces || []).map((f): string => f.name);
+      keywords = names
+        .filter((name, index): boolean => names.indexOf(name) === index)
+        .map((n): { type: SearchQueryTypes; value: string } => ({
+          value: n,
+          type: SearchQueryTypes.person,
+        }));
+    }
+    return keywords.concat(
+      (metadata.keywords || []).map((k): { type: SearchQueryTypes; value: string } => ({
+        value: k,
+        type: SearchQueryTypes.keyword,
+      }))
+    );
+  });
   public readonly SearchQueryTypes: typeof SearchQueryTypes = SearchQueryTypes;
 
-  public baseLayer: TileLayer;
-  public readonly mapOptions: MapOptions;
-  // leafletOptions is only read when the map is created, so the view follows the media through leafletCenter (and leafletZoom for the first view)
-  public mapCenter: LatLng | null = null;
-  public markerLayer: Marker[] = [];
+  private readonly mapLayer: TileLayer;
+  private readonly darkMapLayer: TileLayer;
+  // leafletOptions is only read when the map is created, so the view follows the media through leafletCenter
+  // (and leafletZoom for the first view), and the layers through leafletLayers
+  public readonly mapOptions: MapOptions = {zoomControl: false};
+  readonly mapCenter = computed((): LatLng | null => {
+    const gps = this.gps();
+    return gps ? latLng(gps.latitude, gps.longitude) : null;
+  });
+  // the base layer follows the dark mode
+  readonly mapLayers = computed((): Layer[] => {
+    const baseLayer = this.themeService.darkMode() ? this.darkMapLayer : this.mapLayer;
+    const gps = this.gps();
+    return gps ? [baseLayer, marker({lat: gps.latitude, lng: gps.longitude} as LatLngLiteral)] : [baseLayer];
+  });
+  private readonly gps = computed((): { latitude: number; longitude: number } | null => {
+    const gps = (this.media() as PhotoDTO)?.metadata?.positionData?.GPSData;
+    return typeof gps?.latitude === 'number' && typeof gps?.longitude === 'number' ?
+      {latitude: gps.latitude, longitude: gps.longitude} : null;
+  });
 
   constructor(
     public queryService: QueryService,
@@ -62,32 +99,28 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
   ) {
     this.mapEnabled = Config.Map.enabled;
     this.searchEnabled = this.authService.canSearch();
-    if (this.themeService.darkMode()) {
-      this.baseLayer = tileLayer(mapService.DarkMapLayer.url, {
-        attribution: mapService.ShortAttributions,
-        referrerPolicy: MAP_TILE_REFERRER_POLICY,
-      });
-    } else {
-      this.baseLayer = tileLayer(mapService.MapLayer.url, {
-        attribution: mapService.ShortAttributions,
-        referrerPolicy: MAP_TILE_REFERRER_POLICY,
-      });
-    }
-    this.mapOptions = {layers: [this.baseLayer], zoomControl: false};
+    this.mapLayer = tileLayer(mapService.MapLayer.url, {
+      attribution: mapService.ShortAttributions,
+      referrerPolicy: MAP_TILE_REFERRER_POLICY,
+    });
+    this.darkMapLayer = tileLayer(mapService.DarkMapLayer.url, {
+      attribution: mapService.ShortAttributions,
+      referrerPolicy: MAP_TILE_REFERRER_POLICY,
+    });
   }
 
   get FullPath(): string {
     return Utils.concatUrls(
-      this.media.directory.path,
-      this.media.directory.name,
-      this.media.name
+      this.media().directory.path,
+      this.media().directory.name,
+      this.media().name
     );
   }
 
   get DirectoryPath(): string {
     return Utils.concatUrls(
-      this.media.directory.path,
-      this.media.directory.name
+      this.media().directory.path,
+      this.media().directory.name
     );
   }
 
@@ -103,86 +136,41 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
   }
 
   get VideoData(): VideoMetadata | null {
-    if (typeof (this.media as VideoDTO).metadata.bitRate === 'undefined') {
+    if (typeof (this.media() as VideoDTO).metadata.bitRate === 'undefined') {
       return null;
     }
-    return (this.media as VideoDTO).metadata;
+    return (this.media() as VideoDTO).metadata;
   }
 
   get Rating(): number | undefined {
-    return (this.media as PhotoDTO).metadata.rating;
+    return (this.media() as PhotoDTO).metadata.rating;
   }
 
   get PositionData(): PositionMetaData | undefined {
-    return (this.media as PhotoDTO).metadata.positionData;
+    return (this.media() as PhotoDTO).metadata.positionData;
   }
 
   get CameraData(): CameraMetadata | undefined {
-    return (this.media as PhotoDTO).metadata.cameraData;
-  }
-
-  ngOnChanges(): void {
-    if (this.hasGPS()) {
-      const {latitude, longitude} = this.PositionData!.GPSData! as {latitude: number; longitude: number}; // hasGPS() checked them
-      this.mapCenter = latLng(latitude, longitude);
-      this.markerLayer = [
-        marker({
-          lat: latitude,
-          lng: longitude,
-        } as LatLngLiteral),
-      ];
-    } else {
-      this.mapCenter = null;
-      this.markerLayer = [];
-    }
-  }
-
-  ngOnInit(): void {
-    const metadata = this.media.metadata as PhotoMetadata;
-    if (
-      (metadata.keywords && metadata.keywords.length > 0) ||
-      (metadata.faces && metadata.faces.length > 0)
-    ) {
-      this.keywords = [];
-      if (Config.Faces.enabled) {
-        const names: string[] = (metadata.faces || []).map(
-          (f): string => f.name
-        );
-        this.keywords = names
-          .filter((name, index): boolean => names.indexOf(name) === index)
-          .map((n): { type: SearchQueryTypes; value: string } => ({
-            value: n,
-            type: SearchQueryTypes.person,
-          }));
-      }
-      this.keywords = this.keywords.concat(
-        (metadata.keywords || []).map(
-          (k): { type: SearchQueryTypes; value: string } => ({
-            value: k,
-            type: SearchQueryTypes.keyword,
-          })
-        )
-      );
-    }
+    return (this.media() as PhotoDTO).metadata.cameraData;
   }
 
   isPhoto(): boolean {
-    return this.media && MediaDTOUtils.isPhoto(this.media);
+    return this.media() && MediaDTOUtils.isPhoto(this.media());
   }
 
   isLivePhoto(): boolean {
-    return !!this.media?.liveVideoPath;
+    return !!this.media()?.liveVideoPath;
   }
 
   calcMpx(): string {
     return (
-      (this.media.metadata.size.width * this.media.metadata.size.height) /
+      (this.media().metadata.size.width * this.media().metadata.size.height) /
       1000000
     ).toFixed(2);
   }
 
   isThisYear(): boolean {
-    return MediaDTOUtils.createdThisYear(this.media);
+    return MediaDTOUtils.createdThisYear(this.media());
   }
 
   toFraction(f: number): string | number {
@@ -197,8 +185,7 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
   }
 
   hasGPS(): boolean {
-    const gps = (this.media as PhotoDTO)?.metadata?.positionData?.GPSData;
-    return typeof gps?.latitude === 'number' && typeof gps?.longitude === 'number';
+    return this.gps() !== null;
   }
 
   getPositionText(): string {
@@ -244,7 +231,7 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
 
   getDateSearchQuery(): string {
     // Search for photos taken on the same date (within 24 hours)
-    const creationDate = new Date(this.media.metadata.creationDate);
+    const creationDate = new Date(this.media().metadata.creationDate);
     const startOfDay = new Date(creationDate);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(creationDate);

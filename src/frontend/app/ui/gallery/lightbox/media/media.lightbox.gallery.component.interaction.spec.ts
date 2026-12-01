@@ -1,13 +1,14 @@
+import {signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {DomSanitizer} from '@angular/platform-browser';
 
 import {GalleryLightboxMediaComponent} from './media.lightbox.gallery.component';
 import {LightboxService} from '../lightbox.service';
+import {mockElement} from './media-test-helpers';
 import {GridMedia} from '../../grid/GridMedia';
 import {PhotoDTO} from '../../../../../../common/entities/PhotoDTO';
 
 class MockLightboxService {
-  loopVideos = false;
+  loopVideos = signal(false);
 }
 
 function makeGridMedia(overrides: Partial<PhotoDTO> = {}): GridMedia {
@@ -51,12 +52,6 @@ describe('GalleryLightboxMediaComponent - Live Photo interactions', () => {
       imports: [GalleryLightboxMediaComponent],
       providers: [
         {provide: LightboxService, useClass: MockLightboxService},
-        {
-          provide: DomSanitizer,
-          useValue: {
-            bypassSecurityTrustStyle: (val: string) => val,
-          },
-        },
       ],
     }).compileComponents();
 
@@ -65,9 +60,9 @@ describe('GalleryLightboxMediaComponent - Live Photo interactions', () => {
   });
 
   const renderLivePhoto = () => {
-    component.gridMedia = makeGridMedia();
-    component.loadMedia = true;
-    component.ngOnChanges();
+    fixture.componentRef.setInput('gridMedia', makeGridMedia());
+    fixture.componentRef.setInput('loadMedia', true);
+    fixture.detectChanges();
     fixture.detectChanges();
     return fixture.nativeElement.querySelector('.live-photo-badge') as HTMLElement;
   };
@@ -75,38 +70,38 @@ describe('GalleryLightboxMediaComponent - Live Photo interactions', () => {
   it('should start and stop the companion video from badge hover events', () => {
     const badge = renderLivePhoto();
     const video = createMockVideoElement();
-    component.liveVideo = {nativeElement: video as any} as any;
+    mockElement(component, 'liveVideo', video as any);
 
     badge.dispatchEvent(new Event('mouseenter'));
     fixture.detectChanges();
 
-    expect(component.liveVideoPlaying).toBe(true);
+    expect(component.liveVideoPlaying()).toBe(true);
     expect(video.currentTime).toBe(0);
     expect(video.play).toHaveBeenCalled();
 
     badge.dispatchEvent(new Event('mouseleave'));
     fixture.detectChanges();
 
-    expect(component.liveVideoPlaying).toBe(false);
+    expect(component.liveVideoPlaying()).toBe(false);
     expect(video.pause).toHaveBeenCalled();
   });
 
   it('should start and stop the companion video from badge touch events', () => {
     const badge = renderLivePhoto();
     const video = createMockVideoElement();
-    component.liveVideo = {nativeElement: video as any} as any;
+    mockElement(component, 'liveVideo', video as any);
 
     badge.dispatchEvent(new Event('touchstart'));
     fixture.detectChanges();
 
-    expect(component.liveVideoPlaying).toBe(true);
+    expect(component.liveVideoPlaying()).toBe(true);
     expect(video.currentTime).toBe(0);
     expect(video.play).toHaveBeenCalled();
 
     badge.dispatchEvent(new Event('touchend'));
     fixture.detectChanges();
 
-    expect(component.liveVideoPlaying).toBe(false);
+    expect(component.liveVideoPlaying()).toBe(false);
     expect(video.pause).toHaveBeenCalled();
   });
 });

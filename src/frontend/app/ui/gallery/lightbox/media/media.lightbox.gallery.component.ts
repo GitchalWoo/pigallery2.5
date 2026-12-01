@@ -1,7 +1,6 @@
-import {Component, ElementRef, EventEmitter, Input, type OnChanges, type OnDestroy, Output, ViewChild, ChangeDetectionStrategy, ChangeDetectorRef} from '@angular/core';
+import {Component, ElementRef, type OnChanges, type OnDestroy, ChangeDetectionStrategy, computed, input, output, signal, viewChild} from '@angular/core';
 import {GridMedia} from '../../grid/GridMedia';
 import {MediaDTOUtils} from '../../../../../../common/entities/MediaDTO';
-import {DomSanitizer, type SafeStyle} from '@angular/platform-browser';
 import {SupportedFormats} from '../../../../../../common/SupportedFormats';
 import {Config} from '../../../../../../common/config/public/Config';
 import {LightboxService} from '../lightbox.service';
@@ -24,44 +23,60 @@ interface PhotoRequest {
   imports: []
 })
 export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
-  @Input() gridMedia: GridMedia | null = null;
-  @Input() nextGridMedia: GridMedia | null = null;
-  @Input() loadMedia = false; // prevents loading media
-  @Input() windowAspect = 1;
-  @Input() zoom = 1;
-  @Input() drag = {x: 0, y: 0};
-  @Input() preventDownload = false;
-  @Output() videoSourceError = new EventEmitter();
+  readonly gridMedia = input<GridMedia | null>(null);
+  readonly nextGridMedia = input<GridMedia | null>(null);
+  readonly loadMedia = input(false); // prevents loading media
+  readonly windowAspect = input(1);
+  readonly zoom = input(1);
+  readonly drag = input({x: 0, y: 0});
+  readonly preventDownload = input(false);
+  readonly videoSourceError = output();
 
-  @ViewChild('video', {static: false}) video!: ElementRef<HTMLVideoElement>;
-  @ViewChild('liveVideo', {static: false}) liveVideo!: ElementRef<HTMLVideoElement>;
-  @ViewChild('image', {static: false}) imageElement!: ElementRef<HTMLImageElement>;
+  readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
+  readonly liveVideo = viewChild<ElementRef<HTMLVideoElement>>('liveVideo');
+  readonly imageElement = viewChild<ElementRef<HTMLImageElement>>('image');
 
   prevGirdPhoto: GridMedia | null = null;
 
-  public imageSize: {width: string | null, height: string | null} = {width: 'auto', height: '100'};
+  readonly imageSize = computed((): {width: string | null, height: string | null} => {
+    const gridMedia = this.gridMedia();
+    if (gridMedia && MediaDTOUtils.calcAspectRatio(gridMedia.media) < this.windowAspect()) {
+      return {width: null, height: '100'};
+    }
+    return {width: '100', height: null};
+  });
+  // Angular does not sanitize style bindings, so the transform needs no bypassSecurityTrustStyle
+  readonly imageTransform = computed((): string => {
+    const zoom = this.zoom();
+    const drag = this.drag();
+    return 'scale(' + zoom + ') translate(calc(' + -50 / zoom + '% + ' + drag.x / zoom + 'px), calc(' +
+      -50 / zoom + '% + ' + drag.y / zoom + 'px))';
+  });
+  readonly altText = computed((): string => this.gridMedia()?.media?.name ?? '');
   // do not skip to the next photo if not both are loaded (or resulted in an error)
   public imageLoadFinished = {
     this: false,
     next: false
   };
-  thumbnailSrc: string | null = null;
-  liveVideoSrc: string | null = null;
-  liveVideoPlaying = false;
+  // The state below changes after an image loads or decodes (outside of change detection): signals refresh the view.
+  readonly thumbnailSrc = signal<string | null>(null);
+  readonly liveVideoSrc = signal<string | null>(null);
+  readonly liveVideoPlaying = signal(false);
   liveVideoClickLocked = false;
   private liveVideoTouchActive = false;
-  photo = {
-    src: null as string | null,
-    isBestFit: null as boolean | null,
-  };
+  readonly photo = signal<{src: string | null, isBestFit: boolean | null}>({src: null, isBestFit: null});
   public transcodeNeedVideos = SupportedFormats.TranscodeNeed.Videos;
   private nextImage = new Image();
 
   private upgradeImage: HTMLImageElement | null = null;
   // if media not loaded, show thumbnail
-  public mediaLoaded = false;
-  private videoProgress = 0;
-  public highResError = false;
+  readonly mediaLoaded = signal(false);
+  readonly highResError = signal(false);
+  // the video element's state, from its events
+  private readonly videoProgress = signal(0);
+  // counters, increased by the video's play/pause and volumechange events
+  private readonly videoPlayChanged = signal(0);
+  private readonly videoVolumeChanged = signal(0);
   private isDestroyed = false;
   private currentRequestId = 0;
   private baseRequest: PhotoRequest | null = null;
@@ -73,81 +88,51 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
 
   constructor(public elementRef: ElementRef,
               public lightboxService: LightboxService,
-              private sanitizer: DomSanitizer,
-              private changeDetector: ChangeDetectorRef,
               private loadingBarService: LoadingBarService) {
   }
 
-  /**
-   * Text alternative for the photo: its file name, as in the grid. The lightbox already shows
-   * the title and caption as text, so they would be read twice.
-   */
-  get altText(): string {
-    return this.gridMedia?.media?.name ?? '';
-  }
-
-  get ImageTransform(): SafeStyle {
-    return this.sanitizer.bypassSecurityTrustStyle(
-      'scale(' +
-      this.zoom +
-      ') translate(calc(' +
-      -50 / this.zoom +
-      '% + ' +
-      this.drag.x / this.zoom +
-      'px), calc(' +
-      -50 / this.zoom +
-      '% + ' +
-      this.drag.y / this.zoom +
-      'px))'
-    );
-  }
-
   public get VideoProgress(): number {
-    return this.videoProgress;
+    return this.videoProgress();
   }
 
   public set VideoProgress(value: number) {
-    if (!this.video && value === null && typeof value === 'undefined') {
+    const video = this.video()?.nativeElement;
+    if (!video || value === null || typeof value === 'undefined') {
       return;
     }
-    this.video.nativeElement.currentTime =
-      this.video.nativeElement.duration * (value / 100);
-    if (this.video.nativeElement.paused) {
-      this.video.nativeElement.play().catch(console.error);
+    video.currentTime = video.duration * (value / 100);
+    if (video.paused) {
+      video.play().catch(console.error);
     }
   }
 
+  // The getters read the element; the signals (set by its events) tell the views when to read them again.
   public get VideoVolume(): number {
-    if (!this.video) {
-      return 1;
-    }
-    return this.video.nativeElement.volume;
+    this.videoVolumeChanged();
+    return this.video()?.nativeElement.volume ?? 1;
   }
 
   public set VideoVolume(value: number) {
-    if (!this.video) {
+    const video = this.video()?.nativeElement;
+    if (!video) {
       return;
     }
-    this.video.nativeElement.muted = false;
-    this.video.nativeElement.volume = value;
+    video.muted = false;
+    video.volume = value;
   }
 
   public get Muted(): boolean {
-    if (!this.video) {
-      return false;
-    }
-    return this.video.nativeElement.muted;
+    this.videoVolumeChanged();
+    return this.video()?.nativeElement.muted ?? false;
   }
 
   public get Paused(): boolean {
-    if (!this.video) {
-      return true;
-    }
-    return this.video.nativeElement.paused;
+    this.videoPlayChanged();
+    return this.video()?.nativeElement.paused ?? true;
   }
 
   private get ThumbnailUrl(): string | null {
-    const gridMedia = this.gridMedia;
+    const gridMedia = this.gridMedia();
     if (!gridMedia) {
       return null;
     }
@@ -162,37 +147,41 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
   }
 
   public isRenderedMediaLoaded(): boolean {
-    if (!this.gridMedia) {
+    const gridMedia = this.gridMedia();
+    if (!gridMedia) {
       return false;
     }
-    if (this.gridMedia.isVideo()) {
-      return !!this.video && this.video.nativeElement.readyState >= 3; // HAVE_FUTURE_DATA
+    if (gridMedia.isVideo()) {
+      const video = this.video();
+      return !!video && video.nativeElement.readyState >= 3; // HAVE_FUTURE_DATA
     }
-    if (this.gridMedia.isPhoto()) {
-      return this.imageLoadFinished.this || (this.imageElement && this.imageElement.nativeElement.complete);
+    if (gridMedia.isPhoto()) {
+      return this.imageLoadFinished.this || !!this.imageElement()?.nativeElement.complete;
     }
     return false;
   }
 
   public isNextMediaLoaded(): boolean {
-    if (!this.nextGridMedia || !this.nextGridMedia.isPhoto()) {
+    const nextGridMedia = this.nextGridMedia();
+    if (!nextGridMedia || !nextGridMedia.isPhoto()) {
       return true;
     }
     return this.imageLoadFinished.next || this.nextImage.complete;
   }
 
   ngOnChanges(): void {
+    const gridMedia = this.gridMedia();
     // media changed
-    const mediaChanged = !this.prevGirdPhoto || !this.gridMedia ||
-      !MediaDTOUtils.equals(this.prevGirdPhoto.media, this.gridMedia.media);
+    const mediaChanged = !this.prevGirdPhoto || !gridMedia ||
+      !MediaDTOUtils.equals(this.prevGirdPhoto.media, gridMedia.media);
     if (mediaChanged) {
       this.cancelActiveRequest();
-      this.highResError = false;
-      this.prevGirdPhoto = this.gridMedia;
-      this.thumbnailSrc = null;
-      this.liveVideoSrc = null;
+      this.highResError.set(false);
+      this.prevGirdPhoto = gridMedia;
+      this.thumbnailSrc.set(null);
+      this.liveVideoSrc.set(null);
       this.liveVideoClickLocked = false;
-      this.photo.src = null;
+      this.photo.set({src: null, isBestFit: this.photo().isBestFit});
       if (this.nextImage.src) {
         this.nextImage.onload = null;
         this.nextImage.onerror = null;
@@ -202,29 +191,28 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
           this.nextImage.src = '';
         }
       }
-      this.mediaLoaded = false;
+      this.mediaLoaded.set(false);
       this.imageLoadFinished = {
         this: false,
         next: false
       };
     } else {
-      this.prevGirdPhoto = this.gridMedia;
+      this.prevGirdPhoto = gridMedia;
     }
-    this.setImageSize();
     if (
-      this.thumbnailSrc == null &&
-      this.gridMedia &&
+      this.thumbnailSrc() == null &&
+      gridMedia &&
       this.ThumbnailUrl !== null
     ) {
-      this.thumbnailSrc = this.ThumbnailUrl;
+      this.thumbnailSrc.set(this.ThumbnailUrl);
     }
 
     if (
-      this.liveVideoSrc == null &&
-      this.gridMedia &&
-      this.gridMedia.isLivePhoto()
+      this.liveVideoSrc() == null &&
+      gridMedia &&
+      gridMedia.isLivePhoto()
     ) {
-      this.liveVideoSrc = this.gridMedia.getLiveVideoPath();
+      this.liveVideoSrc.set(gridMedia.getLiveVideoPath());
     }
 
     this.loadPhoto();
@@ -272,31 +260,34 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
   }
 
   public mute(): void {
-    if (!this.video) {
+    const video = this.video()?.nativeElement;
+    if (!video) {
       return;
     }
 
-    this.video.nativeElement.muted = !this.video.nativeElement.muted;
+    video.muted = !video.muted;
   }
 
   public playPause(): void {
-    if (!this.video) {
+    const video = this.video()?.nativeElement;
+    if (!video) {
       return;
     }
-    if (this.video.nativeElement.paused) {
-      this.video.nativeElement.play().catch(console.error);
+    if (video.paused) {
+      video.play().catch(console.error);
     } else {
-      this.video.nativeElement.pause();
+      video.pause();
     }
   }
 
   public startLiveVideo(): void {
-    if (!this.liveVideo || this.liveVideoClickLocked) {
+    const liveVideo = this.liveVideo()?.nativeElement;
+    if (!liveVideo || this.liveVideoClickLocked) {
       return;
     }
-    this.liveVideoPlaying = true;
-    this.liveVideo.nativeElement.currentTime = 0;
-    this.liveVideo.nativeElement.play().catch(console.error);
+    this.liveVideoPlaying.set(true);
+    liveVideo.currentTime = 0;
+    liveVideo.play().catch(console.error);
   }
 
   public startLiveVideoTouch(): void {
@@ -305,11 +296,12 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
   }
 
   public stopLiveVideo(): void {
-    if (!this.liveVideo || this.liveVideoClickLocked) {
+    const liveVideo = this.liveVideo()?.nativeElement;
+    if (!liveVideo || this.liveVideoClickLocked) {
       return;
     }
-    this.liveVideoPlaying = false;
-    this.liveVideo.nativeElement.pause();
+    this.liveVideoPlaying.set(false);
+    liveVideo.pause();
   }
 
   public toggleLiveVideo(): void {
@@ -318,18 +310,19 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
       this.liveVideoTouchActive = false;
       return;
     }
-    if (!this.liveVideo) {
+    const liveVideo = this.liveVideo()?.nativeElement;
+    if (!liveVideo) {
       return;
     }
     if (this.liveVideoClickLocked) {
       this.liveVideoClickLocked = false;
-      this.liveVideoPlaying = false;
-      this.liveVideo.nativeElement.pause();
+      this.liveVideoPlaying.set(false);
+      liveVideo.pause();
     } else {
       this.liveVideoClickLocked = true;
-      this.liveVideoPlaying = true;
-      this.liveVideo.nativeElement.currentTime = 0;
-      this.liveVideo.nativeElement.play().catch(console.error);
+      this.liveVideoPlaying.set(true);
+      liveVideo.currentTime = 0;
+      liveVideo.play().catch(console.error);
     }
   }
 
@@ -343,7 +336,7 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
   }
 
   public onLiveVideoError(): void {
-    this.liveVideoPlaying = false;
+    this.liveVideoPlaying.set(false);
     console.error('Error: cannot load live video for lightbox');
   }
 
@@ -357,7 +350,7 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
 
   public onImageLoad(): void {
     const req = this.baseRequest;
-    const img = this.imageElement?.nativeElement;
+    const img = this.imageElement()?.nativeElement;
 
     if (!req || req.completed) {
       return;
@@ -401,11 +394,10 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
       if (this.isDestroyed || !this.upgradeRequest || this.upgradeRequest.id !== targetId || this.upgradeRequest.completed) {
         return;
       }
-      this.photo.src = req.src;
-      this.photo.isBestFit = false;
-      this.highResError = false;
-      if (!this.mediaLoaded) {
-        this.mediaLoaded = true;
+      this.photo.set({src: req.src, isBestFit: false});
+      this.highResError.set(false);
+      if (!this.mediaLoaded()) {
+        this.mediaLoaded.set(true);
         this.imageLoadFinished.this = true;
         this.loadNextPhoto();
       }
@@ -418,7 +410,6 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
       this.upgradeRequest.doneLoading();
       this.upgradeRequest = null;
       this.upgradeImage = null;
-      this.changeDetector.markForCheck();
     };
 
     if (upgradeImg && typeof upgradeImg.decode === 'function') {
@@ -446,25 +437,23 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
     if (req.id !== targetId) {
       return;
     }
-    this.highResError = true;
+    this.highResError.set(true);
     req.completed = true;
     req.doneLoading();
     this.upgradeRequest = null;
     this.upgradeImage = null;
-    this.changeDetector.markForCheck();
   }
 
   private finishBasePhotoLoadSuccess(requestId: number): void {
     if (!this.baseRequest || this.baseRequest.id !== requestId || this.baseRequest.completed) {
       return;
     }
-    this.mediaLoaded = true;
+    this.mediaLoaded.set(true);
     this.imageLoadFinished.this = true;
     this.baseRequest.completed = true;
     this.baseRequest.doneLoading();
     this.baseRequest = null;
     this.loadNextPhoto();
-    this.changeDetector.markForCheck();
   }
 
   private finishBasePhotoLoadError(requestId: number): void {
@@ -480,28 +469,38 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
     this.baseRequest.doneLoading();
     this.baseRequest = null;
     this.loadNextPhoto();
-    this.changeDetector.markForCheck();
   }
 
   public showThumbnail(): boolean {
+    const gridMedia = this.gridMedia();
     return (
-      !!this.gridMedia &&
-      !this.mediaLoaded &&
-      this.thumbnailSrc !== null &&
-      (this.gridMedia.isThumbnailAvailable() ||
-        this.gridMedia.isReplacementThumbnailAvailable())
+      !!gridMedia &&
+      !this.mediaLoaded() &&
+      this.thumbnailSrc() !== null &&
+      (gridMedia.isThumbnailAvailable() ||
+        gridMedia.isReplacementThumbnailAvailable())
     );
   }
 
   onSourceError(): void {
-    this.mediaLoaded = false;
+    this.mediaLoaded.set(false);
     this.videoSourceError.emit();
   }
 
   public onVideoProgress(): void {
-    this.videoProgress =
-      (100 / this.video.nativeElement.duration) *
-      this.video.nativeElement.currentTime;
+    const video = this.video()?.nativeElement;
+    if (!video) {
+      return;
+    }
+    this.videoProgress.set((100 / video.duration) * video.currentTime);
+  }
+
+  public onVideoPlayChange(): void {
+    this.videoPlayChanged.update(n => n + 1);
+  }
+
+  public onVideoVolumeChange(): void {
+    this.videoVolumeChanged.update(n => n + 1);
   }
 
   /**
@@ -510,15 +509,16 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
    * @private
    */
   private loadNextPhoto(): void {
-    if (!this.nextGridMedia || !this.loadMedia) {
+    const nextGridMedia = this.nextGridMedia();
+    if (!nextGridMedia || !this.loadMedia()) {
       return;
     }
     // Videos do not support preloading
-    if (!this.nextGridMedia.isPhoto()) {
+    if (!nextGridMedia.isPhoto()) {
       this.imageLoadFinished.next = true;
       return;
     }
-    this.nextImage.src = this.nextGridMedia.getBestSizedMediaPath(window.innerWidth, window.innerHeight);
+    this.nextImage.src = nextGridMedia.getBestSizedMediaPath(window.innerWidth, window.innerHeight);
 
     this.nextImage.onload = () => this.imageLoadFinished.next = true;
     this.nextImage.onerror = () => {
@@ -536,11 +536,12 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
    * Returns false if the preview would be significantly smaller than the lightbox area.
    */
   private isPreviewAdequateForLightbox(): boolean {
-    if (!Config.Gallery.Lightbox.loadFullImageIfPreviewTooSmall || !this.gridMedia) {
+    const gridMedia = this.gridMedia();
+    if (!Config.Gallery.Lightbox.loadFullImageIfPreviewTooSmall || !gridMedia) {
       return true;
     }
 
-    const selectedSize = this.gridMedia.getMediaSize(window.innerWidth, window.innerHeight);
+    const selectedSize = gridMedia.getMediaSize(window.innerWidth, window.innerHeight);
     const minDisplaySize = Math.min(window.innerWidth, window.innerHeight);
 
     // If the selected preview size is less than 50% of the minimum display dimension,
@@ -549,21 +550,22 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
   }
 
   private loadPhoto(): void {
-    if (!this.gridMedia || !this.loadMedia || !this.gridMedia.isPhoto()) {
+    const gridMedia = this.gridMedia();
+    if (!gridMedia || !this.loadMedia() || !gridMedia.isPhoto()) {
       return;
     }
+    const preventDownload = this.preventDownload();
+    const wantOriginal = !preventDownload && this.zoom() > 1 && Config.Gallery.Lightbox.loadFullImageOnZoom !== false;
 
-    const wantOriginal = !this.preventDownload && this.zoom > 1 && Config.Gallery.Lightbox.loadFullImageOnZoom !== false;
-
-    if (this.photo.src == null) {
+    if (this.photo().src == null) {
       let targetSrc: string;
       let isBestFit: boolean;
 
-      if (this.preventDownload || (!wantOriginal && this.isPreviewAdequateForLightbox())) {
-        targetSrc = this.gridMedia.getBestSizedMediaPath(window.innerWidth, window.innerHeight);
+      if (preventDownload || (!wantOriginal && this.isPreviewAdequateForLightbox())) {
+        targetSrc = gridMedia.getBestSizedMediaPath(window.innerWidth, window.innerHeight);
         isBestFit = true;
       } else {
-        targetSrc = this.gridMedia.getOriginalMediaPath();
+        targetSrc = gridMedia.getOriginalMediaPath();
         isBestFit = false;
       }
 
@@ -577,11 +579,10 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
         doneLoading,
         completed: false
       };
-      this.photo.src = targetSrc;
-      this.photo.isBestFit = isBestFit;
-      this.highResError = false;
-    } else if (wantOriginal && this.photo.isBestFit === true) {
-      const originalSrc = this.gridMedia.getOriginalMediaPath();
+      this.photo.set({src: targetSrc, isBestFit});
+      this.highResError.set(false);
+    } else if (wantOriginal && this.photo().isBestFit === true) {
+      const originalSrc = gridMedia.getOriginalMediaPath();
       if (this.upgradeRequest?.src === originalSrc) {
         return;
       }
@@ -596,7 +597,7 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
         doneLoading,
         completed: false
       };
-      this.highResError = false;
+      this.highResError.set(false);
 
       this.upgradeImage = new Image();
       this.upgradeImage.src = originalSrc;
@@ -607,21 +608,4 @@ export class GalleryLightboxMediaComponent implements OnChanges, OnDestroy {
       }
     }
   }
-
-  private setImageSize(): void {
-    if (!this.gridMedia) {
-      return;
-    }
-
-    const photoAspect = MediaDTOUtils.calcAspectRatio(this.gridMedia.media);
-
-    if (photoAspect < this.windowAspect) {
-      this.imageSize.height = '100';
-      this.imageSize.width = null;
-    } else {
-      this.imageSize.height = null;
-      this.imageSize.width = '100';
-    }
-  }
 }
-

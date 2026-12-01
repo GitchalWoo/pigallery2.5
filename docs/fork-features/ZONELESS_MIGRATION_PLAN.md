@@ -71,6 +71,11 @@ dark mode effect on the Leaflet layers, the map lightbox's view state, `fullScre
 the browser's events). The theme, versions, the media button dialog and the date/time pickers are
 signals or `model()`s too. Still open for S4b: the ngx-bootstrap datepicker, timepicker, modal and
 popover still need browser checks without Zone.js.
+S4a-5 does the lightbox part of phase 3: the lightbox settings, the controls' dimming and faces, the
+media component's loading state and the info panel are signals, the slideshow timer an effect, with
+zoneless tests of the controls (dimming, a tap from the gesture timer, slideshow pause and zoom) and the
+media (decode, error badge). Still open for S4b: the video element's play and volume state are read
+from the element, with its events as the notification, and need a browser check without Zone.js.
 
 | Phase | Scope | Exit requirement |
 | --- | --- | --- |

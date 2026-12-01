@@ -1,4 +1,4 @@
-import {Component, ElementRef, EventEmitter, HostListener, Input, type OnChanges, type OnDestroy, Output, type SimpleChanges, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, ElementRef, type OnDestroy, ChangeDetectionStrategy, computed, effect, input, linkedSignal, model, output, signal, untracked, viewChild, type WritableSignal} from '@angular/core';
 import {MediaDTOUtils} from '../../../../../../common/entities/MediaDTO';
 import {FullScreenService} from '../../fullscreen.service';
 import {type LightboxItem} from '../lightbox.gallery.component';
@@ -22,9 +22,17 @@ import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import {LightboxGesturesDirective, type LightboxTap} from './lightbox-gestures.directive';
 import {NotificationService} from '../../../../model/notification.service';
 
+interface Drag {
+  x: number;
+  y: number;
+}
 
 @Component({
   selector: 'app-lightbox-controls',
+  host: {
+    '(window:keydown)': 'onKeyPress($event)',
+    '(mousemove)': 'onMouseMove()'
+  },
   styleUrls: ['./controls.lightbox.gallery.component.css', './inputrange.css'],
   templateUrl: './controls.lightbox.gallery.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -37,37 +45,57 @@ import {NotificationService} from '../../../../model/notification.service';
     FormsModule
 ]
 })
-export class ControlsLightboxComponent implements OnDestroy, OnChanges {
+export class ControlsLightboxComponent implements OnDestroy {
   readonly MAX_ZOOM = 10;
-  @ViewChild('canvas')
-  canvas!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('root', {static: false}) root!: ElementRef;
-  @ViewChild(LightboxGesturesDirective) private gestures?: LightboxGesturesDirective;
-  @Output() closed = new EventEmitter();
-  @Output() toggleInfoPanel = new EventEmitter();
-  @Output() toggleFullScreen = new EventEmitter();
-  @Output() nextPhoto = new EventEmitter();
-  @Output() previousPhoto = new EventEmitter();
-  @Input() navigation: {hasPrev: boolean; hasNext: boolean; nextLoops?: boolean} = {hasPrev: true, hasNext: true};
-  @Input() activePhoto: LightboxItem | null = null;
-  @Input() mediaElement!: GalleryLightboxMediaComponent;
-  @Input() photoFrameDim = {width: 1, height: 1, aspect: 1};
-  @Input() slideShowRunning!: boolean;
+  readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly gestures = viewChild(LightboxGesturesDirective);
+  readonly closed = output();
+  readonly toggleInfoPanel = output();
+  readonly toggleFullScreen = output<boolean | void>();
+  readonly nextPhoto = output();
+  readonly previousPhoto = output();
+  readonly navigation = input<{hasPrev: boolean; hasNext: boolean; nextLoops?: boolean}>({hasPrev: true, hasNext: true});
+  readonly activePhoto = input<LightboxItem | null>(null);
+  readonly mediaElement = input.required<GalleryLightboxMediaComponent>();
+  readonly photoFrameDim = input({width: 1, height: 1, aspect: 1});
+  readonly slideShowRunning = input(false);
+  // owned by the lightbox, which resets them when the photo changes
+  readonly zoom = model(1);
+  readonly drag = model<Drag>({x: 0, y: 0});
   public readonly facesEnabled = Config.Faces.enabled;
   public readonly nextTitle = $localize`key: right arrow`;
   public readonly restartTitle = $localize`Start over from the first photo (key: right arrow)`;
-  public zoom = 1;
   public playBackDurations = [1, 2, 5, 10, 15, 20, 30, 60];
-  public controllersDimmed = false;
-  public facesShown = false;
-  public drag = {x: 0, y: 0};
+  // changed by timers and by gestures (a tap is reported after the double tap interval)
+  public readonly controllersDimmed: WritableSignal<boolean>;
+  public readonly facesShown = linkedSignal({source: this.activePhoto, computation: (): boolean => false});
   public SearchQueryTypes = SearchQueryTypes;
-  public faceContainerDim = {width: 0, height: 0};
   public searchEnabled: boolean;
+
+  readonly topLeftTitle = computed((): string | null => this.getText(this.lightboxService.topLeftTitle()));
+  readonly topLeftSubtitle = computed((): string | null => this.getText(this.lightboxService.topLeftSubtitle()));
+  readonly bottomLeftTitle = computed((): string | null => this.getText(this.lightboxService.bottomLeftTitle()));
+  readonly bottomLeftSubtitle = computed((): string | null => this.getText(this.lightboxService.bottomLeftSubtitle()));
+  // the size of the photo on the screen, without zoom
+  readonly faceContainerDim = computed((): {width: number, height: number} => {
+    const activePhoto = this.activePhoto();
+    const frame = this.photoFrameDim();
+    if (!activePhoto) {
+      return {width: 0, height: 0};
+    }
+    const photoAspect = MediaDTOUtils.calcAspectRatio(activePhoto.gridMedia.media);
+    if (photoAspect < frame.aspect) {
+      return {width: frame.height * photoAspect, height: frame.height};
+    }
+    return {width: frame.width, height: frame.width / photoAspect};
+  });
+  // the slideshow timer runs while the slideshow is on and the photo is not zoomed
+  private readonly slideshowTimerOn = computed((): boolean => this.slideShowRunning() && this.zoom() === 1);
+
   private ctx: CanvasRenderingContext2D | null = null;
   private visibilityTimer: number | null = null;
   private timerSub: Subscription | null = null;
-  private prevDrag = {x: 0, y: 0};
+  private prevDrag: Drag = {x: 0, y: 0};
   private prevZoom = 1;
 
   constructor(
@@ -80,21 +108,28 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     private router: Router,
     private location: Location
   ) {
-    this.controllersDimmed = this.lightboxService.controllersDimmed;
+    this.controllersDimmed = signal(this.lightboxService.controllersDimmed());
     this.searchEnabled = this.authService.canSearch();
-    if(this.playBackDurations.indexOf(this.lightboxService.slideshowSpeed) === -1) {
-      this.playBackDurations.push(this.lightboxService.slideshowSpeed);
+    const speed = this.lightboxService.slideshowSpeed();
+    if (this.playBackDurations.indexOf(speed) === -1) {
+      this.playBackDurations.push(speed);
       this.playBackDurations.sort((a, b) => a - b);
     }
+    // a new photo starts without a pending tap
+    effect((): void => {
+      this.activePhoto();
+      untracked((): void => this.gestures()?.resetTap());
+    });
+    effect((): void => {
+      const on = this.slideshowTimerOn();
+      untracked((): void => on ? this.runSlideShow() : this.stopSlideShow());
+    });
   }
 
-
-  public get Zoom(): number {
-    return this.zoom;
-  }
-
-  public set Zoom(zoom: number) {
-    if (!this.activePhoto || this.activePhoto.gridMedia.isVideo()) {
+  setZoom(value: number | string): void {
+    let zoom = Number(value);
+    const activePhoto = this.activePhoto();
+    if (!activePhoto || activePhoto.gridMedia.isVideo()) {
       return;
     }
     if (zoom < 1) {
@@ -103,39 +138,18 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     if (zoom > this.MAX_ZOOM) {
       zoom = this.MAX_ZOOM;
     }
-    if (this.zoom === zoom) {
+    const prevZoom = this.zoom();
+    if (prevZoom === zoom) {
       return;
     }
-    this.facesShown = false;
-    this.gestures?.resetTap();
-    this.stopSlideShow();
-    this.drag.x = (this.drag.x / this.zoom) * zoom;
-    this.drag.y = (this.drag.y / this.zoom) * zoom;
-    this.prevDrag.x = this.drag.x;
-    this.prevDrag.y = this.drag.y;
-    this.zoom = zoom;
+    this.facesShown.set(false);
+    this.gestures()?.resetTap();
+    const drag = this.drag();
+    const scaled = {x: (drag.x / prevZoom) * zoom, y: (drag.y / prevZoom) * zoom};
+    this.zoom.set(zoom);
+    this.drag.set(this.fixDrag(scaled));
+    this.prevDrag = this.fixDrag(scaled);
     this.showControls();
-    this.checkZoomAndDrag();
-  }
-
-  get TopLeftTitle(): string | null {
-    return this.getText(this.lightboxService.topLeftTitle);
-  }
-
-  get TopLeftSubtitle(): string | null {
-    return this.getText(this.lightboxService.topLeftSubtitle);
-  }
-
-  get BottomLeftTitle(): string | null {
-    return this.getText(this.lightboxService.bottomLeftTitle);
-  }
-
-  get BottomLeftSubtitle(): string | null {
-    return this.getText(this.lightboxService.bottomLeftSubtitle);
-  }
-
-  public containerWidth(): void {
-    return this.root.nativeElement.width;
   }
 
   ngOnDestroy(): void {
@@ -147,50 +161,37 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     }
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['activePhoto']) {
-      this.facesShown = false;
-      this.gestures?.resetTap();
-    }
-    this.updateFaceContainerDim();
-    if (this.slideShowRunning) {
-      this.runSlideShow();
-    }
-  }
-
   pan($event: { deltaY: number; deltaX: number; isFinal: boolean }): void {
-    if (!this.activePhoto || this.activePhoto.gridMedia.isVideo()) {
+    const activePhoto = this.activePhoto();
+    if (!activePhoto || activePhoto.gridMedia.isVideo()) {
       return;
     }
-    if (this.zoom === 1) {
+    if (this.zoom() === 1) {
       return;
     }
-    this.drag.x = this.prevDrag.x + $event.deltaX;
-    this.drag.y = this.prevDrag.y + $event.deltaY;
+    const drag = this.fixDrag({x: this.prevDrag.x + $event.deltaX, y: this.prevDrag.y + $event.deltaY});
+    this.drag.set(drag);
     this.showControls();
-    this.checkZoomAndDrag();
     if ($event.isFinal) {
-      this.prevDrag = {
-        x: this.drag.x,
-        y: this.drag.y,
-      };
+      this.prevDrag = drag;
     }
   }
 
   wheel($event: { deltaX: number, deltaY: number }): void {
-    if (!this.activePhoto) {
+    const activePhoto = this.activePhoto();
+    if (!activePhoto) {
       return;
     }
     if ($event.deltaX < 0) {
-      if (this.navigation.hasPrev) {
+      if (this.navigation().hasPrev) {
         this.previousPhoto.emit();
       }
     } else if ($event.deltaX > 0) {
-      if (this.navigation.hasNext) {
+      if (this.navigation().hasNext) {
         this.nextMediaManuallyTriggered();
       }
     }
-    if (this.activePhoto.gridMedia.isVideo()) {
+    if (activePhoto.gridMedia.isVideo()) {
       return;
     }
     if ($event.deltaY < 0) {
@@ -201,63 +202,65 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
   }
 
   pinchstart(): void {
-    this.prevZoom = this.zoom;
+    this.prevZoom = this.zoom();
   }
 
   pinch($event: { scale: number }): void {
-    if (!this.activePhoto || this.activePhoto.gridMedia.isVideo()) {
+    const activePhoto = this.activePhoto();
+    if (!activePhoto || activePhoto.gridMedia.isVideo()) {
       return;
     }
     this.showControls();
-    this.Zoom = this.prevZoom * $event.scale;
+    this.setZoom(this.prevZoom * $event.scale);
   }
 
   pinchend($event: { scale: number }): void {
-    if (!this.activePhoto || this.activePhoto.gridMedia.isVideo()) {
+    const activePhoto = this.activePhoto();
+    if (!activePhoto || activePhoto.gridMedia.isVideo()) {
       return;
     }
     this.showControls();
-    this.Zoom = this.prevZoom * $event.scale;
-    this.prevZoom = this.zoom;
+    this.setZoom(this.prevZoom * $event.scale);
+    this.prevZoom = this.zoom();
   }
 
   tap(event: LightboxTap): void {
-    if (!this.activePhoto) {
+    const activePhoto = this.activePhoto();
+    if (!activePhoto) {
       return;
     }
-    if (this.activePhoto.gridMedia.isVideo()) {
-      this.mediaElement.playPause();
+    if (activePhoto.gridMedia.isVideo()) {
+      this.mediaElement().playPause();
       return;
     }
     if (event.tapCount === 1) {
       if (event.pointerType === 'touch') {
         const face = event.faceLink?.dataset['face'];
-        if (this.searchEnabled && face !== undefined && (this.facesShown || this.lightboxService.facesAlwaysOn)) {
+        if (this.searchEnabled && face !== undefined && (this.facesShown() || this.lightboxService.facesAlwaysOn())) {
           this.openFaceSearch(face);
         } else {
           this.showControls();
-          this.facesShown = true;
+          this.facesShown.set(true);
         }
       }
       return;
     }
 
     this.showControls();
-    this.Zoom = this.zoom > 1 ? 1 : 5;
-    this.prevZoom = this.zoom;
+    this.setZoom(this.zoom() > 1 ? 1 : 5);
+    this.prevZoom = this.zoom();
   }
 
   zoomIn(): void {
     this.showControls();
-    this.Zoom = this.zoom + this.zoom / 10;
+    this.setZoom(this.zoom() + this.zoom() / 10);
   }
 
   zoomOut(): void {
     this.showControls();
-    this.Zoom = this.zoom - this.zoom / 10;
+    this.setZoom(this.zoom() - this.zoom() / 10);
   }
 
-  @HostListener('window:keydown', ['$event'])
   onKeyPress(event: KeyboardEvent): void {
     if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
       event.target instanceof HTMLInputElement && event.target.type === 'range') {
@@ -265,12 +268,12 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     }
     switch (event.key) {
       case 'ArrowLeft':
-        if (this.navigation.hasPrev) {
+        if (this.navigation().hasPrev) {
           this.previousPhoto.emit();
         }
         break;
       case 'ArrowRight':
-        if (this.navigation.hasNext) {
+        if (this.navigation().hasNext) {
           this.nextMediaManuallyTriggered();
         }
         break;
@@ -290,15 +293,15 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
         break;
       case 'c':
       case 'C':
-        this.lightboxService.captionAlwaysOn = !this.lightboxService.captionAlwaysOn;
+        this.lightboxService.setCaptionAlwaysOn(!this.lightboxService.captionAlwaysOn());
         break;
       case 'a':
       case 'A':
-        this.lightboxService.facesAlwaysOn = !this.lightboxService.facesAlwaysOn;
+        this.lightboxService.setFacesAlwaysOn(!this.lightboxService.facesAlwaysOn());
         break;
       case 'l':
       case 'L':
-        this.lightboxService.loopVideos = !this.lightboxService.loopVideos;
+        this.lightboxService.setLoopVideos(!this.lightboxService.loopVideos());
         break;
       case 'd':
       case 'D':
@@ -309,11 +312,13 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
       case 'Escape': // escape
         this.closed.emit();
         break;
-      case ' ': // space
-        if (this.activePhoto && this.activePhoto.gridMedia.isVideo()) {
-          this.mediaElement.playPause();
+      case ' ': { // space
+        const activePhoto = this.activePhoto();
+        if (activePhoto && activePhoto.gridMedia.isVideo()) {
+          this.mediaElement().playPause();
         }
         break;
+      }
     }
   }
 
@@ -323,7 +328,7 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
    */
   public async downloadOriginal(event?: Event): Promise<void> {
     event?.preventDefault();
-    const gridMedia = this.activePhoto?.gridMedia;
+    const gridMedia = this.activePhoto()?.gridMedia;
     if (!gridMedia || this.preventDownload) {
       return;
     }
@@ -359,13 +364,12 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     this.timerSub = interval(100)
       .pipe(filter((t) => {
         this.drawSliderProgress(t);
-        return t % (this.lightboxService.slideshowSpeed * 10) === 0; // ticks every 100 ms
+        return t % (this.lightboxService.slideshowSpeed() * 10) === 0; // ticks every 100 ms
       }))
       .pipe(skip(1)) // do not skip to next photo right away
       .subscribe(this.showNextMedia);
   }
 
-  @HostListener('mousemove')
   onMouseMove(): void {
     this.showControls();
   }
@@ -378,24 +382,16 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     this.ctx = null;
   }
 
-  playClicked() {
-    this.lightboxService.playback = true;
+  playClicked(): void {
+    this.lightboxService.setPlayback(true);
   }
 
-  pauseClicked() {
-    this.lightboxService.playback = false;
-  }
-
-  resetZoom(): void {
-    this.Zoom = 1;
-  }
-
-  onResize(): void {
-    this.checkZoomAndDrag();
+  pauseClicked(): void {
+    this.lightboxService.setPlayback(false);
   }
 
   public closeLightbox(): void {
-    this.gestures?.resetTap();
+    this.gestures()?.resetTap();
     this.hideControls();
     this.closed.emit();
   }
@@ -436,10 +432,11 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
   }
 
   getText(type: LightBoxTitleTexts[]): string | null {
-    if (!this.activePhoto?.gridMedia?.media) {
+    const activePhoto = this.activePhoto();
+    if (!activePhoto?.gridMedia?.media) {
       return null;
     }
-    const m = this.activePhoto.gridMedia.media as PhotoDTO;
+    const m = activePhoto.gridMedia.media as PhotoDTO;
     const retTexts = [];
     const getDir = () => {
       const p = Utils.concatUrls(
@@ -533,20 +530,18 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
   }
 
   private showNextMedia = () => {
-    if (!this.navigation.hasNext) {
+    if (!this.navigation().hasNext) {
       this.pauseClicked();
       return;
     }
-    if (!this.mediaElement.isRenderedMediaLoaded() ||
-      !this.mediaElement.isNextMediaLoaded()) {
+    const mediaElement = this.mediaElement();
+    if (!mediaElement.isRenderedMediaLoaded() ||
+      !mediaElement.isNextMediaLoaded()) {
       return;
     }
     // do not skip video if its playing
-    if (
-      this.activePhoto &&
-      this.activePhoto.gridMedia.isVideo() &&
-      !this.mediaElement.Paused
-    ) {
+    const activePhoto = this.activePhoto();
+    if (activePhoto && activePhoto.gridMedia.isVideo() && !mediaElement.Paused) {
       return;
     }
     this.nextPhoto.emit();
@@ -556,17 +551,17 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     let p = 0;
 
     // Video is a special snowflake. It won't go to next media if a video is playing
-    if (!(this.activePhoto &&
-      this.activePhoto.gridMedia.isVideo() &&
-      !this.mediaElement.Paused)) {
-      p = (t % (this.lightboxService.slideshowSpeed * 10)) / this.lightboxService.slideshowSpeed / 10;  // ticks every 100 ms
-
+    const activePhoto = this.activePhoto();
+    if (!(activePhoto && activePhoto.gridMedia.isVideo() && !this.mediaElement().Paused)) {
+      const speed = this.lightboxService.slideshowSpeed();
+      p = (t % (speed * 10)) / speed / 10;  // ticks every 100 ms
     }
-    if (!this.canvas) {
+    const canvas = this.canvas()?.nativeElement;
+    if (!canvas) {
       return;
     }
     if (!this.ctx) {
-      this.ctx = this.canvas.nativeElement.getContext('2d');
+      this.ctx = canvas.getContext('2d');
     }
     if (!this.ctx) {
       return;
@@ -575,77 +570,57 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
     this.ctx.lineWidth = 5;
     this.ctx.strokeStyle = 'white';
     this.ctx.lineCap = 'round';
-    this.ctx.clearRect(0, 0, this.canvas.nativeElement.width, this.canvas.nativeElement.height);
+    this.ctx.clearRect(0, 0, canvas.width, canvas.height);
     this.ctx.beginPath();
-    this.ctx.arc(this.canvas.nativeElement.width / 2, this.canvas.nativeElement.height / 2, this.canvas.nativeElement.width / 2 - this.ctx.lineWidth, 0, p * 2 * Math.PI);
+    this.ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2 - this.ctx.lineWidth, 0, p * 2 * Math.PI);
 
     this.ctx.stroke();
   }
 
   private resetSlideshowTimer(): void {
-    if (this.slideShowRunning === true) {
+    if (this.timerSub) {
       this.stopSlideShow();
       this.runSlideShow();
     }
   }
 
-  private checkZoomAndDrag(): void {
-    const fixDrag = (drag: { x: number; y: number }) => {
-      if (this.zoom === 1) {
-        drag.y = 0;
-        drag.x = 0;
-        return;
-      }
-      if (!this.activePhoto) {
-        return;
-      }
-
-      const photoAspect = MediaDTOUtils.calcAspectRatio(
-        this.activePhoto.gridMedia.media
-      );
-      const widthFilled = photoAspect > this.photoFrameDim.aspect;
-      const divWidth = this.photoFrameDim.width;
-      const divHeight = this.photoFrameDim.height;
-      const size = {
-        width: (widthFilled ? divWidth : divHeight * photoAspect) * this.zoom,
-        height: (widthFilled ? divWidth / photoAspect : divHeight) * this.zoom,
-      };
-
-      const widthDrag = Math.abs(divWidth - size.width) / 2;
-      const heightDrag = Math.abs(divHeight - size.height) / 2;
-
-      if (divWidth > size.width) {
-        drag.x = 0;
-      }
-      if (divHeight > size.height) {
-        drag.y = 0;
-      }
-
-      if (drag.x < -widthDrag) {
-        drag.x = -widthDrag;
-      }
-      if (drag.x > widthDrag) {
-        drag.x = widthDrag;
-      }
-      if (drag.y < -heightDrag) {
-        drag.y = -heightDrag;
-      }
-      if (drag.y > heightDrag) {
-        drag.y = heightDrag;
-      }
+  /**
+   * Keeps the zoomed photo covering the frame: the drag can not move its edge inside the frame.
+   */
+  private fixDrag(drag: Drag): Drag {
+    const zoom = this.zoom();
+    if (zoom === 1) {
+      return {x: 0, y: 0};
+    }
+    const activePhoto = this.activePhoto();
+    if (!activePhoto) {
+      return drag;
+    }
+    let {x, y} = drag;
+    const frame = this.photoFrameDim();
+    const photoAspect = MediaDTOUtils.calcAspectRatio(activePhoto.gridMedia.media);
+    const widthFilled = photoAspect > frame.aspect;
+    const size = {
+      width: (widthFilled ? frame.width : frame.height * photoAspect) * zoom,
+      height: (widthFilled ? frame.width / photoAspect : frame.height) * zoom,
     };
-    if (this.zoom < 1) {
-      this.zoom = 1;
+
+    const widthDrag = Math.abs(frame.width - size.width) / 2;
+    const heightDrag = Math.abs(frame.height - size.height) / 2;
+
+    if (frame.width > size.width) {
+      x = 0;
     }
-    if (this.zoom > this.MAX_ZOOM) {
-      this.zoom = this.MAX_ZOOM;
+    if (frame.height > size.height) {
+      y = 0;
     }
-    fixDrag(this.drag);
-    fixDrag(this.prevDrag);
+    x = Math.min(Math.max(x, -widthDrag), widthDrag);
+    y = Math.min(Math.max(y, -heightDrag), heightDrag);
+    return {x, y};
   }
 
   private showControls(): void {
-    this.controllersDimmed = false;
+    this.controllersDimmed.set(false);
     if (this.visibilityTimer != null) {
       clearTimeout(this.visibilityTimer);
     }
@@ -653,26 +628,8 @@ export class ControlsLightboxComponent implements OnDestroy, OnChanges {
   }
 
   private hideControls = () => {
-    this.controllersDimmed = true;
-    this.facesShown = false;
+    this.controllersDimmed.set(true);
+    this.facesShown.set(false);
   };
-
-  private updateFaceContainerDim(): void {
-    if (!this.activePhoto) {
-      return;
-    }
-
-    const photoAspect = MediaDTOUtils.calcAspectRatio(
-      this.activePhoto.gridMedia.media
-    );
-
-    if (photoAspect < this.photoFrameDim.aspect) {
-      this.faceContainerDim.height = this.photoFrameDim.height;
-      this.faceContainerDim.width = this.photoFrameDim.height * photoAspect;
-    } else {
-      this.faceContainerDim.height = this.photoFrameDim.width / photoAspect;
-      this.faceContainerDim.width = this.photoFrameDim.width;
-    }
-  }
 
 }

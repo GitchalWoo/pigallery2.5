@@ -254,7 +254,7 @@ describe('GalleryComponent', () => {
     expect(component.emptyState).toBeNull();
   });
   it('shows the full-screen empty frame only after a successful empty result', () => {
-    vi.spyOn(TestBed.inject(LightboxService), 'playback', 'get').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(LightboxService), 'playback').mockReturnValue(true);
     component.directoryContent.set({mediaGroups: []} as any);
     expect(component.isEmptyFrame).toBe(false);
     mockContentLoader.content.set({directory: {isPartial: true}} as any);

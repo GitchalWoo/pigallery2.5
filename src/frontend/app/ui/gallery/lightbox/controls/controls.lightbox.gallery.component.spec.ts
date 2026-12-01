@@ -1,5 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {ANIMATION_MODULE_TYPE} from '@angular/core';
+import {ANIMATION_MODULE_TYPE, signal} from '@angular/core';
 import {By} from '@angular/platform-browser';
 import {provideRouter, Router} from '@angular/router';
 import {BsDropdownDirective} from 'ngx-bootstrap/dropdown';
@@ -32,14 +32,17 @@ import type {LightboxItem} from '../lightbox.gallery.component';
 import type {GalleryLightboxMediaComponent} from '../media/media.lightbox.gallery.component';
 
 class MockLightboxService {
-  controllersDimmed = false;
-  slideshowSpeed = 5;
-  captionAlwaysOn = false;
-  facesAlwaysOn = false;
-  topLeftTitle: any[] = [];
-  topLeftSubtitle: any[] = [];
-  bottomLeftTitle: any[] = [];
-  bottomLeftSubtitle: any[] = [];
+  controllersDimmed = signal(false);
+  slideshowSpeed = signal(5);
+  captionAlwaysOn = signal(false);
+  facesAlwaysOn = signal(false);
+  loopSlideshow = signal(false);
+  loopVideos = signal(false);
+  topLeftTitle = signal<any[]>([]);
+  topLeftSubtitle = signal<any[]>([]);
+  bottomLeftTitle = signal<any[]>([]);
+  bottomLeftSubtitle = signal<any[]>([]);
+  setPlayback = vi.fn();
 }
 
 class MockFullScreenService {
@@ -105,7 +108,7 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
   });
 
   it('should hide the cursor while the controls are dimmed', () => {
-    component.controllersDimmed = true;
+    component.controllersDimmed.set(true);
     fixture.detectChanges();
 
     const swipeable: HTMLElement = fixture.nativeElement.querySelector('#swipeable-container');
@@ -117,13 +120,13 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
     const authentication = TestBed.inject(AuthenticationService) as unknown as MockAuthenticationService;
     authentication.preventDownload = true;
     const original = vi.fn();
-    component.activePhoto = {gridMedia: {getOriginalMediaPath: original}} as any;
+    fixture.componentRef.setInput('activePhoto', {gridMedia: {getOriginalMediaPath: original}} as any);
     await component.downloadOriginal();
     expect(original).not.toHaveBeenCalled();
   });
 
   it('should keep the cursor visible while the controls are shown', () => {
-    component.controllersDimmed = false;
+    component.controllersDimmed.set(false);
     fixture.detectChanges();
 
     const swipeable: HTMLElement = fixture.nativeElement.querySelector('#swipeable-container');
@@ -132,7 +135,7 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
   });
 
   it('should emit nextPhoto and stop event propagation when rightArrow is clicked', () => {
-    component.navigation = {hasNext: true, hasPrev: true} as any;
+    fixture.componentRef.setInput('navigation', {hasNext: true, hasPrev: true});
     fixture.detectChanges();
 
     const nextSpy = vi.spyOn(component.nextPhoto, 'emit');
@@ -148,7 +151,7 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
   });
 
   it('should emit previousPhoto and stop event propagation when leftArrow is clicked', () => {
-    component.navigation = {hasNext: true, hasPrev: true} as any;
+    fixture.componentRef.setInput('navigation', {hasNext: true, hasPrev: true});
     fixture.detectChanges();
 
     const prevSpy = vi.spyOn(component.previousPhoto, 'emit');
@@ -259,7 +262,7 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
     };
 
     beforeEach(() => {
-      component.activePhoto = {
+      fixture.componentRef.setInput('activePhoto', {
         gridMedia: {
           media: {name: 'autumn hike.jpg', metadata: {}},
           Photo: {name: 'autumn hike.jpg', metadata: {}},
@@ -267,7 +270,7 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
           isVideo: () => false,
           isPhoto: () => true,
         },
-      } as any;
+      } as any);
       fixture.detectChanges();
       notification = TestBed.inject(NotificationService) as unknown as MockNotificationService;
       clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);

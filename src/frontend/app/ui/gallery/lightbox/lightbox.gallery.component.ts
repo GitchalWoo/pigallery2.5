@@ -1,4 +1,4 @@
-import {Component, ElementRef, Input, OnDestroy, Signal, computed, effect, inject, input, signal, untracked, viewChild} from '@angular/core';
+import {Component, ElementRef, OnDestroy, Signal, computed, effect, inject, input, signal, untracked, viewChild} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {Dimension, DimensionUtils} from '../../../model/IRenderable';
 import {FullScreenService} from '../fullscreen.service';
@@ -103,8 +103,7 @@ export class GalleryLightboxComponent implements OnDestroy {
   private location = inject(Location);
 
   readonly grid = input<LightboxGrid>();
-  @Input() preventDownload = false;
-  readonly controls = viewChild<ControlsLightboxComponent>('controls');
+  readonly preventDownload = input(false);
   readonly mediaElement = viewChild.required<GalleryLightboxMediaComponent>('photo');
   readonly lightboxElement = viewChild.required<ElementRef>('lightbox');
   readonly root = viewChild.required<ElementRef>('root');
@@ -126,7 +125,7 @@ export class GalleryLightboxComponent implements OnDestroy {
   readonly videoSourceError = signal(false);
   readonly zoom = signal(1);
   readonly drag = signal({x: 0, y: 0});
-  readonly slideShowRunning = this.lightboxService.playbackSignal;
+  readonly slideShowRunning = this.lightboxService.playback;
   readonly transcodeNeedVideos = SupportedFormats.TranscodeNeed.Videos;
 
   private static readonly MAX_EMPTY_PAGES = 50;
@@ -155,7 +154,7 @@ export class GalleryLightboxComponent implements OnDestroy {
       return media[index + 1];
     }
     // a single photo has nothing to loop to; do not loop while more pages exist
-    return !this.hasMore() && this.lightboxService.loopSlideshowSignal() && media.length > 1 ? media[0] : null;
+    return !this.hasMore() && this.lightboxService.loopSlideshow() && media.length > 1 ? media[0] : null;
   });
   readonly hasNext = computed((): boolean => !!this.nextMedia() || this.hasMore());
   readonly navigation = computed(() => ({
@@ -194,7 +193,7 @@ export class GalleryLightboxComponent implements OnDestroy {
     effect((): void => {
       const id = this.photoId();
       const media = this.media();
-      const playback = this.lightboxService.playbackSignal();
+      const playback = this.lightboxService.playback();
       untracked((): void => this.sync(id, media, playback));
     });
     // keeps the screen on during the slideshow
@@ -530,11 +529,6 @@ export class GalleryLightboxComponent implements OnDestroy {
   private resetZoom(): void {
     this.zoom.set(1);
     this.drag.set({x: 0, y: 0});
-    const ctrl = this.controls();
-    if (ctrl) {
-      ctrl.Zoom = 1;
-      ctrl.drag = {x: 0, y: 0};
-    }
   }
 
   private navigateToMedia(media: MediaDTO, extraParams: Params = {}): void {
