@@ -86,13 +86,10 @@ describe('Collection page states', () => {
     expect(view.querySelector('app-spinner')).not.toBeNull();
     expect(view.textContent).not.toContain('No faces to show.');
 
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(view.querySelector('[role="alert"]')!.textContent).toContain('Could not load faces.');
+    // the failed fetch settles after a few promise steps that whenStable() does not wait for
+    await vi.waitFor(() => expect(view.querySelector('[role="alert"]')!.textContent).toContain('Could not load faces.'));
     view.querySelector('button')!.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(view.querySelector('app-empty-state')!.textContent).toContain('No faces to show.');
+    await vi.waitFor(() => expect(view.querySelector('app-empty-state')!.textContent).toContain('No faces to show.'));
     expect(getJson).toHaveBeenCalledTimes(2);
   });
 
@@ -105,9 +102,7 @@ describe('Collection page states', () => {
     expect(view.querySelector('app-spinner')).not.toBeNull();
     expect(view.textContent).not.toContain('No duplicates found');
     finish([]);
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(view.querySelector('app-spinner')).toBeNull();
+    await vi.waitFor(() => expect(view.querySelector('app-spinner')).toBeNull());
     expect(view.textContent).toContain('No duplicates found');
   });
 

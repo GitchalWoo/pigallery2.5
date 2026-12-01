@@ -2,9 +2,10 @@ import {type EnvironmentProviders, provideZonelessChangeDetection} from '@angula
 import type {ComponentFixture} from '@angular/core/testing';
 
 /**
- * Zoneless change detection for a TestBed, while the app still runs with Zone.js (ZONELESS_MIGRATION_PLAN.md).
- * A spec with it proves that a view updates by itself: a signal it reads, an AsyncPipe or markForCheck()
- * must tell Angular, as no zone tick renders it after a timer, a promise or a subscription.
+ * Zoneless change detection for a TestBed. The app and every TestBed are zoneless since S4b (Angular's default
+ * without Zone.js); a spec that names it still documents what it checks: that a view updates by itself.
+ * A signal it reads, an AsyncPipe or markForCheck() must tell Angular, as no zone tick renders it after a timer,
+ * a promise or a subscription.
  */
 export const provideZonelessTesting = (): EnvironmentProviders => provideZonelessChangeDetection();
 

@@ -1,4 +1,4 @@
-import {ANIMATION_MODULE_TYPE, enableProdMode, importProvidersFrom, inject, provideAppInitializer, provideZoneChangeDetection} from '@angular/core';
+import {ANIMATION_MODULE_TYPE, enableProdMode, importProvidersFrom, inject, provideAppInitializer, provideBrowserGlobalErrorListeners} from '@angular/core';
 import {environment} from './environments/environment';
 import {HttpClient, provideHttpClient, withInterceptors, withXhr} from '@angular/common/http';
 import {errorInterceptor} from './app/model/network/helper/error.interceptor';
@@ -171,7 +171,8 @@ logClientBuild(typeof PIGALLERY_BUILD_INFO === 'undefined' ? undefined : PIGALLE
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideZoneChangeDetection(),
+    // Without Zone.js, uncaught errors and unhandled promise rejections reach Angular's ErrorHandler only through these
+    provideBrowserGlobalErrorListeners(),
     // The first history entry can be created while the gallery is still fetching its content.
     provideAppInitializer(() => {
       inject(ScrollRestorationService);
