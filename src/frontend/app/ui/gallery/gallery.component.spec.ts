@@ -41,7 +41,7 @@ import {QueryParams} from '../../../../common/QueryParams';
 
 // Mock services
 class MockContentLoaderService {
-  content = signal<ContentWrapperWithError>({} as ContentWrapperWithError);
+  readonly content = signal<ContentWrapperWithError>({} as ContentWrapperWithError);
   loadDirectory = vi.fn();
   search = vi.fn().mockResolvedValue(undefined);
   showBrokenSearchLink = vi.fn();
@@ -56,12 +56,12 @@ class MockContentLoaderService {
 }
 
 class MockContentService {
-  sortedFilteredContent = signal<GroupedDirectoryContent | null>(null);
+  readonly sortedFilteredContent = signal<GroupedDirectoryContent | null>(null);
 }
 
 class MockAuthenticationService {
   preventDownload = false;
-  user = signal<UserDTO | null>({role: UserRoles.Admin} as UserDTO);
+  readonly user = signal<UserDTO | null>({role: UserRoles.Admin} as UserDTO);
   isAuthenticated = vi.fn().mockReturnValue(true);
   hasSession = vi.fn().mockReturnValue(true);
   canSearch = vi.fn().mockReturnValue(true);
@@ -70,7 +70,7 @@ class MockAuthenticationService {
 }
 
 class MockShareService {
-  sharing = signal(null);
+  readonly sharing = signal(null);
 
   wait = vi.fn().mockResolvedValue(undefined);
   isSharing = vi.fn().mockReturnValue(false);
@@ -85,7 +85,7 @@ class MockNavigationService {
 }
 
 class MockFilterService {
-  filteredContent = signal({content: null, filters: {areFiltersActive: false, filtersVisible: false}});
+  readonly filteredContent = signal({content: null, filters: {areFiltersActive: false, filtersVisible: false}});
 }
 
 class MockCacheService {
@@ -105,8 +105,8 @@ class MockBlogService{
 
 
 class MockGallerySortingService {
-  sorting = signal({} as SortingMethod);
-  grouping = signal({} as SortingMethod);
+  readonly sorting = signal({} as SortingMethod);
+  readonly grouping = signal({} as SortingMethod);
   applySorting = vi.fn().mockReturnValue(null);
   isDefaultSortingAndGrouping = vi.fn().mockReturnValue(of(true));
 }

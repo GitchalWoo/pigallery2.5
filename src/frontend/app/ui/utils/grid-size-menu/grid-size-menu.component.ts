@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, input, output} from '@angular/core';
+import {ChangeDetectionStrategy, Component, input, model} from '@angular/core';
 import {BsDropdownDirective, BsDropdownMenuDirective, BsDropdownToggleDirective} from 'ngx-bootstrap/dropdown';
 import {GridSizes} from '../../../../../common/entities/GridSizes';
 import {Utils} from '../../../../../common/Utils';
@@ -7,7 +7,8 @@ import {StringifyGridSize} from '../../../pipes/StringifyGridSize';
 
 /**
  * The grid size dropdown of the gallery navigator and the Timeline bar.
- * The caller keeps and saves the size (GalleryNavigatorService); this only shows it and reports a choice.
+ * The caller keeps and saves the size (GalleryNavigatorService) through `[size]` and `(sizeChange)`;
+ * this only shows it and reports a choice.
  */
 @Component({
   selector: 'app-grid-size-menu',
@@ -23,9 +24,8 @@ import {StringifyGridSize} from '../../../pipes/StringifyGridSize';
   ]
 })
 export class GridSizeMenuComponent {
-  readonly size = input.required<GridSizes>();
+  readonly size = model.required<GridSizes>();
   // the default size shows an outlined button, a chosen one a filled button
   readonly isDefault = input(true);
-  readonly sizeChange = output<GridSizes>();
   readonly gridSizes: { key: number; value: string }[] = Utils.enumToArray(GridSizes);
 }

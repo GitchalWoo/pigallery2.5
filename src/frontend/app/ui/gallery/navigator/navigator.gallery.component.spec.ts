@@ -21,7 +21,7 @@ import {provideZonelessTesting, rendered} from '../../../../testing/zoneless';
 import {NgIconComponent} from '@ng-icons/core';
 
 class MockAuthenticationService {
-  user = signal(null);
+  readonly user = signal(null);
 
   canSearch() {
     return true;
@@ -39,7 +39,7 @@ class MockQueryService {
 }
 
 class MockContentLoaderService {
-  content = signal<ContentWrapperWithError>({
+  readonly content = signal<ContentWrapperWithError>({
     directory: {
       name: 'Lake',
       path: 'Vacation/',
@@ -53,19 +53,19 @@ class MockContentLoaderService {
 }
 
 class MockFilterService {
-  filteredContent = signal({content: null, filters: {areFiltersActive: false, filtersVisible: false}});
+  readonly filteredContent = signal({content: null, filters: {areFiltersActive: false, filtersVisible: false}});
 }
 
 class MockSortingService {
-  sorting = signal({method: 1, ascending: true});
-  grouping = signal({method: 1, ascending: true});
+  readonly sorting = signal({method: 1, ascending: true});
+  readonly grouping = signal({method: 1, ascending: true});
   isDefaultSortingAndGrouping() {
     return true;
   }
 }
 
 class MockNavigatorService {
-  girdSize = signal(GridSizes.medium);
+  readonly girdSize = signal(GridSizes.medium);
 }
 
 // its view queries need an injection context
@@ -345,7 +345,7 @@ describe('GalleryNavigatorComponent grid size menu', () => {
     const instance = menu.componentInstance as GridSizeMenuComponent;
     expect(instance.size()).toBe(GridSizes.large);
     expect(instance.isDefault()).toBe(false);
-    instance.sizeChange.emit(GridSizes.small);
+    instance.size.set(GridSizes.small);
     expect(navigator.setGridSize).toHaveBeenCalledWith(GridSizes.small);
   });
 });

@@ -54,10 +54,15 @@ export default tseslint.config(
           style: "kebab-case",
         },
       ],
-      // the fork keeps constructor injection (AGENTS.md: no migration to inject()/signals)
+      // the fork keeps constructor injection (AGENTS.md: no migration to inject())
       "@angular-eslint/prefer-inject": "off",
-      // the fork keeps ChangeDetectionStrategy.Eager for async RxJS, media and router updates (AGENTS.md)
+      // the fork keeps ChangeDetectionStrategy.Eager in every area (Fork-Packs S4a decisions)
       "@angular-eslint/prefer-on-push-component-change-detection": "off",
+      // zoneless (S4b): component state and APIs are signals, so the decorators cannot come back
+      "@angular-eslint/prefer-signals": "error",
+      "@angular-eslint/prefer-output-emitter-ref": "error",
+      "@angular-eslint/prefer-signal-model": "error",
+      "@angular-eslint/prefer-output-readonly": "error",
     },
   },
   {

@@ -28,7 +28,7 @@ class MockQueryService {
 }
 
 class MockThemeService {
-  darkMode = signal(false);
+  readonly darkMode = signal(false);
 }
 
 const makePhoto = (name: string, gps?: {latitude?: number; longitude?: number}): PhotoDTO => ({

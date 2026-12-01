@@ -35,7 +35,7 @@ describe('GridSizeMenuComponent', () => {
   it('lists every size as a button, marks the current one and reports a choice', async () => {
     const {fixture, open} = await setup(GridSizes.large, false);
     const chosen: GridSizes[] = [];
-    fixture.componentInstance.sizeChange.subscribe(s => chosen.push(s));
+    fixture.componentInstance.size.subscribe(s => chosen.push(s));
 
     const items = await open();
     const sizes = Object.values(GridSizes).filter((v): v is GridSizes => typeof v === 'number');

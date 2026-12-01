@@ -44,16 +44,16 @@ function makeGridMedia(name = 'photo.jpg', faces: unknown[] = []): GridMedia {
 }
 
 class MockLightboxService {
-  controllersDimmed = signal(false);
-  slideshowSpeed = signal(1);
-  captionAlwaysOn = signal(false);
-  facesAlwaysOn = signal(false);
-  loopSlideshow = signal(false);
-  loopVideos = signal(false);
-  topLeftTitle = signal([]);
-  topLeftSubtitle = signal([]);
-  bottomLeftTitle = signal([]);
-  bottomLeftSubtitle = signal([]);
+  readonly controllersDimmed = signal(false);
+  readonly slideshowSpeed = signal(1);
+  readonly captionAlwaysOn = signal(false);
+  readonly facesAlwaysOn = signal(false);
+  readonly loopSlideshow = signal(false);
+  readonly loopVideos = signal(false);
+  readonly topLeftTitle = signal([]);
+  readonly topLeftSubtitle = signal([]);
+  readonly bottomLeftTitle = signal([]);
+  readonly bottomLeftSubtitle = signal([]);
   setPlayback = vi.fn();
 }
 
