@@ -1,4 +1,4 @@
-import {Component, EventEmitter, forwardRef, Input, Output, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, forwardRef, input, output, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {Router} from '@angular/router';
 import {AutoCompleteService} from '../autocomplete.service';
 import {type SearchQueryDTO} from '../../../../../../common/entities/SearchQueryDTO';
@@ -38,8 +38,8 @@ import {GallerySearchQueryBuilderComponent} from '../query-builder/query-bulder.
 export class GallerySearchFieldComponent
   implements ControlValueAccessor, Validator {
   // not 'search': that is also a native DOM event of the host element
-  @Output() searchSubmit = new EventEmitter<void>();
-  @Input() placeholder!: string;
+  readonly searchSubmit = output<void>();
+  readonly placeholder = input.required<string>();
   public rawSearchText = '';
   public searchQueryDTO!: SearchQueryDTO; // set by writeValue()
   private searchModalRef: BsModalRef | null = null;

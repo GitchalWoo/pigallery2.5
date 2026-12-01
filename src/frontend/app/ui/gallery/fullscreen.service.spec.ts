@@ -35,11 +35,8 @@ describe('FullScreenService', () => {
     expect(service.isFullScreenEnabled()).toBe(false);
   });
 
-  it('should trigger OnFullScreenChange when native fullscreenchange fires', () => {
-    let firedWith: boolean | null | undefined = null;
-    service.OnFullScreenChange.on((val) => {
-      firedWith = val;
-    });
+  it('follows the native fullscreenchange event in fullScreenEnabled', () => {
+    expect(service.fullScreenEnabled()).toBe(false);
 
     const div = document.createElement('div');
     Object.defineProperty(document, 'fullscreenElement', {
@@ -49,7 +46,7 @@ describe('FullScreenService', () => {
     });
 
     document.dispatchEvent(new Event('fullscreenchange'));
-    expect(firedWith).toBe(true);
+    expect(service.fullScreenEnabled()).toBe(true);
 
     Object.defineProperty(document, 'fullscreenElement', {
       value: null,
@@ -57,7 +54,7 @@ describe('FullScreenService', () => {
       writable: true,
     });
     document.dispatchEvent(new Event('fullscreenchange'));
-    expect(firedWith).toBe(false);
+    expect(service.fullScreenEnabled()).toBe(false);
   });
 });
 

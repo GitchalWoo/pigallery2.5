@@ -3,12 +3,12 @@
 
 
   <div class="photo-container  rounded overflow-hidden"
-    [style.width.px]="size"
-    [style.height.px]="size">
+    [style.width.px]="size()"
+    [style.height.px]="size()">
 
     @if (thumbnail && thumbnail.Available) {
       <div class="photo "
-      [style.background-image]="getSanitizedThUrl()"></div>
+      [style.background-image]="thumbnail.Src | cssUrl"></div>
     }
 
     @if (!thumbnail || !thumbnail.Available) {
@@ -19,8 +19,8 @@
 
   <!--Info box -->
   <div class="info rounded-bottom">
-    {{album.name}} ({{album.cache?.itemCount}})
-    @if (CanUpdate && !album.locked) {
+    {{album().name}} ({{album().cache?.itemCount}})
+    @if (CanUpdate && !album().locked) {
       <ng-icon
         (click)="askDelete($event, deleteConfirm)"
         class="info-button delete float-end"
@@ -28,7 +28,7 @@
       title="Delete" i18n-title></ng-icon>
     }
 
-    @if (album.locked) {
+    @if (album().locked) {
       <ng-icon
         class="info-button float-end"
         name="ionLockClosedOutline"
@@ -44,7 +44,7 @@
     <h5 class="modal-title" i18n>Delete album</h5>
     <button type="button" class="btn-close" (click)="hideModal()" aria-label="Close" i18n-aria-label></button>
   </div>
-  <div class="modal-body" i18n>Delete the album "{{album.name}}"? Only the album is deleted, its photos stay.</div>
+  <div class="modal-body" i18n>Delete the album "{{album().name}}"? Only the album is deleted, its photos stay.</div>
   <div class="modal-footer">
     <button type="button" class="btn btn-secondary" (click)="hideModal()" i18n>Cancel</button>
     <button type="button" class="btn btn-danger" (click)="deleteAlbum()" i18n>Delete</button>

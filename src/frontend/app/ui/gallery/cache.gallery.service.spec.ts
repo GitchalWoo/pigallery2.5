@@ -1,5 +1,5 @@
 import {fakeUser} from '../../../testing/fake-user';
-import {BehaviorSubject} from 'rxjs';
+import {VersionService} from '../../model/version.service';
 import {UserRoles} from '../../../../common/entities/UserDTO';
 import {type PackedContentWrapperWithError} from '../../../../common/entities/ContentWrapper';
 import {ThemeModes} from '../../../../common/config/public/ClientConfig';
@@ -11,10 +11,11 @@ describe('GalleryCacheService media ownership', () => {
   const setup = () => {
     const user = fakeUser();
     const getSharingKey = vi.fn().mockReturnValue(null);
+    const version = new VersionService({} as never);
     const cache = new GalleryCacheService(
-      {version: new BehaviorSubject(null)} as any, {user: user.signal, userChanges: user.changes} as any, {getSharingKey} as any
+      version, {user: user.signal, userChanges: user.changes} as any, {getSharingKey} as any
     );
-    return {cache, user, getSharingKey};
+    return {cache, user, getSharingKey, version};
   };
 
   beforeEach(() => localStorage.clear());
@@ -56,6 +57,38 @@ describe('GalleryCacheService media ownership', () => {
     const oldValue = localStorage.getItem(oldKey!);
     user.next({id: 2, name: 'reader', role: UserRoles.User});
     localStorage.setItem(oldKey!, oldValue!);
+    expect(cache.getDirectory('photos')!.directory).toBeUndefined();
+  });
+
+  it('clears the cached content as soon as a new data version arrives', () => {
+    const {cache, user, version} = setup();
+    user.next(admin);
+    version.onNewVersion('v1');
+    cache.setDirectory(directory);
+    expect(cache.getDirectory('photos')).toEqual(directory);
+
+    version.onNewVersion('v1');
+    expect(cache.getDirectory('photos')).toEqual(directory);
+
+    // synchronously: the response that brought the version is cached right after
+    version.onNewVersion('v2');
+    expect(cache.getDirectory('photos')!.directory).toBeUndefined();
+    expect(localStorage.getItem('VERSION')).toBe('v2');
+  });
+
+  it('clears content cached under an older version when it starts after the version arrived', () => {
+    const first = setup();
+    first.user.next(admin);
+    first.version.onNewVersion('v1');
+    first.cache.setDirectory(directory);
+
+    const user = fakeUser();
+    const version = new VersionService({} as never);
+    version.onNewVersion('v2');
+    const cache = new GalleryCacheService(
+      version, {user: user.signal, userChanges: user.changes} as any, {getSharingKey: () => null} as any
+    );
+    user.next({...admin});
     expect(cache.getDirectory('photos')!.directory).toBeUndefined();
   });
 });

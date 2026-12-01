@@ -1,4 +1,4 @@
-import {Component, ElementRef, Input, type OnChanges, ViewChild, ChangeDetectionStrategy, OnDestroy} from '@angular/core';
+import {Component, effect, ElementRef, input, type OnChanges, untracked, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {type PhotoDTO} from '../../../../../common/entities/PhotoDTO';
 import {type Dimension, type IRenderable} from '../../../model/IRenderable';
 import {GalleryMapLightboxComponent} from './lightbox/lightbox.map.gallery.component';
@@ -7,7 +7,6 @@ import {MAP_TILE_REFERRER_POLICY, MapService} from './map.service';
 import {Config} from '../../../../../common/config/public/Config';
 import {type LatLngLiteral, Map, type MapOptions, Marker, marker, tileLayer, TileLayer} from 'leaflet';
 import {ThemeService} from '../../../model/theme.service';
-import {Subscription} from 'rxjs';
 import {MarkerFactory} from './MarkerFactory';
 import {LeafletModule} from '@bluehalo/ngx-leaflet';
 import {QueryService} from '../../../model/query.service';
@@ -20,12 +19,10 @@ import {Router} from '@angular/router';
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [GalleryMapLightboxComponent, LeafletModule]
 })
-export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
-  @Input() photos!: PhotoDTO[];
-  @Input() gpxFiles!: FileDTO[];
-  @ViewChild(GalleryMapLightboxComponent, {static: false})
-  mapLightbox!: GalleryMapLightboxComponent;
-  @ViewChild('map', {static: false}) mapElement!: ElementRef;
+export class GalleryMapComponent implements OnChanges, IRenderable {
+  readonly photos = input.required<PhotoDTO[]>();
+  readonly gpxFiles = input.required<FileDTO[]>();
+  readonly mapElement = viewChild<ElementRef>('map');
 
   leafletMap!: Map; // set by onMapReady(), before the map shows
   layers!: { light: TileLayer, dark: TileLayer }; // set by initThemeModes(), which the constructor calls
@@ -41,17 +38,12 @@ export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
     center: [0, 0],
   };
   markerLayer: Marker[] = [];
-  darkModeSubscription: Subscription | null = null;
 
   constructor(public mapService: MapService,
               private queryService: QueryService,
               private router: Router,
               private themeService: ThemeService) {
     this.initThemeModes();
-  }
-
-  ngOnDestroy(): void {
-    this.darkModeSubscription?.unsubscribe();
   }
 
   initThemeModes() {
@@ -66,31 +58,37 @@ export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
           referrerPolicy: MAP_TILE_REFERRER_POLICY,
         })
     };
-    if (this.themeService.darkMode.value) {
+    if (this.themeService.darkMode()) {
       this.options.layers = [this.layers.dark];
     } else {
       this.options.layers = [this.layers.light];
     }
     // update map theme on dark theme
-    this.darkModeSubscription = this.themeService.darkMode.subscribe((isDark) => {
-      if (!this.leafletMap) {
+    // effect: swapping the Leaflet layer is an imperative call to a third-party library
+    effect(() => {
+      const isDark = this.themeService.darkMode();
+      untracked(() => this.applyTheme(isDark));
+    });
+  }
+
+  private applyTheme(isDark: boolean): void {
+    if (!this.leafletMap) {
+      return;
+    }
+
+    if (isDark) {
+      if (this.leafletMap.hasLayer(this.layers.dark)) {
         return;
       }
-
-      if (isDark) {
-        if (this.leafletMap.hasLayer(this.layers.dark)) {
-          return;
-        }
-        this.leafletMap.removeLayer(this.layers.light);
-        this.leafletMap.addLayer(this.layers.dark);
-      } else {
-        if (this.leafletMap.hasLayer(this.layers.light)) {
-          return;
-        }
-        this.leafletMap.removeLayer(this.layers.dark);
-        this.leafletMap.addLayer(this.layers.light);
+      this.leafletMap.removeLayer(this.layers.light);
+      this.leafletMap.addLayer(this.layers.dark);
+    } else {
+      if (this.leafletMap.hasLayer(this.layers.light)) {
+        return;
       }
-    });
+      this.leafletMap.removeLayer(this.layers.dark);
+      this.leafletMap.addLayer(this.layers.light);
+    }
   }
 
   onMapReady(map: Map): void {
@@ -111,7 +109,7 @@ export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
   }
 
   ngOnChanges(): void {
-    this.markerLayer = this.photos
+    this.markerLayer = this.photos()
       .filter((p): boolean => {
         const gps = p.metadata?.positionData?.GPSData;
         // 0 is a valid coordinate (the equator, the prime meridian)
@@ -145,16 +143,22 @@ export class GalleryMapComponent implements OnChanges, IRenderable, OnDestroy {
     });
   }
 
-  public getDimension(): Dimension {
-    if (isNaN(this.mapElement?.nativeElement?.parentElement?.offsetParent.offsetTop)) {
+  /**
+   * An arrow function: the map lightbox calls it when it opens or closes, so the page layout is not
+   * measured on every change detection.
+   */
+  public readonly getDimension = (): Dimension => {
+    const element = this.mapElement()?.nativeElement as HTMLElement | undefined;
+    const offsetParent = element?.parentElement?.offsetParent as HTMLElement | null | undefined;
+    if (!element || isNaN(offsetParent?.offsetTop as number)) {
       return {top: 0, left: 0, width: 0, height: 0};
     }
     return {
-      top: this.mapElement.nativeElement?.parentElement?.offsetParent?.offsetTop,
-      left: this.mapElement.nativeElement?.parentElement?.offsetLeft,
-      width: this.mapElement.nativeElement?.offsetWidth,
-      height: this.mapElement.nativeElement?.offsetHeight,
-    } as Dimension;
-  }
+      top: offsetParent!.offsetTop, // checked above
+      left: element.parentElement!.offsetLeft,
+      width: element.offsetWidth,
+      height: element.offsetHeight,
+    };
+  };
 }
 

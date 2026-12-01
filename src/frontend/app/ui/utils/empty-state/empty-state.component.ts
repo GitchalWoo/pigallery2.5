@@ -1,10 +1,10 @@
-import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
+import {ChangeDetectionStrategy, Component, input} from '@angular/core';
 import {NgIconComponent} from '@ng-icons/core';
 
 @Component({
   selector: 'app-empty-state',
   template: `
-    <ng-icon [name]="icon" aria-hidden="true"></ng-icon>
+    <ng-icon [name]="icon()" aria-hidden="true"></ng-icon>
     <div class="state-heading"><ng-content></ng-content></div>
     <div class="state-hint"><ng-content select="[hint]"></ng-content></div>
     <div class="state-action"><ng-content select="[action]"></ng-content></div>
@@ -45,5 +45,5 @@ import {NgIconComponent} from '@ng-icons/core';
   changeDetection: ChangeDetectionStrategy.Eager
 })
 export class EmptyStateComponent {
-  @Input({required: true}) icon!: string;
+  readonly icon = input.required<string>();
 }

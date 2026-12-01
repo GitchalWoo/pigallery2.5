@@ -1,7 +1,6 @@
-import {Component, Input, type OnDestroy, type OnInit, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, input, type OnDestroy, type OnInit, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {BsModalRef, BsModalService} from 'ngx-bootstrap/modal';
 import {RouterLink} from '@angular/router';
-import {DomSanitizer, type SafeStyle} from '@angular/platform-browser';
 import {Thumbnail, ThumbnailManagerService,} from '../../gallery/thumbnailManager.service';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {AlbumsService} from '../albums.service';
@@ -13,6 +12,7 @@ import {Config} from '../../../../../common/config/public/Config';
 import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
 import { IconComponent } from '../../../icon.component';
 import { NgIconComponent } from '@ng-icons/core';
+import {CssUrlPipe} from '../../../pipes/CssUrlPipe';
 
 @Component({
     selector: 'app-album',
@@ -22,12 +22,13 @@ import { NgIconComponent } from '@ng-icons/core';
     imports: [
     RouterLink,
     IconComponent,
-    NgIconComponent
+    NgIconComponent,
+    CssUrlPipe
 ]
 })
 export class AlbumComponent implements OnInit, OnDestroy {
-  @Input() album!: AlbumBaseDTO;
-  @Input() size!: number;
+  readonly album = input.required<AlbumBaseDTO>();
+  readonly size = input.required<number>();
   public readonly svgIcon = Config.Server.svgIcon;
 
   public thumbnail: Thumbnail | null = null;
@@ -35,7 +36,6 @@ export class AlbumComponent implements OnInit, OnDestroy {
 
   constructor(
       private thumbnailService: ThumbnailManagerService,
-      private sanitizer: DomSanitizer,
       private albumService: AlbumsService,
       private modalService: BsModalService,
       public authenticationService: AuthenticationService
@@ -43,11 +43,11 @@ export class AlbumComponent implements OnInit, OnDestroy {
   }
 
   get IsSavedSearch(): boolean {
-    return this.album && !!this.AsSavedSearch.searchQuery;
+    return !!this.AsSavedSearch.searchQuery;
   }
 
   get AsSavedSearch(): SavedSearchDTO {
-    return this.album as SavedSearchDTO;
+    return this.album() as SavedSearchDTO;
   }
 
   get CanUpdate(): boolean {
@@ -63,21 +63,12 @@ export class AlbumComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    if (this.album?.cache?.cover) {
+    const album = this.album();
+    if (album.cache?.cover) {
       this.thumbnail = this.thumbnailService.getThumbnail(
-          new Media(this.album.cache?.cover, this.size, this.size)
+          new Media(album.cache.cover, this.size(), this.size())
       );
     }
-  }
-
-  getSanitizedThUrl(): SafeStyle {
-    return this.sanitizer.bypassSecurityTrustStyle(
-        'url(' +
-        this.thumbnail!.Src!.replace(/\(/g, '%28') // the template calls it for an available thumbnail
-            .replace(/'/g, '%27')
-            .replace(/\)/g, '%29') +
-        ')'
-    );
   }
 
   ngOnDestroy(): void {
@@ -101,7 +92,7 @@ export class AlbumComponent implements OnInit, OnDestroy {
 
   async deleteAlbum(): Promise<void> {
     this.hideModal();
-    await this.albumService.deleteAlbum(this.album).catch(console.error);
+    await this.albumService.deleteAlbum(this.album()).catch(console.error);
   }
 }
 

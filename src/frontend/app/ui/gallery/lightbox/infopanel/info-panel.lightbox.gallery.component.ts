@@ -62,7 +62,7 @@ export class InfoPanelLightboxComponent implements OnInit, OnChanges {
   ) {
     this.mapEnabled = Config.Map.enabled;
     this.searchEnabled = this.authService.canSearch();
-    if (this.themeService.darkMode.value) {
+    if (this.themeService.darkMode()) {
       this.baseLayer = tileLayer(mapService.DarkMapLayer.url, {
         attribution: mapService.ShortAttributions,
         referrerPolicy: MAP_TILE_REFERRER_POLICY,

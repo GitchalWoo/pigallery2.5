@@ -1,4 +1,4 @@
-import {Component, EventEmitter, forwardRef, Input, Output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, forwardRef, input, output, ChangeDetectionStrategy} from '@angular/core';
 import {type SearchQueryDTO, SearchQueryTypes, type TextSearch,} from '../../../../../../common/entities/SearchQueryDTO';
 import { type ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, type Validator, FormsModule } from '@angular/forms';
 import {SearchQueryParserService} from '../search-query-parser.service';
@@ -37,10 +37,10 @@ export class GallerySearchQueryBuilderComponent
     value: '',
   } as TextSearch;
   // not 'search': that is also a native DOM event of the host element
-  @Output() searchSubmit = new EventEmitter<void>();
-  @Input() placeholder = $localize`Search`;
+  readonly searchSubmit = output<void>();
+  readonly placeholder = input($localize`Search`);
   // the label of the Enter key of phone keyboards; only fields where Enter searches set it to 'search'
-  @Input() enterKeyHint: 'search' | undefined;
+  readonly enterKeyHint = input<'search' | undefined>(undefined);
   public rawSearchText = '';
 
   constructor(private searchQueryParserService: SearchQueryParserService) {

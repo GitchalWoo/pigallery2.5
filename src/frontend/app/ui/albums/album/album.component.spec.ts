@@ -63,8 +63,8 @@ describe('AlbumComponent', () => {
 
     fixture = TestBed.createComponent(AlbumComponent);
     component = fixture.componentInstance;
-    component.album = sampleAlbum;
-    component.size = 200;
+    fixture.componentRef.setInput('album', sampleAlbum);
+    fixture.componentRef.setInput('size', 200);
     albumsService = TestBed.inject(AlbumsService) as unknown as MockAlbumsService;
     modalService = TestBed.inject(BsModalService) as unknown as MockBsModalService;
     fixture.detectChanges();

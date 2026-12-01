@@ -1,5 +1,4 @@
 import {Component, input, type OnDestroy, type OnInit, ChangeDetectionStrategy} from '@angular/core';
-import {DomSanitizer, type SafeStyle} from '@angular/platform-browser';
 import {type SubDirectoryDTO} from '../../../../../../common/entities/DirectoryDTO';
 import {RouterLink} from '@angular/router';
 import {Utils} from '../../../../../../common/Utils';
@@ -9,6 +8,7 @@ import {QueryService} from '../../../../model/query.service';
 import {type CoverPhotoDTO} from '../../../../../../common/entities/PhotoDTO';
 
 import { IconComponent } from '../../../../icon.component';
+import {CssUrlPipe} from '../../../../pipes/CssUrlPipe';
 
 @Component({
     selector: 'app-gallery-directory',
@@ -17,7 +17,8 @@ import { IconComponent } from '../../../../icon.component';
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [
     RouterLink,
-    IconComponent
+    IconComponent,
+    CssUrlPipe
 ]
 })
 export class GalleryDirectoryComponent implements OnInit, OnDestroy {
@@ -28,23 +29,12 @@ export class GalleryDirectoryComponent implements OnInit, OnDestroy {
 
   constructor(
       private thumbnailService: ThumbnailManagerService,
-      private sanitizer: DomSanitizer,
       public queryService: QueryService
   ) {
   }
 
   public get SamplePhoto(): CoverPhotoDTO | null | undefined {
     return this.directory().cache?.cover;
-  }
-
-  getSanitizedThUrl(): SafeStyle {
-    return this.sanitizer.bypassSecurityTrustStyle(
-        'url(' +
-        this.thumbnail!.Src!.replace(/\(/g, '%28') // the template calls it for an available thumbnail
-            .replace(/'/g, '%27')
-            .replace(/\)/g, '%29') +
-        ')'
-    );
   }
 
   // TODO: implement scroll

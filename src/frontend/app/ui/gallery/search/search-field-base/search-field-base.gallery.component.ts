@@ -1,7 +1,6 @@
-import {Component, ElementRef, EventEmitter, forwardRef, Input, type OnDestroy, Output, ViewChild, ChangeDetectionStrategy} from '@angular/core';
+import {Component, computed, ElementRef, forwardRef, input, output, signal, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {Router} from '@angular/router';
-import {BehaviorSubject, Subscription} from 'rxjs';
-import {AutoCompleteService, type RenderableAutoCompleteItem,} from '../autocomplete.service';
+import {type AutoCompleteResult, AutoCompleteService, type RenderableAutoCompleteItem,} from '../autocomplete.service';
 import {MetadataSearchQueryTypes, SearchQueryTypes,} from '../../../../../../common/entities/SearchQueryDTO';
 import {Config} from '../../../../../../common/config/public/Config';
 import {type ControlValueAccessor, FormsModule, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, type Validator} from '@angular/forms';
@@ -35,33 +34,35 @@ let nextAutoCompleteListId = 0;
 ]
 })
 export class GallerySearchFieldBaseComponent
-  implements ControlValueAccessor, Validator, OnDestroy {
-  @Input() placeholder = $localize`Search`;
+  implements ControlValueAccessor, Validator {
+  readonly placeholder = input($localize`Search`);
   // the label of the Enter key of phone keyboards; only fields where Enter searches set it to 'search'
-  @Input() enterKeyHint: 'search' | undefined;
+  readonly enterKeyHint = input<'search' | undefined>(undefined);
   // not 'search': that is also a native DOM event of the host element
-  @Output() searchSubmit = new EventEmitter<void>();
+  readonly searchSubmit = output<void>();
 
-  @ViewChild('SearchField', {static: false}) searchField!: ElementRef;
-  @ViewChild('SearchHintField', {static: false}) searchHintField!: ElementRef;
+  readonly searchField = viewChild.required<ElementRef>('SearchField');
+  readonly searchHintField = viewChild.required<ElementRef>('SearchHintField');
 
-  autoCompleteRenders: AutoCompleteRenderItem[] = [];
-  public rawSearchText = '';
-  mouseOverAutoComplete = false;
+  // the suggestions arrive after a request, so the field's state is signals
+  readonly autoCompleteRenders = signal<AutoCompleteRenderItem[]>([]);
+  public readonly rawSearchText = signal('');
+  readonly mouseOverAutoComplete = signal(false);
   readonly SearchQueryTypes: typeof SearchQueryTypes;
   public readonly MetadataSearchQueryTypes: {
     value: string;
     key: SearchQueryTypes;
   }[];
-  public highlightedAutoCompleteItem = -1;
+  public readonly highlightedAutoCompleteItem = signal(-1);
   readonly autoCompleteListId = 'autocomplete-list-' + nextAutoCompleteListId++;
-  inFocus = false;
+  readonly inFocus = signal(false);
   private cache = {
     lastAutocomplete: '',
     lastInstantSearch: '',
   };
-  private autoCompleteItemsSubscription: Subscription | null = null;
-  private autoCompleteItems?: BehaviorSubject<RenderableAutoCompleteItem[]>;
+  private readonly autoCompleteItems = signal<RenderableAutoCompleteItem[]>([]);
+  // only the latest autocomplete request may show its server results
+  private autoCompleteRequest = 0;
 
   constructor(
     private autoCompleteService: AutoCompleteService,
@@ -76,53 +77,36 @@ export class GallerySearchFieldBaseComponent
     );
   }
 
-  get SearchHint(): string {
-    if (!this.rawSearchText) {
+  readonly SearchHint = computed((): string => {
+    const rawSearchText = this.rawSearchText();
+    const autoCompleteItems = this.autoCompleteItems();
+    if (!rawSearchText) {
       return '';
     }
-    if (
-      !this.inFocus ||
-      !this.autoCompleteItems ||
-      !this.autoCompleteItems.value ||
-      this.autoCompleteItems.value.length === 0
-    ) {
-      return this.rawSearchText;
+    if (!this.inFocus() || autoCompleteItems.length === 0) {
+      return rawSearchText;
     }
-    const itemIndex =
-      this.highlightedAutoCompleteItem < 0
-        ? 0
-        : this.highlightedAutoCompleteItem;
+    const highlighted = this.highlightedAutoCompleteItem();
+    const itemIndex = highlighted < 0 ? 0 : highlighted;
     const searchText = this.getAutocompleteToken();
     if (searchText.current === '') {
+      return rawSearchText + autoCompleteItems[itemIndex].queryHint;
+    }
+    if (autoCompleteItems[0].queryHint.startsWith(searchText.current)) {
       return (
-        this.rawSearchText + this.autoCompleteItems.value[itemIndex].queryHint
+        rawSearchText +
+        autoCompleteItems[itemIndex].queryHint.substr(searchText.current.length)
       );
     }
-    if (
-      this.autoCompleteItems.value[0].queryHint.startsWith(searchText.current)
-    ) {
-      return (
-        this.rawSearchText +
-        this.autoCompleteItems.value[itemIndex].queryHint.substr(
-          searchText.current.length
-        )
-      );
-    }
-    return this.rawSearchText;
-  }
-
-  ngOnDestroy(): void {
-    if (this.autoCompleteItemsSubscription) {
-      this.autoCompleteItemsSubscription.unsubscribe();
-      this.autoCompleteItemsSubscription = null;
-    }
-  }
+    return rawSearchText;
+  });
 
   getAutocompleteToken(): { current: string; prev: string } {
-    if (this.rawSearchText.trim().length === 0) {
+    const rawSearchText = this.rawSearchText();
+    if (rawSearchText.trim().length === 0) {
       return {current: '', prev: ''};
     }
-    const tokens = this.rawSearchText.split(' ');
+    const tokens = rawSearchText.split(' ');
     return {
       current: tokens[tokens.length - 1],
       prev: tokens.length > 2 ? tokens[tokens.length - 2] : '',
@@ -141,44 +125,43 @@ export class GallerySearchFieldBaseComponent
   }
 
   public setMouseOverAutoComplete(value: boolean): void {
-    this.mouseOverAutoComplete = value;
+    this.mouseOverAutoComplete.set(value);
   }
 
   onFocus(): void {
-    this.inFocus = true;
+    this.inFocus.set(true);
   }
 
   public onFocusLost(): void {
-    this.inFocus = false;
-    if (this.mouseOverAutoComplete === false) {
-      this.autoCompleteRenders = [];
+    this.inFocus.set(false);
+    if (this.mouseOverAutoComplete() === false) {
+      this.autoCompleteRenders.set([]);
     }
   }
 
   applyHint($event: Event): void {
-    if (($event.target as HTMLInputElement).selectionStart !== this.rawSearchText.length) {
+    if (($event.target as HTMLInputElement).selectionStart !== this.rawSearchText().length) {
       return;
     }
     // if no item selected, apply hint
-    if (this.highlightedAutoCompleteItem < 0) {
-      this.rawSearchText = this.SearchHint;
+    if (this.highlightedAutoCompleteItem() < 0) {
+      this.rawSearchText.set(this.SearchHint());
       this.onChange();
       return;
     }
 
     // force apply selected autocomplete item
     this.applyAutoComplete(
-      this.autoCompleteRenders[this.highlightedAutoCompleteItem]
+      this.autoCompleteRenders()[this.highlightedAutoCompleteItem()]
     );
   }
 
   applyAutoComplete(item: AutoCompleteRenderItem): void {
     const token = this.getAutocompleteToken();
-    this.rawSearchText =
-      this.rawSearchText.substr(
-        0,
-        this.rawSearchText.length - token.current.length
-      ) + item.queryHint;
+    const rawSearchText = this.rawSearchText();
+    this.rawSearchText.set(
+      rawSearchText.substr(0, rawSearchText.length - token.current.length) + item.queryHint
+    );
     this.onChange();
     this.emptyAutoComplete();
   }
@@ -192,36 +175,33 @@ export class GallerySearchFieldBaseComponent
   }
 
   setMouseOverAutoCompleteItem(i: number): void {
-    this.highlightedAutoCompleteItem = i;
+    this.highlightedAutoCompleteItem.set(i);
   }
 
   selectAutocompleteUp(): void {
-    if (this.highlightedAutoCompleteItem > 0) {
-      this.highlightedAutoCompleteItem--;
+    if (this.highlightedAutoCompleteItem() > 0) {
+      this.highlightedAutoCompleteItem.update((i) => i - 1);
     }
   }
 
   selectAutocompleteDown(): void {
-    if (
-      this.autoCompleteItems &&
-      this.highlightedAutoCompleteItem < this.autoCompleteItems.value.length - 1
-    ) {
-      this.highlightedAutoCompleteItem++;
+    if (this.highlightedAutoCompleteItem() < this.autoCompleteItems().length - 1) {
+      this.highlightedAutoCompleteItem.update((i) => i + 1);
     }
   }
 
   OnEnter(): boolean {
     // no autocomplete shown, just search whatever is there.
     if (
-      this.autoCompleteRenders.length === 0 ||
-      this.highlightedAutoCompleteItem === -1
+      this.autoCompleteRenders().length === 0 ||
+      this.highlightedAutoCompleteItem() === -1
     ) {
       this.searchSubmit.emit();
       return false;
     }
     // search selected autocomplete
     this.searchAutoComplete(
-      this.autoCompleteRenders[this.highlightedAutoCompleteItem]
+      this.autoCompleteRenders()[this.highlightedAutoCompleteItem()]
     );
     return false;
   }
@@ -231,7 +211,8 @@ export class GallerySearchFieldBaseComponent
   }
 
   public writeValue(obj: string): void {
-    this.rawSearchText = obj;
+    // forms write null when they reset
+    this.rawSearchText.set(obj ?? '');
   }
 
   registerOnChange(fn: (_: unknown) => void): void {
@@ -243,7 +224,7 @@ export class GallerySearchFieldBaseComponent
   }
 
   public onChange(): void {
-    this.propagateChange(this.rawSearchText);
+    this.propagateChange(this.rawSearchText());
   }
 
   // the field has no constraints, so it is always valid
@@ -252,14 +233,14 @@ export class GallerySearchFieldBaseComponent
   }
 
   Scrolled(): void {
-    this.searchHintField.nativeElement.scrollLeft =
-      this.searchField.nativeElement.scrollLeft;
+    this.searchHintField().nativeElement.scrollLeft =
+      this.searchField().nativeElement.scrollLeft;
   }
 
   private emptyAutoComplete(): void {
-    this.mouseOverAutoComplete = false;
-    this.highlightedAutoCompleteItem = -1;
-    this.autoCompleteRenders = [];
+    this.mouseOverAutoComplete.set(false);
+    this.highlightedAutoCompleteItem.set(-1);
+    this.autoCompleteRenders.set([]);
   }
 
   private async autocomplete(searchText: {
@@ -270,27 +251,37 @@ export class GallerySearchFieldBaseComponent
       return;
     }
 
-    if (this.rawSearchText.trim().length > 0) {
+    if (this.rawSearchText().trim().length > 0) {
       // are we searching for anything?
+      // a new request drops the server results of the previous one
+      const request = ++this.autoCompleteRequest;
+      let result: AutoCompleteResult;
       try {
-        if (this.autoCompleteItemsSubscription) {
-          this.autoCompleteItemsSubscription.unsubscribe();
-          this.autoCompleteItemsSubscription = null;
-        }
-        const autoCompleteItems = this.autoCompleteService.autoComplete(searchText);
-        this.autoCompleteItems = autoCompleteItems;
-        this.autoCompleteItemsSubscription = autoCompleteItems.subscribe(
-          (): void => {
-            this.showSuggestions(
-              autoCompleteItems.value,
-              searchText.current
-            );
-          }
-        );
+        result = this.autoCompleteService.autoComplete(searchText);
       } catch (error) {
         console.error(error);
+        return;
       }
+      this.autoCompleteItems.set(result.items);
+      this.showSuggestions(result.items, searchText.current);
+      if (!result.more) {
+        return;
+      }
+      let items: RenderableAutoCompleteItem[] | null;
+      try {
+        items = await result.more;
+      } catch (error) {
+        // the keywords and cached results stay
+        console.error(error);
+        return;
+      }
+      if (items === null || request !== this.autoCompleteRequest) {
+        return;
+      }
+      this.autoCompleteItems.set(items);
+      this.showSuggestions(items, searchText.current);
     } else {
+      this.autoCompleteRequest++;
       this.emptyAutoComplete();
     }
   }
@@ -300,16 +291,15 @@ export class GallerySearchFieldBaseComponent
     searchText: string
   ): void {
     this.emptyAutoComplete();
-    suggestions.forEach((item: RenderableAutoCompleteItem): void => {
-      const renderItem = new AutoCompleteRenderItem(
+    const prefixLess = this.autoCompleteService.getPrefixLessSearchText(searchText);
+    this.autoCompleteRenders.set(suggestions.map((item: RenderableAutoCompleteItem) =>
+      new AutoCompleteRenderItem(
         item.value,
-        this.autoCompleteService.getPrefixLessSearchText(searchText),
+        prefixLess,
         item.type,
         item.queryHint,
         item.notSearchable
-      );
-      this.autoCompleteRenders.push(renderItem);
-    });
+      )));
   }
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function -- a no-op until Angular registers its form callback

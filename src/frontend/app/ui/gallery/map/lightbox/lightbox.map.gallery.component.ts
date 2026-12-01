@@ -1,4 +1,4 @@
-import {Component, ElementRef, HostListener, Input, type OnChanges, type OnDestroy, type SimpleChanges, ViewChild, ChangeDetectionStrategy, OnInit} from '@angular/core';
+import {Component, effect, ElementRef, HostListener, input, type OnChanges, type OnDestroy, type SimpleChanges, signal, untracked, viewChild, ChangeDetectionStrategy, OnInit} from '@angular/core';
 import {type PhotoDTO} from '../../../../../../common/entities/PhotoDTO';
 import {type Dimension} from '../../../../model/IRenderable';
 import {FullScreenService} from '../../fullscreen.service';
@@ -58,25 +58,27 @@ import {QueryService} from '../../../../model/query.service';
 ]
 })
 export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit {
-  @Input() photos!: PhotoDTO[];
-  @Input() gpxFiles!: FileDTO[];
-  @Input() parentDimension!: Dimension;
-  public lightboxDimension: Dimension = {
+  readonly photos = input.required<PhotoDTO[]>();
+  readonly gpxFiles = input.required<FileDTO[]>();
+  /** Read only when the lightbox opens or closes, so the parent is not measured on every change detection. */
+  readonly getParentDimension = input.required<() => Dimension>();
+  // the view state changes after timers and route changes, so it is signals
+  public readonly lightboxDimension = signal<Dimension>({
     top: 0,
     left: 0,
     width: 0,
     height: 0,
-  } as Dimension;
-  public mapDimension: Dimension = {
+  });
+  public readonly mapDimension = signal<Dimension>({
     top: 0,
     left: 0,
     width: 0,
     height: 0,
-  } as Dimension;
-  public visible = false;
-  public controllersVisible = false;
-  public opacity = 1.0;
-  @ViewChild('root', {static: true}) elementRef!: ElementRef;
+  });
+  public readonly visible = signal(false);
+  public readonly controllersVisible = signal(false);
+  public readonly opacity = signal(1.0);
+  readonly elementRef = viewChild.required<ElementRef>('root');
   public mapOptions: MapOptions = {
     zoom: 2,
     // setting max zoom is needed to MarkerCluster https://github.com/Leaflet/Leaflet.markercluster/issues/611
@@ -87,7 +89,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   defLayer!: TileLayer;
   darkLayer!: TileLayer;
   mapLayerControl: Control.Layers;
-  private subscription: { darkMode: Subscription | null, route: Subscription | null } = {darkMode: null, route: null};
+  private routeSubscription: Subscription | null = null;
   private smallIconSize = new Point(
     Config.Media.Photo.iconSize * 0.75,
     Config.Media.Photo.iconSize * 0.75
@@ -172,7 +174,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     if (!this.defLayer || !this.darkLayer) {
       throw new Error('Cant find default or dark layer');
     }
-    layers.push(this.themeService.darkMode.value ? this.darkLayer : this.defLayer);
+    layers.push(this.themeService.darkMode() ? this.darkLayer : this.defLayer);
 
     this.mapLayerControl = control.layers(
       this.mapLayersControlOption.baseLayers,
@@ -180,6 +182,12 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       {position: 'bottomright'}
     );
 
+    // update map theme on dark theme
+    // effect: swapping the Leaflet layer is an imperative call to a third-party library
+    effect(() => {
+      this.themeService.darkMode();
+      untracked(this.selectBaseLayer);
+    });
   }
 
   private static getScreenWidth(): number {
@@ -188,6 +196,15 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
 
   private static getScreenHeight(): number {
     return window.innerHeight;
+  }
+
+  private static getScreenDimension(): Dimension {
+    return {
+      top: 0,
+      left: 0,
+      width: GalleryMapLightboxComponent.getScreenWidth(),
+      height: GalleryMapLightboxComponent.getScreenHeight(),
+    };
   }
 
   setUpPathLayers() {
@@ -233,7 +250,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   }
 
   ngOnInit(): void {
-    this.subscription.route = this.route.queryParams.subscribe(
+    this.routeSubscription = this.route.queryParams.subscribe(
       (params: Params) => {
         if (params[QueryParams.gallery.map.show]) {
           this.show().catch(console.error);
@@ -242,18 +259,14 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
         }
       }
     );
-
-    // update map theme on dark theme
-    this.subscription.darkMode = this.themeService.darkMode.subscribe(this.selectBaseLayer);
   }
 
   ngOnDestroy(): void {
-    this.subscription.darkMode?.unsubscribe();
-    this.subscription.route?.unsubscribe();
+    this.routeSubscription?.unsubscribe();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (this.visible === false) {
+    if (this.visible() === false) {
       return;
     }
     if (changes['photos'] || changes['gpxFiles']) {
@@ -264,18 +277,8 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
 
   @HostListener('window:resize')
   async onResize(): Promise<void> {
-    this.lightboxDimension = {
-      top: 0,
-      left: 0,
-      width: GalleryMapLightboxComponent.getScreenWidth(),
-      height: GalleryMapLightboxComponent.getScreenHeight(),
-    } as Dimension;
-    this.mapDimension = {
-      top: 0,
-      left: 0,
-      width: GalleryMapLightboxComponent.getScreenWidth(),
-      height: GalleryMapLightboxComponent.getScreenHeight(),
-    } as Dimension;
+    this.lightboxDimension.set(GalleryMapLightboxComponent.getScreenDimension());
+    this.mapDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     await Utils.wait(0);
     this.leafletMap.invalidateSize();
   }
@@ -291,7 +294,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       this.leafletMap.addLayer(this.mapLayersControlOption.overlays.Photos);
     }
     this.thumbnailsOnLoad = [];
-    this.photos
+    this.photos()
       .filter((p): boolean => {
         return !!(
           p.metadata &&
@@ -401,7 +404,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
           });
         }
       });
-    if (this.gpxFiles) {
+    if (this.gpxFiles()) {
       this.loadGPXFiles().catch(console.error);
     }
   }
@@ -438,7 +441,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
 
   @HostListener('window:keydown', ['$event'])
   onKeyPress(event: KeyboardEvent): void {
-    if (this.visible !== true) {
+    if (this.visible() !== true) {
       return;
     }
     switch (event.key) {
@@ -447,7 +450,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
         if (this.fullScreenService.isFullScreenEnabled()) {
           this.fullScreenService.exitFullScreen();
         } else {
-          this.fullScreenService.showFullScreen(this.elementRef.nativeElement);
+          this.fullScreenService.showFullScreen(this.elementRef().nativeElement);
         }
         break;
       case 'Escape':
@@ -497,44 +500,35 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   }
 
   private async show(): Promise<void> {
-    if (this.visible === true) {
+    if (this.visible() === true) {
       return;
     }
     this.clearMap();
-    this.visible = true;
-    this.opacity = 1.0;
-    this.lightboxDimension = Utils.clone(this.parentDimension);
-    this.lightboxDimension.top -= PageHelper.ScrollY;
-    this.mapDimension = {
-      top: 0,
-      left: 0,
-      width: GalleryMapLightboxComponent.getScreenWidth(),
-      height: GalleryMapLightboxComponent.getScreenHeight(),
-    } as Dimension;
+    this.visible.set(true);
+    this.opacity.set(1.0);
+    const from = Utils.clone(this.getParentDimension()());
+    from.top -= PageHelper.ScrollY;
+    this.lightboxDimension.set(from);
+    this.mapDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     this.showImages();
     //  this.centerMap();
     PageHelper.hideScrollY('map-lightbox');
     await Utils.wait(0);
-    this.lightboxDimension = {
-      top: 0,
-      left: 0,
-      width: GalleryMapLightboxComponent.getScreenWidth(),
-      height: GalleryMapLightboxComponent.getScreenHeight(),
-    } as Dimension;
+    this.lightboxDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     await Utils.wait(350);
     this.leafletMap.invalidateSize();
     this.centerMap();
-    this.controllersVisible = true;
+    this.controllersVisible.set(true);
   }
 
   private hide(): void {
-    if (this.visible === false) {
+    if (this.visible() === false) {
       this.clearMap();
       return;
     }
     this.fullScreenService.exitFullScreen();
-    this.controllersVisible = false;
-    const to = this.parentDimension;
+    this.controllersVisible.set(false);
+    const to = this.getParentDimension()();
 
     // if target image out of screen -> scroll to there
     if (
@@ -545,12 +539,11 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       PageHelper.ScrollY = to?.top;
     }
 
-    this.lightboxDimension = this.parentDimension;
-    this.lightboxDimension.top -= PageHelper.ScrollY;
+    this.lightboxDimension.set({...to, top: to.top - PageHelper.ScrollY});
     PageHelper.showScrollY('map-lightbox');
-    this.opacity = 0.0;
+    this.opacity.set(0.0);
     setTimeout((): void => {
-      this.visible = false;
+      this.visible.set(false);
       this.clearMap();
       this.leafletMap.setZoom(2);
     }, 500);
@@ -560,11 +553,11 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     if (!this.leafletMap) {
       return;
     }
-    if (this.leafletMap.hasLayer(this.defLayer) && this.themeService.darkMode.value) {
+    if (this.leafletMap.hasLayer(this.defLayer) && this.themeService.darkMode()) {
       this.leafletMap.removeLayer(this.defLayer);
       this.leafletMap.addLayer(this.darkLayer);
     }
-    if (this.leafletMap.hasLayer(this.darkLayer) && !this.themeService.darkMode.value) {
+    if (this.leafletMap.hasLayer(this.darkLayer) && !this.themeService.darkMode()) {
       this.leafletMap.removeLayer(this.darkLayer);
       this.leafletMap.addLayer(this.defLayer);
     }
@@ -667,7 +660,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
 
   private async loadGPXFiles(): Promise<void> {
     this.clearPath();
-    if (this.gpxFiles.length === 0) {
+    if (this.gpxFiles().length === 0) {
       this.pathLayersConfigOrdered.forEach(p => {
         // remove from controls
         this.mapLayerControl.removeLayer(p.layer);
@@ -766,7 +759,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       });
     };
 
-    await Promise.all(this.gpxFiles.map(f => loadAFile(f)));
+    await Promise.all(this.gpxFiles().map(f => loadAFile(f)));
 
     // Add layer to the map
     this.pathLayersConfigOrdered.filter(pl => pl.layer.getLayers().length > 0).forEach((pl) => {
@@ -782,7 +775,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       }
     });
     // center map on paths if no photos to center map on
-    if (!this.photos?.length) {
+    if (!this.photos()?.length) {
       this.centerMap();
     }
   }

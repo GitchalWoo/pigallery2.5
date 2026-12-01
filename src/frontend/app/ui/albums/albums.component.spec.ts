@@ -1,3 +1,4 @@
+import {TestBed} from '@angular/core/testing';
 import {AlbumsComponent} from './albums.component';
 import {AlbumsService} from './albums.service';
 import {SearchQueryParserService} from '../gallery/search/search-query-parser.service';
@@ -8,10 +9,11 @@ describe('AlbumsComponent - IsSearchQueryEmpty', () => {
 
   beforeEach(() => {
     const albumsService = {getAlbums: () => Promise.resolve()} as unknown as AlbumsService;
-    component = new AlbumsComponent(
+    // its signal queries need an injection context
+    component = TestBed.runInInjectionContext(() => new AlbumsComponent(
       albumsService, null!, null!, null!, null!, null!, null!,
       new SearchQueryParserService()
-    );
+    ));
   });
 
   const withQuery = (q: SearchQueryDTO): boolean => {

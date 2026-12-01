@@ -1,5 +1,6 @@
 import {CUSTOM_ELEMENTS_SCHEMA, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
+import {provideRouter} from '@angular/router';
 import {provideIcons} from '@ng-icons/core';
 import {ionAddOutline, ionAlbumsOutline, ionPeopleOutline, ionWarningOutline} from '@ng-icons/ionicons';
 import {BsModalService} from 'ngx-bootstrap/modal';
@@ -13,6 +14,7 @@ import {AlbumsComponent} from './albums/albums.component';
 import {AlbumsService} from './albums/albums.service';
 import {FacesComponent} from './faces/faces.component';
 import {DuplicateComponent} from './duplicates/duplicates.component';
+import {DuplicatesPhotoComponent} from './duplicates/photo/photo.duplicates.component';
 import {FacesNavigatorComponent} from './faces/navigator/navigator.faces.component';
 import {FrameComponent} from './frame/frame.component';
 import {SearchQueryParserService} from './gallery/search/search-query-parser.service';
@@ -36,7 +38,8 @@ describe('Collection page states', () => {
         }},
         {provide: ShareService, useValue: {wait: () => Promise.resolve()}},
         {provide: NavigationService, useValue: {}},
-        {provide: QueryService, useValue: {}},
+        {provide: QueryService, useValue: {getParams: () => ({})}},
+        provideRouter([]),
         {provide: PiTitleService, useValue: {setTitle: vi.fn()}},
       ],
     });
@@ -49,7 +52,7 @@ describe('Collection page states', () => {
       add: {schemas: [CUSTOM_ELEMENTS_SCHEMA]},
     });
     TestBed.overrideComponent(DuplicateComponent, {
-      remove: {imports: [FrameComponent]},
+      remove: {imports: [FrameComponent, DuplicatesPhotoComponent]},
       add: {schemas: [CUSTOM_ELEMENTS_SCHEMA]},
     });
   });
@@ -70,7 +73,7 @@ describe('Collection page states', () => {
     expect(view.querySelector('app-spinner')).toBeNull();
     expect(view.querySelector('app-empty-state')!.textContent).toContain('No albums to show.');
     expect(view.querySelector('.album-tiles button.add-saved-search')).not.toBeNull();
-    fixture.componentInstance.size = 0;
+    fixture.componentInstance.size.set(0);
     fixture.detectChanges();
     expect(view.querySelector('.add-saved-search')).toBeNull();
   });
@@ -109,10 +112,16 @@ describe('Collection page states', () => {
   });
 
   it('renders both counts in the duplicates summary', async () => {
-    getJson.mockResolvedValueOnce([]);
+    const media = (name: string) => ({
+      name, directory: {path: '', name: 'trip'}, metadata: {fileSize: 1, creationDate: 0},
+    });
+    // 2 pairs of 5 photos: the count is computed from the loaded duplicates
+    getJson.mockResolvedValueOnce([
+      {media: [media('a.jpg'), media('b.jpg'), media('c.jpg')]},
+      {media: [media('d.jpg'), media('e.jpg')]},
+    ]);
     const fixture = TestBed.createComponent(DuplicateComponent);
     await fixture.whenStable();
-    fixture.componentInstance.duplicateCount = {pairs: 2, photos: 5};
     fixture.detectChanges();
     const summary = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
     expect(summary!.textContent).toContain('Listing 2 duplicates (5 photos).');
