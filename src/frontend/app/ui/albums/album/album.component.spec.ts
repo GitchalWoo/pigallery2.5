@@ -24,7 +24,7 @@ class MockAlbumsService {
 }
 
 class MockAuthenticationService {
-  user = signal({role: UserRoles.Admin});
+  readonly user = signal({role: UserRoles.Admin});
 }
 
 class MockBsModalService {

@@ -8,7 +8,7 @@ import {GridMedia} from '../../grid/GridMedia';
 import {PhotoDTO} from '../../../../../../common/entities/PhotoDTO';
 
 class MockLightboxService {
-  loopVideos = signal(false);
+  readonly loopVideos = signal(false);
 }
 
 function makeGridMedia(overrides: Partial<PhotoDTO> = {}): GridMedia {

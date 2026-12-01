@@ -1,9 +1,10 @@
 # Implement zoneless
 
-Status: **approved 2026-11-28** as [Fork-Packs](Fork-Packs.md) S4a (phases 0–5)
-and S4b (phase 6), because upstream has been zoneless since #1272 (`d2a4b3b8`);
-use upstream's signal commits (E1–E8) as the reference. Recorded 2026-10-09; the
-application is not zoneless yet.
+Status: **done 2026-12-01**. Approved 2026-11-28 as [Fork-Packs](Fork-Packs.md) S4a
+(phases 0–5) and S4b (phase 6), because upstream has been zoneless since #1272
+(`d2a4b3b8`), with upstream's signal commits (E1–E8) as the reference. Recorded
+2026-10-09. The application runs without Zone.js since S4b; the sections below are the
+plan as it was followed, kept as the inventory of what was checked.
 It is the component-level plan for F7 in [Techdebt.md](Techdebt.md), following
 the earlier evaluation recorded there and in [UPGRADE_PLAN.md](UPGRADE_PLAN.md).
 
@@ -76,6 +77,26 @@ media component's loading state and the info panel are signals, the slideshow ti
 zoneless tests of the controls (dimming, a tap from the gesture timer, slideshow pause and zoom) and the
 media (decode, error badge). Still open for S4b: the video element's play and volume state are read
 from the element, with its events as the notification, and need a browser check without Zone.js.
+
+S4b does phase 6. `provideZoneChangeDetection()` and `zone.js` are gone, with
+`provideBrowserGlobalErrorListeners()` in their place; without the zone polyfill the unit-test builder
+runs every spec zoneless. An audit of every timer, frame, subscription, native callback and route
+subscriber in the components and services found three places that only Zone.js rendered, all fixed with
+signals and zoneless specs: the settings SVG icon import (a `FileReader` callback; the icon dialog is an
+ngx-bootstrap root view, which `markForCheck()` of the settings entry does not reach), the search box on
+Back and Forward (a route change without an event), and the share dialog (it updated only through
+incidental notifications). The full Cypress suite found two more: the Timeline page stayed empty (its
+template reads the store's plain state; it now marks itself for check on each store change), and an
+ngx-leaflet resize timer that throws after its map is destroyed, an error Zone.js used to swallow. The review of the PR
+found that the map lightbox's own close timer did the same, and that a late 401 of a request sent before the
+login could send a signed-in user back to the login page (`SessionEpoch` now marks such errors stale). Two findings shaped that audit: a zoneless tick is always targeted, so a
+signal refreshes only the views that read it, while `markForCheck()` or a template event refreshes the
+marked view's ancestors and their `Eager` descendants; and a navigation does not notify Angular by
+itself (the router's pending task does not schedule a render), so state a Back/Forward navigation
+changes must be a signal. The settings forms' in-place edits and `ControlValueAccessor` writes needed no
+change: `NgModel` marks its view after a programmatic write. Two specs that waited the zone way were
+adapted (`whenStable()` no longer waits for a mocked request's promise steps). The browser gates are the
+full Cypress suite, recorded in the S4b PR.
 
 | Phase | Scope | Exit requirement |
 | --- | --- | --- |
@@ -204,7 +225,7 @@ click-driven changes so a template event cannot accidentally supply the missing
 notification. Reuse nearby specs and helpers rather than creating a parallel
 test hierarchy.
 
-Use Node 24 for checks as required by [AGENTS.md](../../AGENTS.md):
+Use Node 26 for checks as required by [AGENTS.md](../../AGENTS.md):
 
 ```bash
 source ~/.nvm/nvm.sh && nvm use >/dev/null

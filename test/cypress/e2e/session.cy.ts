@@ -40,6 +40,26 @@ describe('Session', () => {
     cy.location('pathname').should('eq', '/albums');
   });
 
+  // S4b review: a request of the anonymous login page that answers after the login must not end the new session
+  it('stays signed in when the login page\'s session check answers late', () => {
+    cy.intercept({method: 'GET', url: '/pgapi/user/me', times: 1}, (req) => {
+      req.on('response', (res) => {
+        res.setDelay(4000);
+      });
+    }).as('lateSessionCheck');
+    cy.visit('/');
+    cy.location('pathname').should('eq', '/login');
+    loginWith('admin', 'admin');
+    cy.location('pathname').should('eq', '/gallery/');
+    cy.get('app-gallery-grid-photo').should('exist');
+    cy.wait('@lateSessionCheck').its('response.statusCode').should('eq', 401);
+    // give the late 401 time to act
+    cy.wait(1000);
+    cy.location('pathname').should('eq', '/gallery/');
+    cy.get('#username').should('not.exist');
+    cy.request('/pgapi/user/me').its('status').should('eq', 200);
+  });
+
   it('does not follow a return url to another site', () => {
     cy.visit('/login?returnUrl=%2F%2Fevil.example%2Fx');
     loginWith('admin', 'admin');

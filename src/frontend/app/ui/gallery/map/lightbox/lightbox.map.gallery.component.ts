@@ -39,6 +39,7 @@ import {Subscription} from 'rxjs';
 import {MarkerFactory} from '../MarkerFactory';
 import {ionImageOutline, ionSpeedometerOutline, ionTimeOutline, ionTrailSignOutline, ionWarningOutline} from '@ng-icons/ionicons';
 import {LeafletControlLayersConfig, LeafletModule} from '@bluehalo/ngx-leaflet';
+import {LeafletResizeGuardDirective} from '../leaflet-resize-guard.directive';
 
 import {NgIconComponent} from '@ng-icons/core';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
@@ -53,7 +54,7 @@ import {QueryService} from '../../../../model/query.service';
   templateUrl: './lightbox.map.gallery.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
-    LeafletModule,
+    LeafletModule, LeafletResizeGuardDirective,
     NgIconComponent
 ]
 })
@@ -145,6 +146,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   }[] = [];
   private thumbnailsOnLoad: ThumbnailBase[] = [];
   private leafletMap!: Map; // set by onMapReady(), before the map shows
+  // the delayed end of the close animation; the map may be gone before it runs (the page was left)
+  private hideTimer: number | null = null;
+  private destroyed = false;
   private longPathSEPairs: Record<string, number> = {}; // stores how often a long distance path pair comes up
 
   constructor(
@@ -262,7 +266,12 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.routeSubscription?.unsubscribe();
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -280,7 +289,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     this.lightboxDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     this.mapDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     await Utils.wait(0);
-    this.leafletMap.invalidateSize();
+    if (!this.destroyed) {
+      this.leafletMap.invalidateSize();
+    }
   }
 
   showImages(): void {
@@ -516,6 +527,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     await Utils.wait(0);
     this.lightboxDimension.set(GalleryMapLightboxComponent.getScreenDimension());
     await Utils.wait(350);
+    if (this.destroyed) {
+      return;
+    }
     this.leafletMap.invalidateSize();
     this.centerMap();
     this.controllersVisible.set(true);
@@ -542,10 +556,15 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     this.lightboxDimension.set({...to, top: to.top - PageHelper.ScrollY});
     PageHelper.showScrollY('map-lightbox');
     this.opacity.set(0.0);
-    setTimeout((): void => {
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+    }
+    this.hideTimer = window.setTimeout((): void => {
+      this.hideTimer = null;
       this.visible.set(false);
       this.clearMap();
-      this.leafletMap.setZoom(2);
+      // the map is hidden: an animated zoom would only start a transition that can outlive the map
+      this.leafletMap.setZoom(2, {animate: false});
     }, 500);
   }
 
@@ -579,7 +598,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     if (!bounds) {
       return;
     }
-    this.leafletMap.fitBounds(bounds);
+    // no zoom animation: Leaflet 1.9.4's remove() does not stop it, so leaving the page while it runs threw in its
+    // transition end on the removed map; the lightbox's own opening animation covers this step anyway
+    this.leafletMap.fitBounds(bounds, {animate: false});
   }
 
   private addArchForLongDistancePaths(path: LatLngLiteral[]) {

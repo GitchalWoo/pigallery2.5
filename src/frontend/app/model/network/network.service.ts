@@ -10,17 +10,19 @@ import {lastValueFrom, Observable, tap} from 'rxjs';
 
 import {CookieNames} from '../../../../common/CookieNames';
 import {CookieHelper} from '../cookie.helper';
+import {SessionEpoch} from './session-epoch';
 import {HttpHeaders} from '@angular/common/http';
 
 @Injectable()
 export class NetworkService {
   readonly apiBaseUrl = Config.Server.getApiUrl();
-  private globalErrorHandlers: ((error: ErrorDTO) => boolean)[] = [];
+  private globalErrorHandlers: ((error: ErrorDTO, stale: boolean) => boolean)[] = [];
 
   constructor(
     private http: HttpClient,
     private loadingBarService: LoadingBarService,
-    private versionService: VersionService
+    private versionService: VersionService,
+    private sessionEpoch: SessionEpoch
   ) {
   }
 
@@ -51,6 +53,7 @@ export class NetworkService {
 
   public getXML(url: string): Promise<Document> {
     this.loadingBarService.start();
+    const sentIn = this.sessionEpoch.current;
 
     const process = (res: string): Document => {
       this.loadingBarService.complete();
@@ -60,7 +63,7 @@ export class NetworkService {
 
     const err = <T>(error: T) => {
       this.loadingBarService.complete();
-      return this.handleError(error);
+      return this.handleError(error, sentIn);
     };
 
     return lastValueFrom(this.http
@@ -71,6 +74,7 @@ export class NetworkService {
 
   public getText(url: string): Promise<string> {
     this.loadingBarService.start();
+    const sentIn = this.sessionEpoch.current;
 
     const process = (res: string): string => {
       this.loadingBarService.complete();
@@ -79,7 +83,7 @@ export class NetworkService {
 
     const err = <T>(error: T) => {
       this.loadingBarService.complete();
-      return this.handleError(error);
+      return this.handleError(error, sentIn);
     };
 
     return lastValueFrom(this.http
@@ -130,7 +134,8 @@ export class NetworkService {
     return this.callJson('delete', url);
   }
 
-  addGlobalErrorHandler(fn: (error: ErrorDTO) => boolean): void {
+  /** `stale`: the request was sent in an earlier session (SessionEpoch), so its error says nothing about the current one. */
+  addGlobalErrorHandler(fn: (error: ErrorDTO, stale: boolean) => boolean): void {
     this.globalErrorHandlers.push(fn);
   }
 
@@ -142,6 +147,7 @@ export class NetworkService {
     const body = data;
 
     this.loadingBarService.start();
+    const sentIn = this.sessionEpoch.current;
 
     const process = (res: HttpResponse<Message<T>>): T => {
       this.loadingBarService.complete();
@@ -169,7 +175,7 @@ export class NetworkService {
 
     const err = <T>(error: T) => {
       this.loadingBarService.complete();
-      return this.handleError(error);
+      return this.handleError(error, sentIn);
     };
 
     switch (method) {
@@ -213,11 +219,12 @@ export class NetworkService {
    * @param error
    * @private
    */
-  private handleError<T>(error: T): Promise<T> {
+  private handleError<T>(error: T, sentIn: number): Promise<T> {
     if (typeof (error as ErrorDTO).code !== 'undefined') {
+      const stale = this.sessionEpoch.isStale(sentIn);
       // being handled somewhere else (e.g.: not authenticated in the authentication service)
       for (const item of this.globalErrorHandlers) {
-        if (item(error as ErrorDTO) === true) {
+        if (item(error as ErrorDTO, stale) === true) {
           // handled: the request resolves with undefined
           return Promise.resolve(undefined as T);
         }

@@ -13,7 +13,7 @@
     @for (type of gridSizes; track type.key) {
       <button type="button" class="dropdown-item sorting-grouping-item ps-3 pe-3" role="menuitem"
         [class.active]="size() === type.key"
-        (click)="sizeChange.emit(type.key)">
+        (click)="size.set(type.key)">
         <span class="me-2 d-inline-block">
           <app-grid-size-icon [method]="type.key"></app-grid-size-icon>
         </span>

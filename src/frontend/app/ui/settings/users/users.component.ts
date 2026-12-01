@@ -1,4 +1,4 @@
-import {Component, type OnInit, signal, viewChild, ChangeDetectionStrategy} from '@angular/core';
+import {ChangeDetectorRef, Component, type OnInit, signal, viewChild, ChangeDetectionStrategy} from '@angular/core';
 import {ModalDirective} from 'ngx-bootstrap/modal';
 import {type UserDTO, UserRoles} from '../../../../../common/entities/UserDTO';
 import {AuthenticationService} from '../../../model/network/authentication.service';
@@ -61,7 +61,8 @@ export class UsersComponent implements OnInit {
     private userSettings: UsersSettingsService,
     private notification: NotificationService,
     private navigation: NavigationService,
-    private router: Router
+    private router: Router,
+    private changeDetector: ChangeDetectorRef
   ) {
   }
 
@@ -186,6 +187,8 @@ export class UsersComponent implements OnInit {
     } as UserSettingsDTO;
     this.newPassword = '';
     this.confirmNewPassword = '';
+    // set after a request: the dialog in this view shows them only once Angular is told
+    this.changeDetector.markForCheck();
     this.editModal().show();
   }
 

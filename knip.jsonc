@@ -6,9 +6,7 @@
     "scripts/**/*.mjs",
     "extension/index.ts",
     "benchmark/index.ts",
-    "test/**/*.{ts,js,cjs}",
-    // listed in tsconfig.app/spec.json: its `@angular/localize/init` import types `$localize`
-    "src/frontend/polyfills.ts"
+    "test/**/*.{ts,js,cjs}"
   ],
   "project": [
     "src/**/*.ts",

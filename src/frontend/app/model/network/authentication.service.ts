@@ -7,6 +7,7 @@ import {Config} from '../../../../common/config/public/Config';
 import {NetworkService} from './network.service';
 import {ErrorCodes, ErrorDTO, getErrorCode} from '../../../../common/entities/Error';
 import {ShareService} from '../../ui/gallery/share.service';
+import {SessionEpoch} from './session-epoch';
 
 /* Injected config / user from server side */
 // eslint-disable-next-line @typescript-eslint/no-namespace -- the server injects this global into index.html
@@ -29,13 +30,13 @@ export class AuthenticationService {
   private readonly userSubject: BehaviorSubject<UserDTO | null>;
   // the user logged out (not: the session ended), so the login page does not take them back to where they were
   public loggedOutByUser = false;
-  private sessionVersion = 0;
   private logoutRequest: Promise<void> | null = null;
 
   constructor(
     private userService: UserService,
     networkService: NetworkService,
-    private shareService: ShareService
+    private shareService: ShareService,
+    private sessionEpoch: SessionEpoch
   ) {
     // The server has already checked its HttpOnly session cookie when rendering the page.
     const pageUser = typeof ServerInject === 'undefined' ? null : ServerInject.user;
@@ -44,9 +45,11 @@ export class AuthenticationService {
     this.userSubject = new BehaviorSubject(this.currentUser());
     this.userChanges = this.userSubject.asObservable();
 
-    networkService.addGlobalErrorHandler((error: ErrorDTO) => {
+    networkService.addGlobalErrorHandler((error: ErrorDTO, stale: boolean) => {
       if (error.code === ErrorCodes.NOT_AUTHENTICATED) {
-        if (!this.logoutRequest) {
+        // a request of an earlier session (e.g. the login page's anonymous /user/me answering after the login)
+        // says nothing about the current one
+        if (!this.logoutRequest && !stale) {
           this.setUser(this.visitor());
         }
         return true;
@@ -72,7 +75,7 @@ export class AuthenticationService {
 
   public async login(credential: LoginCredential): Promise<UserDTO> {
     const user = AuthenticationService.loggedIn(await this.userService.login(credential));
-    this.sessionVersion++;
+    this.sessionEpoch.next();
     this.loggedOutByUser = false;
     this.setUser(user);
     return user;
@@ -80,7 +83,7 @@ export class AuthenticationService {
 
   public async shareLogin(password: string): Promise<UserDTO> {
     const user = AuthenticationService.loggedIn(await this.userService.shareLogin(password));
-    this.sessionVersion++;
+    this.sessionEpoch.next();
     this.setUser(user);
     return user;
   }
@@ -139,7 +142,7 @@ export class AuthenticationService {
   private async endSession(reason: ErrorCodes | undefined, sessionEnded: boolean): Promise<void> {
     this.loggedOutByUser = !sessionEnded;
     await this.userService.logout();
-    this.sessionVersion++;
+    this.sessionEpoch.next();
     await this.shareService.wait();
     const resumeSharing = this.shareService.isSharing() && reason !== ErrorCodes.NOT_AUTHENTICATED_SHARING;
     const publicSharing = resumeSharing ? await this.shareService.getPublicSharing() : null;
@@ -160,10 +163,10 @@ export class AuthenticationService {
   }
 
   public async getSessionUser(): Promise<UserDTO | null> {
-    const version = this.sessionVersion;
+    const sentIn = this.sessionEpoch.current;
     try {
       const user = await this.userService.getSessionUser();
-      if (version === this.sessionVersion) {
+      if (!this.sessionEpoch.isStale(sentIn)) {
         this.setUser(user ?? this.visitor());
       }
       return user;

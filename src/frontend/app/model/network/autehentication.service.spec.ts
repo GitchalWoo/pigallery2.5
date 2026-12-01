@@ -25,9 +25,9 @@ class MockUserService {
 }
 
 class MockNetworkService {
-  handlers: ((error: ErrorDTO) => boolean)[] = [];
+  handlers: ((error: ErrorDTO, stale: boolean) => boolean)[] = [];
 
-  addGlobalErrorHandler(fn: (error: ErrorDTO) => boolean): void {
+  addGlobalErrorHandler(fn: (error: ErrorDTO, stale: boolean) => boolean): void {
     this.handlers.push(fn);
   }
 }
@@ -100,9 +100,32 @@ describe('AuthenticationService', () => {
     const authService = TestBed.inject(AuthenticationService);
     const network = TestBed.inject(NetworkService) as unknown as MockNetworkService;
     const logout = vi.spyOn(authService, 'logout');
-    expect(network.handlers.some(h => h({code: ErrorCodes.NOT_AUTHORISED} as ErrorDTO))).toBe(true);
+    expect(network.handlers.some(h => h({code: ErrorCodes.NOT_AUTHORISED} as ErrorDTO, false))).toBe(true);
     expect(logout).not.toHaveBeenCalled();
   });
+  // S4b review: the login page's anonymous /user/me answers 401 after the user signed in
+  it('keeps the signed-in user when a request of the earlier session answers NOT_AUTHENTICATED late', async () => {
+    let answerSessionCheck!: (user: UserDTO) => void;
+    const userService = TestBed.inject(UserService);
+    vi.spyOn(userService, 'getSessionUser').mockReturnValue(new Promise(resolve => { answerSessionCheck = resolve; }));
+    const authService = TestBed.inject(AuthenticationService);
+    const network = TestBed.inject(NetworkService) as unknown as MockNetworkService;
+    const sessionCheck = authService.getSessionUser();
+    await authService.login({} as any);
+    const signedIn = authService.user();
+    expect(signedIn).not.toBe(null);
+
+    // NetworkService hands the late 401 to the global handlers as stale, then resolves the request with nothing
+    expect(network.handlers.some(h => h({code: ErrorCodes.NOT_AUTHENTICATED} as ErrorDTO, true))).toBe(true);
+    answerSessionCheck(undefined as unknown as UserDTO);
+    await sessionCheck;
+    expect(authService.user()).toBe(signedIn);
+
+    // a NOT_AUTHENTICATED of the current session still ends it
+    network.handlers.some(h => h({code: ErrorCodes.NOT_AUTHENTICATED} as ErrorDTO, false));
+    expect(authService.user()).toBe(null);
+  });
+
   // #1306: the login page takes the user back to where the session ended, not to where they logged out
   it('should tell a logout of the user from an ended session', async () => {
     const authService = TestBed.inject(AuthenticationService);

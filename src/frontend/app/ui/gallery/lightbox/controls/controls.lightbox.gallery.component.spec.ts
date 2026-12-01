@@ -1,8 +1,6 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ANIMATION_MODULE_TYPE, signal} from '@angular/core';
-import {By} from '@angular/platform-browser';
 import {provideRouter, Router} from '@angular/router';
-import {BsDropdownDirective} from 'ngx-bootstrap/dropdown';
 import {NgIconsModule} from '@ng-icons/core';
 import {
   ionChevronBackOutline,
@@ -32,16 +30,16 @@ import type {LightboxItem} from '../lightbox.gallery.component';
 import type {GalleryLightboxMediaComponent} from '../media/media.lightbox.gallery.component';
 
 class MockLightboxService {
-  controllersDimmed = signal(false);
-  slideshowSpeed = signal(5);
-  captionAlwaysOn = signal(false);
-  facesAlwaysOn = signal(false);
-  loopSlideshow = signal(false);
-  loopVideos = signal(false);
-  topLeftTitle = signal<any[]>([]);
-  topLeftSubtitle = signal<any[]>([]);
-  bottomLeftTitle = signal<any[]>([]);
-  bottomLeftSubtitle = signal<any[]>([]);
+  readonly controllersDimmed = signal(false);
+  readonly slideshowSpeed = signal(5);
+  readonly captionAlwaysOn = signal(false);
+  readonly facesAlwaysOn = signal(false);
+  readonly loopSlideshow = signal(false);
+  readonly loopVideos = signal(false);
+  readonly topLeftTitle = signal<any[]>([]);
+  readonly topLeftSubtitle = signal<any[]>([]);
+  readonly bottomLeftTitle = signal<any[]>([]);
+  readonly bottomLeftSubtitle = signal<any[]>([]);
   setPlayback = vi.fn();
 }
 
@@ -302,10 +300,8 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
 
     it('should check the file when clicking the download menu item', async () => {
       respond(404);
-      fixture.debugElement.query(By.directive(BsDropdownDirective)).injector.get(BsDropdownDirective).show();
-      fixture.detectChanges();
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#button-basic')!.click();
       await fixture.whenStable();
-      fixture.detectChanges();
 
       const click = new MouseEvent('click', {bubbles: true, cancelable: true});
       const link: HTMLElement = fixture.nativeElement.querySelector('a.dropdown-item[href]');

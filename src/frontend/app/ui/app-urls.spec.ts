@@ -34,7 +34,7 @@ describe('Application URLs under a reverse proxy', () => {
 
   it('prefixes the OIDC entry link, API requests, and language navigation', () => {
     expect(login().oidcLoginUrl).toBe('/photos/family/api/auth/oidc/login');
-    expect(new NetworkService(null!, null!, null!).apiBaseUrl).toBe('/photos/family/api');
+    expect(new NetworkService(null!, null!, null!, null!).apiBaseUrl).toBe('/photos/family/api');
     const language = TestBed.runInInjectionContext(() => new LanguageComponent({url: '/'} as Router));
     expect(language.getLanguageUrl('en')).toBe('/photos/family/en');
 

@@ -32,7 +32,8 @@ describe('Shell, settings and installed app', () => {
   it('logs the frontend build and makes the commit link keyboard reachable', () => {
     cy.get('@consoleInfo').should('have.been.calledWithMatch', /PiGallery2\.5 client pigallery2\.5@[0-9a-f]{8}.*commit [0-9a-f]{40}/);
     cy.visit('/admin');
-    cy.get('a.version').focus();
+    // the link has its href (and can take the focus) once the settings arrive; the page renders before
+    cy.get('a.version[href]').focus();
     cy.get('.version-popover a').should('have.attr', 'href')
       .and('match', /^https:\/\/github\.com\/GitchalWoo\/pigallery2\.5\/commit\/[0-9a-f]{40}$/);
     cy.press(Cypress.Keyboard.Keys.TAB);

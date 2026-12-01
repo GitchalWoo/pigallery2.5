@@ -1,4 +1,4 @@
-import {Component, type OnDestroy, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
+import {Component, type OnDestroy, signal, TemplateRef, ChangeDetectionStrategy} from '@angular/core';
 import {AutoCompleteService} from './autocomplete.service';
 import {ActivatedRoute, type Params, Router} from '@angular/router';
 import {Subscription} from 'rxjs';
@@ -34,11 +34,12 @@ import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
 ]
 })
 export class GallerySearchComponent implements OnDestroy {
-  public searchQueryDTO: SearchQueryDTO = {
+  // signals: Back and Forward between two searches change the route without an event that notifies Angular
+  public readonly searchQueryDTO = signal<SearchQueryDTO>({
     type: SearchQueryTypes.any_text,
     value: '',
-  } as TextSearch;
-  public rawSearchText = '';
+  } as TextSearch);
+  public readonly rawSearchText = signal('');
   mouseOverAutoComplete = false;
   readonly SearchQueryTypes: typeof SearchQueryTypes;
   public readonly MetadataSearchQueryTypes: {
@@ -67,7 +68,7 @@ export class GallerySearchComponent implements OnDestroy {
     this.subscription = this.route.params.subscribe((params: Params): void => {
       const searchQuery = SearchQueryUtils.parseSearchLink(params[QueryParams.gallery.search.query]);
       if (searchQuery) {
-        this.searchQueryDTO = searchQuery;
+        this.searchQueryDTO.set(searchQuery);
         this.onQueryChange();
       }
     });
@@ -81,7 +82,7 @@ export class GallerySearchComponent implements OnDestroy {
   }
 
   get HTMLSearchQuery(): string {
-    return SearchQueryUtils.urlify(this.searchQueryDTO);
+    return SearchQueryUtils.urlify(this.searchQueryDTO());
   }
 
   ngOnDestroy(): void {
@@ -115,20 +116,20 @@ export class GallerySearchComponent implements OnDestroy {
   }
 
   public onQueryChange(): void {
-    if (Utils.equalsFilter(this.searchQueryParserService.parse(this.rawSearchText), this.searchQueryDTO)) {
+    if (Utils.equalsFilter(this.searchQueryParserService.parse(this.rawSearchText()), this.searchQueryDTO())) {
       return;
     }
 
-    this.rawSearchText = this.searchQueryParserService.stringify(
-      this.searchQueryDTO
-    );
+    this.rawSearchText.set(this.searchQueryParserService.stringify(
+      this.searchQueryDTO()
+    ));
   }
 
   validateRawSearchText(): void {
     try {
-      this.searchQueryDTO = this.searchQueryParserService.parse(
-        this.rawSearchText
-      );
+      this.searchQueryDTO.set(this.searchQueryParserService.parse(
+        this.rawSearchText()
+      ));
     } catch (e) {
       console.error(e);
     }
@@ -148,7 +149,7 @@ export class GallerySearchComponent implements OnDestroy {
   async saveSearch(): Promise<void> {
     await this.albumService.addSavedSearch(
       this.saveSearchName,
-      SearchQueryUtils.stripDefault(this.searchQueryDTO)
+      SearchQueryUtils.stripDefault(this.searchQueryDTO())
     );
     this.hideSaveSearchModal();
   }

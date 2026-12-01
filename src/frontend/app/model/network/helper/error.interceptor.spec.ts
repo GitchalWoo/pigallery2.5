@@ -2,7 +2,7 @@ import {HttpClient, HttpErrorResponse, type HttpHandlerFn, HttpRequest, provideH
 import {provideHttpClientTesting, HttpTestingController} from '@angular/common/http/testing';
 import {Injector, runInInjectionContext, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
-import {firstValueFrom, throwError} from 'rxjs';
+import {firstValueFrom, Subject, throwError} from 'rxjs';
 import {errorInterceptor, SessionErrorHandler} from './error.interceptor';
 import {accountInterceptor} from './account.interceptor';
 import {AuthenticationService} from '../authentication.service';
@@ -13,6 +13,7 @@ import {Config} from '../../../../../common/config/public/Config';
 import {CustomHeaders} from '../../../../../common/CustomHeaders';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {ErrorCodes} from '../../../../../common/entities/Error';
+import {SessionEpoch} from '../session-epoch';
 
 describe('errorInterceptor', () => {
   const setUp = (authenticated: boolean) => {
@@ -31,13 +32,26 @@ describe('errorInterceptor', () => {
       isShown: vi.fn((text: string) => shown.includes(text))
     };
     const handler = new SessionErrorHandler(authenticationService as any, navigationService as any, shareService as any, toasts as any);
-    const injector = Injector.create({providers: [{provide: SessionErrorHandler, useValue: handler}]});
+    const sessionEpoch = new SessionEpoch();
+    const injector = Injector.create({providers: [
+      {provide: SessionErrorHandler, useValue: handler},
+      {provide: SessionEpoch, useValue: sessionEpoch},
+    ]});
     const fail = async (url: string, error: HttpErrorResponse) => {
       const next: HttpHandlerFn = () => throwError(() => error);
       await firstValueFrom(runInInjectionContext(injector, () => errorInterceptor(new HttpRequest('GET', url), next)))
         .catch((): void => undefined);
     };
-    return {authenticationService, navigationService, shareService, toasts, fail};
+    // the error answers after the session changed (e.g. the request was sent before the login)
+    const failAfterSessionChange = async (url: string, error: HttpErrorResponse) => {
+      const response = new Subject<never>();
+      const done = firstValueFrom(runInInjectionContext(injector, () =>
+        errorInterceptor(new HttpRequest('GET', url), () => response))).catch((): void => undefined);
+      sessionEpoch.next();
+      response.error(error);
+      await done;
+    };
+    return {authenticationService, navigationService, shareService, toasts, fail, failAfterSessionChange};
   };
   const unauthorized = (code?: ErrorCodes) =>
     new HttpErrorResponse({status: 401, error: code === undefined ? null : {error: {code, message: 'Not authenticated'}}});
@@ -66,6 +80,15 @@ describe('errorInterceptor', () => {
     await notLoggedIn.fail('/api/gallery/content/', unauthorized(ErrorCodes.NOT_AUTHENTICATED));
     await notLoggedIn.fail('/api/admin/settings', forbidden(ErrorCodes.NOT_AUTHORISED));
     expect(notLoggedIn.authenticationService.logout).not.toHaveBeenCalled();
+  });
+
+  // S4b review: the anonymous login page's request answering 401 after the login must not end the new session
+  it('does not log out on an error of a request sent before the session changed', async () => {
+    const {authenticationService, toasts, failAfterSessionChange} = setUp(true);
+    await failAfterSessionChange('/api/notifications', unauthorized(ErrorCodes.NOT_AUTHENTICATED));
+    await failAfterSessionChange('/api/admin/settings', forbidden(ErrorCodes.NOT_AUTHORISED));
+    expect(authenticationService.logout).not.toHaveBeenCalled();
+    expect(toasts.open).not.toHaveBeenCalled();
   });
 
   it('checks an active share once when concurrent requests fail and shows the ended-link page', async () => {
