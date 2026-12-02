@@ -11,6 +11,8 @@ describe('Loading, empty and error states', () => {
    * A response that waits until release() runs: the pending state is checked while it is surely shown,
    * not within a fixed delay that a slow runner may miss.
    */
+  // Cypress fails an intercept promise that takes longer than defaultCommandTimeout: a held response needs room
+  const holdTimeout = {defaultCommandTimeout: 20000};
   const hold = () => {
     let open!: () => void;
     const released = new Promise<void>(resolve => {
@@ -28,7 +30,7 @@ describe('Loading, empty and error states', () => {
     cy.get('app-gallery').should('exist');
   });
 
-  it('shows folder loading and an inline retry, then an empty folder', () => {
+  it('shows folder loading and an inline retry, then an empty folder', holdTimeout, () => {
     const folder = 'p11-retry/nested';
     const endpoint = get('/pgapi/gallery/content/' + encodeURIComponent(folder));
     cy.intercept(endpoint, {body: folderResponse('nested', true)}).as('retryFolder');
@@ -72,7 +74,7 @@ describe('Loading, empty and error states', () => {
     cy.get('app-gallery').should('exist');
   });
 
-  it('shows loading before an empty collection on Albums, Faces and Duplicates', () => {
+  it('shows loading before an empty collection on Albums, Faces and Duplicates', holdTimeout, () => {
     const pages = [
       {url: '/albums', api: '/pgapi/albums', tag: 'app-albums', empty: 'No albums to show.'},
       {url: '/faces', api: '/pgapi/person', tag: 'app-faces', empty: 'No faces to show.'},
@@ -96,7 +98,7 @@ describe('Loading, empty and error states', () => {
     }
   });
 
-  it('updates the notification badge and scrolls a long toast within its card', () => {
+  it('updates the notification badge and scrolls a long toast within its card', holdTimeout, () => {
     const notification = {type: 3, message: 'A long notification with multiple words. '.repeat(90)};
     const response = hold();
     cy.intercept(get('/pgapi/notifications'), req => response.released.then(() => {

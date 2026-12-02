@@ -41,7 +41,8 @@ describe('Session', () => {
   });
 
   // S4b review: a request of the anonymous login page that answers after the login must not end the new session
-  it('stays signed in when the login page\'s session check answers late', () => {
+  // the held response needs room: Cypress fails an intercept promise that takes longer than defaultCommandTimeout
+  it('stays signed in when the login page\'s session check answers late', {defaultCommandTimeout: 20000}, () => {
     // the server answers the anonymous check at once; its 401 reaches the app only after the signed-in gallery
     // has rendered, whatever the runner's speed
     let release!: () => void;
