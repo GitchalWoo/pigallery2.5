@@ -75,13 +75,15 @@ jobs:
       matrix:
         db: [sqlite, mysql]
     steps:
-    - uses: getong/mariadb-action@v1.11
+    - name: Start MariaDB in the background
+      # Not waited for here: it starts while npm ci and the build run, and the step before the tests waits.
+      # Same settings as the getong/mariadb-action it replaces (that action waited ~35 s for the server).
+      # test/setup-local.js connects as root; the tests create their own pigallery2_test database.
       if: matrix.db == 'mysql'
-      with:
-        mysql database: 'pigallery_test'
-        mysql root password: 'password'
-        mysql user: 'user'
-        mysql password: 'password'
+      run: >-
+        docker run -d --name mariadb -p 3306:3306
+        -e MARIADB_ROOT_PASSWORD=password -e MARIADB_DATABASE=pigallery_test
+        mariadb:latest --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
     - uses: actions/checkout@v7
     - uses: actions/setup-node@v7
       with:
@@ -106,12 +108,16 @@ jobs:
         npm rebuild ffmpeg-static && node -e "$check" && exit 0
         echo "::error::The ffmpeg or ffprobe binary is missing or not executable (the ffmpeg-static download failed during npm ci)"
         exit 1
-    - name: Build the backend and English frontend # PublicRouter tests serve dist/en
+    - name: Build the backend and English frontend # Server.init reads the locales in dist/; PublicRouter serves dist/en
       run: npm run build-en
-    - name: Verify MariaDB connection
+    - name: Wait for MariaDB
       if: matrix.db == 'mysql'
+      timeout-minutes: 3
       run: |
-        while ! mysqladmin ping -h"127.0.0.1" -P"3306" --silent; do
+        until docker exec mariadb healthcheck.sh --connect --innodb_initialized; do
+          if [ "$(docker inspect -f '{{.State.Running}}' mariadb)" != "true" ]; then
+            docker logs mariadb; echo "::error::MariaDB stopped"; exit 1
+          fi
           sleep 1
         done
     - name: backend tests (Mocha)
