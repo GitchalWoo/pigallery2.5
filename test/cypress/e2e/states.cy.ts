@@ -7,6 +7,19 @@ describe('Loading, empty and error states', () => {
       map: {},
     },
   } as const);
+  /**
+   * A response that waits until release() runs: the pending state is checked while it is surely shown,
+   * not within a fixed delay that a slow runner may miss.
+   */
+  // Cypress fails an intercept promise that takes longer than defaultCommandTimeout: a held response needs room
+  const holdTimeout = {defaultCommandTimeout: 20000};
+  const hold = () => {
+    let open!: () => void;
+    const released = new Promise<void>(resolve => {
+      open = resolve;
+    });
+    return {released, release: () => cy.then(() => open())};
+  };
 
   beforeEach(() => {
     cy.viewport(1280, 800);
@@ -17,15 +30,17 @@ describe('Loading, empty and error states', () => {
     cy.get('app-gallery').should('exist');
   });
 
-  it('shows folder loading and an inline retry, then an empty folder', () => {
+  it('shows folder loading and an inline retry, then an empty folder', holdTimeout, () => {
     const folder = 'p11-retry/nested';
     const endpoint = get('/pgapi/gallery/content/' + encodeURIComponent(folder));
     cy.intercept(endpoint, {body: folderResponse('nested', true)}).as('retryFolder');
-    cy.intercept({...endpoint, times: 1}, {
-      delay: 1000, statusCode: 500, body: {error: {message: 'Listing failed'}},
-    }).as('failedFolder');
+    const failure = hold();
+    cy.intercept({...endpoint, times: 1}, req => failure.released.then(() => {
+      req.reply({statusCode: 500, body: {error: {message: 'Listing failed'}}});
+    })).as('failedFolder');
     cy.visit('/gallery/' + folder);
     cy.get('app-gallery app-spinner [role="status"]').should('be.visible');
+    failure.release();
     cy.wait('@failedFolder');
     cy.get('app-gallery [role="alert"]').should('contain.text', 'Could not load this folder.');
     cy.get('app-gallery app-empty-state').contains('button', 'Retry').click();
@@ -59,18 +74,22 @@ describe('Loading, empty and error states', () => {
     cy.get('app-gallery').should('exist');
   });
 
-  it('shows loading before an empty collection on Albums, Faces and Duplicates', () => {
+  it('shows loading before an empty collection on Albums, Faces and Duplicates', holdTimeout, () => {
     const pages = [
       {url: '/albums', api: '/pgapi/albums', tag: 'app-albums', empty: 'No albums to show.'},
       {url: '/faces', api: '/pgapi/person', tag: 'app-faces', empty: 'No faces to show.'},
       {url: '/duplicates', api: '/pgapi/admin/duplicates', tag: 'app-duplicate', empty: 'No duplicates found'},
     ];
     for (const page of pages) {
-      cy.intercept(get(page.api), {delay: 1000, body: {error: null, result: []}}).as('collection');
+      const response = hold();
+      cy.intercept(get(page.api), req => response.released.then(() => {
+        req.reply({body: {error: null, result: []}});
+      })).as('collection');
       cy.visit(page.url);
       cy.get(page.tag + ' app-spinner').should('be.visible');
       cy.get(page.tag).should('not.contain.text', page.empty);
       cy.get(page.tag + ' .add-saved-search').should('not.exist');
+      response.release();
       cy.wait('@collection');
       cy.get(page.tag).should('contain.text', page.empty);
       if (page.url === '/albums') {
@@ -79,13 +98,15 @@ describe('Loading, empty and error states', () => {
     }
   });
 
-  it('updates the notification badge and scrolls a long toast within its card', () => {
+  it('updates the notification badge and scrolls a long toast within its card', holdTimeout, () => {
     const notification = {type: 3, message: 'A long notification with multiple words. '.repeat(90)};
-    cy.intercept(get('/pgapi/notifications'), {
-      delay: 1000, body: {error: null, result: [notification, notification]},
-    }).as('notifications');
+    const response = hold();
+    cy.intercept(get('/pgapi/notifications'), req => response.released.then(() => {
+      req.reply({body: {error: null, result: [notification, notification]}});
+    })).as('notifications');
     cy.visit('/gallery/');
     cy.get('app-frame #button-frame-menu').should('be.visible').find('.navbar-badge').should('not.exist');
+    response.release();
     cy.wait('@notifications');
     cy.get('app-frame #button-frame-menu .navbar-badge').should('have.text', '2');
     cy.get('app-toast-card .toast-text').should('be.visible').and('contain.text', 'A long notification');

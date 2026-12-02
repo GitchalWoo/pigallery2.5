@@ -48,8 +48,14 @@ describe('HTTP security', () => {
 
   it('uploads an image by drag-and-drop', () => {
     login();
-    cy.visit('/gallery/emptydirectory');
     cy.intercept('POST', '/pgapi/upload/emptydirectory').as('upload');
+    cy.visit('/gallery/emptydirectory');
+    // the gallery accepts a drop only once the folder has loaded (canUpload); a drop before that is lost.
+    // The menu offers Upload on the same condition, also when an earlier run left a file in the folder.
+    cy.get('#button-frame-menu').click();
+    cy.get('#dropdown-frame-menu').should('contain.text', 'Upload');
+    cy.get('#button-frame-menu').click();
+    cy.get('#dropdown-frame-menu').should('not.exist');
     cy.get('app-gallery').selectFile({
       contents: 'demo/images/IMG_1252.jpg',
       fileName: `fi1-upload-${Date.now()}.jpg`,

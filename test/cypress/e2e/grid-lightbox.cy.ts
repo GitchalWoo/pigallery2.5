@@ -201,12 +201,14 @@ describe('Grid and lightbox navigation', () => {
   it('keeps the month on the screen when the grid size changes over grey tiles of the Timeline', () => {
     cy.viewport(1200, 800);
     cy.clearLocalStorage();
-    // no day gets loaded: all of them stay grey tiles (the demo timeline would load in one request)
-    let release: () => void;
-    const held = new Cypress.Promise<void>(resolve => {
-      release = resolve;
+    // no day gets loaded: all of them stay grey tiles (the demo timeline would load in one request).
+    // The responses are delayed past the end of the test. Not a held promise: Cypress fails an intercept
+    // whose promise takes longer than defaultCommandTimeout (4 s), which a slow runner reached.
+    cy.intercept({method: 'GET', url: '/pgapi/timeline/media*'}, req => {
+      req.on('response', res => {
+        res.setDelay(60 * 1000);
+      });
     });
-    cy.intercept({method: 'GET', url: '/pgapi/timeline/media*'}, () => held);
     cy.visit('/timeline');
     const scrubber = '.timeline-scrubber[role="slider"]';
     cy.get(scrubber, {timeout: 15000}).should(track => {
@@ -228,6 +230,5 @@ describe('Grid and lightbox navigation', () => {
       cy.window().then(win => win.scrollBy({top: 1, behavior: 'instant'}));
       cy.get(scrubber).should('have.attr', 'aria-valuenow', month);
     });
-    cy.then(() => release());
   });
 });
