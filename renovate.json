@@ -2,5 +2,71 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "osvVulnerabilityAlerts": true,
+  "minimumReleaseAge": "3 days",
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "dependencyDashboardApproval": false,
+    "minimumReleaseAge": "0 days"
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 4am on the first day of the month"
+    ]
+  },
+  "packageRules": [
+    {
+      "groupName": "Angular CLI and schematics",
+      "matchPackageNames": [
+        "@angular/build",
+        "@angular/cli",
+        "@angular-devkit/schematics",
+        "@schematics/angular"
+      ]
+    },
+    {
+      "groupName": "ng-icons",
+      "matchPackageNames": [
+        "/^@ng-icons\\//"
+      ]
+    },
+    {
+      "groupName": "Model Context Protocol SDK",
+      "matchPackageNames": [
+        "/^@modelcontextprotocol\\//"
+      ]
+    },
+    {
+      "groupName": "ESLint toolchain",
+      "matchPackageNames": [
+        "eslint",
+        "/^@eslint\\//",
+        "/^@eslint-community\\//",
+        "typescript-eslint",
+        "angular-eslint"
+      ]
+    },
+    {
+      "groupName": "DefinitelyTyped (@types) minor and patch",
+      "matchPackageNames": [
+        "/^@types\\//"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ]
+    },
+    {
+      "description": "Keep npm on 11.x while engines.npm is >=11.20.0 <12.0.0",
+      "matchDepNames": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    }
   ]
 }
