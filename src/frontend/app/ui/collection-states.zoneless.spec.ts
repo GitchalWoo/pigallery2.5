@@ -116,14 +116,34 @@ describe('Collection pages without Zone.js', () => {
       {media: [media('a.jpg'), media('b.jpg')]},
       {media: [media('c.jpg'), media('d.jpg')]},
     ]);
-    const fixture = TestBed.createComponent(DuplicateComponent);
-    await rendered(fixture);
-    // the rest of the pairs come from timers
-    await new Promise(resolve => setTimeout(resolve, 20));
-    const view = await rendered(fixture);
-    expect(view.textContent).toContain('Listing 2 duplicates (4 photos).');
-    expect(view.querySelectorAll('.card').length).toBe(2);
-    expect(view.textContent).toContain('a.jpg');
-    expect(view.textContent).toContain('d.jpg');
+    // hold the component's render timer (Angular's own timers still run), so every step can be checked
+    const realSetTimeout = window.setTimeout.bind(window);
+    const renderSteps: (() => void)[] = [];
+    let component: DuplicateComponent | undefined;
+    vi.spyOn(window, 'setTimeout').mockImplementation(((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+      if (component && handler === component.renderMore) {
+        renderSteps.push(component.renderMore);
+        return 0;
+      }
+      return realSetTimeout(handler, timeout, ...args);
+    }) as typeof window.setTimeout);
+    try {
+      const fixture = TestBed.createComponent(DuplicateComponent);
+      component = fixture.componentInstance;
+      let view = await rendered(fixture);
+      await vi.waitFor(() => expect(view.querySelectorAll('.card').length).toBe(1));
+      // the first pair only; the second one waits for the timer
+      expect(view.textContent).toContain('Listing 2 duplicates (4 photos).');
+      expect(view.textContent).toContain('a.jpg');
+      expect(view.textContent).not.toContain('d.jpg');
+      expect(renderSteps.length).toBe(1);
+
+      renderSteps.shift()!();
+      view = await rendered(fixture);
+      expect(view.querySelectorAll('.card').length).toBe(2);
+      expect(view.textContent).toContain('d.jpg');
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

@@ -42,16 +42,21 @@ describe('Session', () => {
 
   // S4b review: a request of the anonymous login page that answers after the login must not end the new session
   it('stays signed in when the login page\'s session check answers late', () => {
+    // the server answers the anonymous check at once; its 401 reaches the app only after the signed-in gallery
+    // has rendered, whatever the runner's speed
+    let release!: () => void;
+    const released = new Promise<void>(resolve => {
+      release = resolve;
+    });
     cy.intercept({method: 'GET', url: '/pgapi/user/me', times: 1}, (req) => {
-      req.on('response', (res) => {
-        res.setDelay(4000);
-      });
+      req.continue(() => released);
     }).as('lateSessionCheck');
     cy.visit('/');
     cy.location('pathname').should('eq', '/login');
     loginWith('admin', 'admin');
     cy.location('pathname').should('eq', '/gallery/');
     cy.get('app-gallery-grid-photo').should('exist');
+    cy.then(() => release());
     cy.wait('@lateSessionCheck').its('response.statusCode').should('eq', 401);
     // give the late 401 time to act
     cy.wait(1000);

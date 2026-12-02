@@ -624,11 +624,17 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
 
     it('ends the guest session of an expired sharing', async () => {
       const owner = await createUser('owner', UserRoles.Admin);
-      const sharingKey = await createSharing(owner, null, Date.now() + 300);
+      // a minute is enough for a slow database to set up and log in; then the clock moves past the expiry
+      const sharingKey = await createSharing(owner, null, Date.now() + 60 * 1000);
       const session = await shareLogin(sharingKey);
       await expectAlive(toCookie(session));
-      await new Promise(resolve => setTimeout(resolve, 400));
-      await expectEnded(toCookie(session), sharingKey);
+      const realNow = Date.now;
+      Date.now = () => realNow() + 2 * 60 * 1000;
+      try {
+        await expectEnded(toCookie(session), sharingKey);
+      } finally {
+        Date.now = realNow;
+      }
     });
 
     it('ends the guest sessions of a deleted user\'s sharings', async () => {
