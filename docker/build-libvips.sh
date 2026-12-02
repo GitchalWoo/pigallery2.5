@@ -1,12 +1,12 @@
 #!/bin/sh
 set -eu
 
-# Sharp 0.35.5 requires a newer libvips than the base distributions provide.
+# Sharp 0.35.6 requires a newer libvips than the base distributions provide.
 # Keep the system codec libraries, including libheif for HEIC and libjxl for JPEG XL decoding.
 # The decoders are required (enabled), so a missing library fails the build instead of
 # silently dropping the format at startup.
-libvips_version=8.18.7
-libvips_sha256=5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94
+libvips_version=8.18.8
+libvips_sha256=7871fc98498d90879d866b7de46cb52209dc859de7662dd6f596e7b0ff95014b
 libvips_build_dir=$(mktemp -d)
 trap 'rm -rf "$libvips_build_dir"' EXIT HUP INT TERM
 
