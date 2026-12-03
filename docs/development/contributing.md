@@ -176,7 +176,7 @@ application managers.
 
 ### MySQL / MariaDB tests
 
-The MySQL/MariaDB tests use the `mysql2` driver and require a running database.
+The MySQL/MariaDB tests use the `mysql2` driver and require a running database (MySQL 8.0+ and MariaDB 10.6+ are supported).
 The cleanup was validated against MariaDB 11.4. For a local test container:
 
 ```bash

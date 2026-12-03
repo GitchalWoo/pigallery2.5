@@ -216,12 +216,13 @@
 
   @if (navigation().hasPrev && zoom() === 1) {
     <div [class.dim-controls]="controllersDimmed()" class="navigation-arrow navigation-arrow-left highlight rounded-end"
-      title="key: left arrow" id="leftArrow" i18n-title
+      [title]="navigation().prevLoops ? jumpToLastTitle : prevTitle" id="leftArrow"
       role="button" tabindex="-1"
       (pointerdown)="$event.stopPropagation()"
       (pointerup)="$event.stopPropagation()"
       (click)="$event.stopPropagation(); previousPhoto.emit()">
-      <ng-icon name="ionChevronBackOutline"></ng-icon>
+      <ng-icon [name]="navigation().prevLoops ? 'ionReloadOutline' : 'ionChevronBackOutline'"
+               [class.restart-icon]="navigation().prevLoops"></ng-icon>
     </div>
   }
   @if (navigation().hasNext && zoom() === 1) {

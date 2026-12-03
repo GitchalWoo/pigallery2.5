@@ -54,7 +54,7 @@ export class ControlsLightboxComponent implements OnDestroy {
   readonly toggleFullScreen = output<boolean | void>();
   readonly nextPhoto = output();
   readonly previousPhoto = output();
-  readonly navigation = input<{hasPrev: boolean; hasNext: boolean; nextLoops?: boolean}>({hasPrev: true, hasNext: true});
+  readonly navigation = input<{hasPrev: boolean; hasNext: boolean; prevLoops?: boolean; nextLoops?: boolean}>({hasPrev: true, hasNext: true});
   readonly activePhoto = input<LightboxItem | null>(null);
   readonly mediaElement = input.required<GalleryLightboxMediaComponent>();
   readonly photoFrameDim = input({width: 1, height: 1, aspect: 1});
@@ -63,6 +63,8 @@ export class ControlsLightboxComponent implements OnDestroy {
   readonly zoom = model(1);
   readonly drag = model<Drag>({x: 0, y: 0});
   public readonly facesEnabled = Config.Faces.enabled;
+  public readonly prevTitle = $localize`key: left arrow`;
+  public readonly jumpToLastTitle = $localize`Jump to the last photo (key: left arrow)`;
   public readonly nextTitle = $localize`key: right arrow`;
   public readonly restartTitle = $localize`Start over from the first photo (key: right arrow)`;
   public playBackDurations = [1, 2, 5, 10, 15, 20, 30, 60];

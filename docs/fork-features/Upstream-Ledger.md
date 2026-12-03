@@ -3,8 +3,8 @@
 Ever-growing ledger tracking upstream commits and pull requests from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) since the fork's common ancestor (`dc456950`, 2026-08-25). See [Upstream-Porting.md](Upstream-Porting.md) for porting rules, conflict guidelines, and testing requirements.
 
 - **Common ancestor:** `dc456950` (2026-08-25)
-- **Last surveyed upstream commit:** `ec7a2f31` (2026-11-30)
-- **Last upstream check:** 2026-12-01. [#1436](https://github.com/bpatrik/pigallery2/pull/1436) and [#1437](https://github.com/bpatrik/pigallery2/pull/1437) are the merges since [#1431](https://github.com/bpatrik/pigallery2/pull/1431). They are listed under **Planned** for pack assignment in the next survey.
+- **Last surveyed upstream commit:** `48508617` (2026-12-02)
+- **Last upstream check:** 2026-12-03. [#1436](https://github.com/bpatrik/pigallery2/pull/1436) and [#1437](https://github.com/bpatrik/pigallery2/pull/1437) ported in P18; [#1439](https://github.com/bpatrik/pigallery2/pull/1439)–[#1442](https://github.com/bpatrik/pigallery2/pull/1442) (the `#1318` extension API series) deferred by user decision.
 
 Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Before merging a ledger update, run `node scripts/upstream-status.mjs --fetch --check` to verify the watermark, PR entries, direct commit references and individual hashes in the selective PR table.
 
@@ -14,6 +14,8 @@ Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Bef
 
 | Upstream PR / Commit | Summary | Fork PR | Notes |
 | --- | --- | --- | --- |
+| `e5e9f4cf`, `2bddf4bb` ([#1436](https://github.com/bpatrik/pigallery2/pull/1436)) | P18 Lightbox loop-back from the first photo: with "Loop Slideshow" on, going back from the first photo wraps to the last photo and the previous button shows a mirrored loop icon with its own tooltip. | [#104](https://github.com/GitchalWoo/pigallery2.5/pull/104) | Adapted (`adapted from`), not cherry-picked. Fork: `prevMedia` guards `!this.hasPrevious()` so paged Timeline views load earlier pages instead of wrapping; keeps pointer-event propagation guards and adds active-state mirrored transform in CSS. Updated Vitest specs (including paged `hasPrevious` coverage); skipped `RELEASE_NOTES.md`, `.xlf` and Playwright spec. |
+| `ec7a2f31`, `03fad8ad` ([#1437](https://github.com/bpatrik/pigallery2/pull/1437)) | P18 Fix stale person counts after a directory change and recount persons with SQL window functions (`COUNT(*) OVER` / `ROW_NUMBER() OVER`, one query per 200 persons; MySQL 8.0+ and MariaDB 10.6+). | [#104](https://github.com/GitchalWoo/pigallery2.5/pull/104) | Adapted (`adapted from`), not cherry-picked. Invalidates all `ProjectedPersonCacheEntity` rows on data change so a person who lost their last face in a changed directory is dropped. Updates `PrivateConfig.ts` description and docs; keeps `mariadb:11.4` in `contributing.md` with the 10.6+ / MySQL 8.0+ note; skipped `RELEASE_NOTES.md` and `.xlf`. |
 | `11aee6f0` ([#1272](https://github.com/bpatrik/pigallery2/pull/1272)) | S4a-1 Signals for the login and user state: the user, the sharing and the server notifications are signals; the HTTP interceptors are functions; the login pages, the navbar, the language menu and the loading bar use signal inputs and queries. No visible change. | [#93](https://github.com/GitchalWoo/pigallery2.5/pull/93) | Adapted (`adapted from`), not cherry-picked. Fork: a synchronous `userChanges` stream next to the `user` signal, for the cache owner, Timeline reset, login redirect, toasts and notifications that upstream moved to effects; `SessionErrorHandler` keeps the error interceptor's share recovery and its 401/403 logout guard. A zoneless Vitest harness (zoneless plan phase 0) with zoneless tests of the login error, the navbar user and the notification badge. |
 | `874c5152` ([#1272](https://github.com/bpatrik/pigallery2/pull/1272)) | S4a-2 Signals for the gallery content pipeline: the loaded content, the filters, the sorting and grouping, the grid size and the blog markdowns are signals; the navigator, filter, share dialog, photo frame and random link builders, grid and Timeline read them directly. No visible change. | [#94](https://github.com/GitchalWoo/pigallery2.5/pull/94) | Adapted (`adapted from`), not cherry-picked. Fork: thumbnail state as signals (zoneless plan phase 1) with zoneless tests of the photo and folder tiles; the Timeline keeps its own grid size through `GalleryNavigatorService` (`timelineShown` signal); signal inputs and queries for the folder, photo, loading and uploader components. Upstream's Cypress case for a folder's sorting and grid size and its blog `resource` tests were adapted. The gallery hunks of `516486d8`/`ed93fc37` (E5: pure pipes for OnPush) were not taken, as S4a keeps `Eager`. |
 | `28994f9b`, `2cacf685` ([#1272](https://github.com/bpatrik/pigallery2/pull/1272)) | S4a-3 Signals for settings and admin: the settings, the statistic, the mode and style, the job progress and the available jobs are signals; the settings cards derive their states, name, icon and menu entries; the settings components use signal inputs, outputs and queries. A failed job stop request no longer leaves the job's buttons disabled. | [#95](https://github.com/GitchalWoo/pigallery2.5/pull/95) | Adapted (`adapted from`), not cherry-picked. Fork: the jobs service keeps its guard against out-of-order polls; the job button keeps getters for its progress (the workflow form edits its config in place); the users, sharings and extension lists are signals too. E5 (`2cacf685`): only its job progress spec was adapted, its code (precomputed rows and computeds for OnPush) was skipped (user decision, 2026-12-01). Zoneless tests of the job button, job progress, gallery statistic, admin mode and admin menu. |
@@ -72,18 +74,15 @@ Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Bef
 
 ## Planned (Queued in Priority Order)
 
-Assign new upstream changes to a pack during the next survey ([Upstream-Port-Packs.md](Upstream-Port-Packs.md), section 5). The reopened stack changes are assigned to S packs in [Fork-Packs.md](Fork-Packs.md).
-
-| Upstream PR / Commits | Change | Pack |
-| --- | --- | --- |
-| `e5e9f4cf`, `2bddf4bb` ([#1436](https://github.com/bpatrik/pigallery2/pull/1436)) | Loop back from the first lightbox photo. | Next upstream survey |
-| `ec7a2f31`, `03fad8ad` ([#1437](https://github.com/bpatrik/pigallery2/pull/1437)) | Fix stale person counts after an extension changes a photo; recount persons with window functions (MySQL 8.0+, MariaDB 10.6+). | Next upstream survey |
+No planned items. Assign new upstream changes to a pack during the next survey ([Upstream-Port-Packs.md](Upstream-Port-Packs.md), section 5).
 
 ---
 
 ## Deferred
 
-No deferred items.
+| Upstream PR / Commits | Change | Reason |
+| --- | --- | --- |
+| [#1439](https://github.com/bpatrik/pigallery2/pull/1439) (`3f5d4e09`, `a098e97d`, `c33b324f`), [#1440](https://github.com/bpatrik/pigallery2/pull/1440) (`8dd233d0`, `ac562e99`), [#1441](https://github.com/bpatrik/pigallery2/pull/1441) (`9ab63eee`, `2858aaef`, `49d1f392`, `d87e1f49`), [#1442](https://github.com/bpatrik/pigallery2/pull/1442) (`48508617`, `569d0d7a`) | Extension API overhaul (`#1318`): object-based REST route callbacks, `extension.gallery` helpers, `extension.ui.addAction()` + form popup, role-filtered UI config, and extension app-version ranges. | Deferred by user decision (2026-12-03): large extension-authoring API surface not needed while this fork does not rely on PiGallery2 3.9+ extensions; revisit if 3.9+ extension compatibility is wanted. The `scriptJson` XSS hardening in `#1441` is already covered by the fork's `inlineJson` helper in `PublicRouter.ts` / `index.html`. |
 
 ---
 
@@ -103,6 +102,7 @@ Items reviewed and intentionally **not** ported (so future sweeps do not re-eval
 
 | Upstream PR / Commits | Reason Skipped / Obsolete |
 | --- | --- |
+| `2f56c5d3` (#1439), `cda87ee1` (#1441) | Upstream version bumps (`3.9.0-edge`, `3.9.1-edge`). |
 | [#1168](https://github.com/bpatrik/pigallery2/pull/1168) (`0e1ae75f`) | Basename glob support and its tests were already in the fork via PR #10 (`ad7120cf`). |
 | `de4c72a4`, `33b99240` | Keep case-insensitive folder and file basename matching so existing exclusions continue to apply. P13 documents the matching rules and tests legacy entries. |
 | `bf6b8bc9` (#1394) | Keep `Gallery.enableOnScrollRendering` because Duplicates uses it to bypass the scroll threshold when disabled. |
