@@ -141,7 +141,19 @@ export class GalleryLightboxComponent implements OnDestroy {
     return photoId === null ? -1 : this.indexById().get(photoId) ?? -1;
   });
   readonly hasPrevious = computed((): boolean => this.grid()?.hasPrevious?.() ?? false);
-  readonly hasPrev = computed((): boolean => this.activeIndex() > 0 || (this.activeIndex() === 0 && this.hasPrevious()));
+  readonly prevMedia = computed((): MediaDTO | null => {
+    const media = this.media();
+    const index = this.activeIndex();
+    if (!media || index === -1) {
+      return null;
+    }
+    if (index > 0) {
+      return media[index - 1];
+    }
+    // a single photo has nothing to loop to; do not loop while earlier pages exist
+    return !this.hasPrevious() && this.lightboxService.loopSlideshow() && media.length > 1 ? media[media.length - 1] : null;
+  });
+  readonly hasPrev = computed((): boolean => !!this.prevMedia() || this.hasPrevious());
   readonly hasMore = computed((): boolean => this.grid()?.hasMore?.() ?? false);
   readonly loadState = computed((): LightboxLoadState => this.grid()?.loadState?.() ?? 'idle');
   readonly nextMedia = computed((): MediaDTO | null => {
@@ -160,6 +172,8 @@ export class GalleryLightboxComponent implements OnDestroy {
   readonly navigation = computed(() => ({
     hasPrev: this.hasPrev(),
     hasNext: this.hasNext(),
+    // the first photo with loop on: previous jumps to the last one
+    prevLoops: !this.hasPrevious() && this.hasPrev() && this.activeIndex() === 0,
     // the last photo with loop on: next starts over from the first one
     nextLoops: !this.hasMore() && this.hasNext() && this.activeIndex() === (this.media()?.length ?? 0) - 1
   }));
@@ -261,19 +275,15 @@ export class GalleryLightboxComponent implements OnDestroy {
   }
 
   public prevImage(): void {
-    if (!this.hasPrev()) {
+    const prev = this.prevMedia();
+    if (prev) {
+      // going back pauses the slideshow; in the same navigation, so the URL keeps both changes
+      this.navigateToMedia(prev, {[QueryParams.gallery.lightbox.playback]: null});
       return;
     }
-    if (this.activeIndex() === 0) {
+    if (this.hasPrevious() && this.activeIndex() === 0) {
       this.loadPreviousAndGoBack();
-      return;
     }
-    // going back pauses the slideshow; in the same navigation, so the URL keeps both changes
-    const media = this.media();
-    if (!media) {
-      return;
-    }
-    this.navigateToMedia(media[this.activeIndex() - 1], {[QueryParams.gallery.lightbox.playback]: null});
   }
 
   public hide(): void {
