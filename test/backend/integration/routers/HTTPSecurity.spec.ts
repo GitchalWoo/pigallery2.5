@@ -56,6 +56,13 @@ DBTestHelper.describe()('HTTP security', (db) => {
     }
   });
 
+  // A client (a reverse proxy, a browser) reuses an idle connection: if the server closes it at that moment, the request fails
+  // (ECONNRESET, or a 502 of the proxy). Node closes them after 5 s; reverse proxies keep theirs for 60 s by default (e.g. nginx).
+  it('keeps idle connections open longer than a reverse proxy does', async () => {
+    await start();
+    expect(server.Server.keepAliveTimeout).to.be.greaterThan(60 * 1000);
+  });
+
   it('emits HSTS only after opt-in on a request Express sees as secure', async () => {
     await start('loopback');
     const original = Config.Server.hsts;
