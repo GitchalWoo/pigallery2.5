@@ -11,6 +11,40 @@ const nodeBuiltinImports = builtinModules
   .filter(name => !name.startsWith('_') && !name.startsWith('node:'))
   .map(name => ({name, message: `Import it as 'node:${name}'.`}));
 
+const sqlLowerSelectors = [
+  {
+    selector: 'Literal[value=/\\bLOWER\\s*\\(/i]',
+    message: 'SQLite LOWER() is ASCII-only. Use SearchManager.like()/fold() or JavaScript Unicode folding instead.',
+  },
+  {
+    selector: 'TemplateElement[value.raw=/\\bLOWER\\s*\\(/i]',
+    message: 'SQLite LOWER() is ASCII-only. Use SearchManager.like()/fold() or JavaScript Unicode folding instead.',
+  },
+];
+
+const bearerAuthSelectors = [
+  {
+    selector: 'MemberExpression[object.property.name="headers"][property.name=/^authorization$/i]',
+    message: 'Use BearerAuth.hasBearerHeader() / BearerAuth.extractBearerSecret() instead of reading headers.authorization directly.',
+  },
+  {
+    selector: 'MemberExpression[object.property.name="headers"][property.value=/^authorization$/i]',
+    message: 'Use BearerAuth.hasBearerHeader() / BearerAuth.extractBearerSecret() instead of reading headers["authorization"] directly.',
+  },
+  {
+    selector: 'MemberExpression[object.name="headers"][property.name=/^authorization$/i]',
+    message: 'Use BearerAuth.hasBearerHeader() / BearerAuth.extractBearerSecret() instead of reading headers.authorization directly.',
+  },
+  {
+    selector: 'MemberExpression[object.name="headers"][property.value=/^authorization$/i]',
+    message: 'Use BearerAuth.hasBearerHeader() / BearerAuth.extractBearerSecret() instead of reading headers["authorization"] directly.',
+  },
+  {
+    selector: 'Literal[regex.pattern=/bearer/i]',
+    message: 'Use BearerAuth.hasBearerHeader() / BearerAuth.extractBearerSecret() instead of duplicating Bearer regexes.',
+  },
+];
+
 export default tseslint.config(
   {
     // a check may be switched off only with a reason, for one rule, and only while it still reports something
@@ -164,6 +198,57 @@ export default tseslint.config(
           {regex: '(^|/)common/config/private/Config$', message: 'This loads the server config; import the public Config instead.'},
         ],
       }],
+    },
+  },
+  {
+    files: ["src/frontend/**/*.ts"],
+    ignores: [
+      "src/frontend/app/model/clipboard.service.ts",
+      "src/frontend/app/model/clipboard.service.spec.ts",
+    ],
+    rules: {
+      'no-restricted-properties': ['error', {
+        object: 'navigator',
+        property: 'clipboard',
+        message: 'Use ClipboardService.copy() for plain-HTTP fallback.',
+      }],
+    },
+  },
+  // Flat config replaces (does not merge) `no-restricted-syntax` in later matching blocks.
+  // Any future backend `no-restricted-syntax` block must spread `...sqlLowerSelectors` and
+  // `...bearerAuthSelectors` (except `BearerAuth.ts` itself) so those checks are not dropped.
+  {
+    files: ["src/backend/middlewares/user/BearerAuth.ts"],
+    rules: {
+      'no-restricted-syntax': ['error', ...sqlLowerSelectors],
+    },
+  },
+  {
+    files: ["src/backend/**/*.ts"],
+    ignores: [
+      "**/*.spec.ts",
+      "src/backend/middlewares/user/BearerAuth.ts",
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', ...sqlLowerSelectors, ...bearerAuthSelectors],
+    },
+  },
+  {
+    files: ["src/backend/middlewares/CSRFProtection.ts"],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...sqlLowerSelectors,
+        ...bearerAuthSelectors,
+        {
+          selector: 'Literal[value=/^\\/(pgapi|api|user|token|auth)\\b/i]',
+          message: 'Do not hardcode endpoint paths in CSRFProtection.ts; enforce auth/CSRF boundaries in routers and middlewares.',
+        },
+        {
+          selector: 'MemberExpression[property.name="apiPath"]',
+          message: 'Do not match endpoint paths in CSRFProtection.ts; enforce auth/CSRF boundaries in routers and middlewares.',
+        },
+      ],
     },
   },
   {

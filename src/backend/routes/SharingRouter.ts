@@ -1,4 +1,5 @@
 import {AuthenticationMWs} from '../middlewares/user/AuthenticationMWs';
+import {BearerAuth} from '../middlewares/user/BearerAuth';
 import {UserRoles} from '../../common/entities/UserDTO';
 import {RenderingMWs} from '../middlewares/RenderingMWs';
 import {SharingMWs} from '../middlewares/SharingMWs';
@@ -42,7 +43,8 @@ export class SharingRouter {
   private static addGetSharingPublicInfo(app: express.Express): void {
     app.get(
       Config.Server.apiPath + '/share/:' + QueryParams.gallery.sharingKey_params + '/publicInfo',
-      // it's a public path
+      // it's a public path, but Bearer tokens are never accepted on sharing endpoints
+      BearerAuth.rejectBearer,
       SharingMWs.getSharingPublicInfo,
       ServerTimingMWs.addServerTiming,
       RenderingMWs.renderResult

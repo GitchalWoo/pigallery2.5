@@ -7,8 +7,14 @@ const {values, positionals} = parseArgs({allowPositionals: true, options: {
   languages: {type: 'string'},
 }});
 const [task, language] = positionals;
-if (!['extract', 'merge', 'update', 'add'].includes(task)) {
-  throw new Error('Choose extract, merge, update, or add <language>.');
+if (task === 'merge') {
+  throw new Error(
+    'merge was removed because xlf-google-translate overwrites existing translations. ' +
+    'Run: npm run extract-locale && node scripts/import-upstream-translations.mjs <ref> --sync locale.source.xlf'
+  );
+}
+if (!['extract', 'update', 'add'].includes(task)) {
+  throw new Error('Choose extract, update, or add <language>.');
 }
 const files = await readdir(path.join(root, 'src/frontend/translate'));
 const existing = files.filter(file => /^messages\.[a-z]+(?:-[a-z]+)?\.xlf$/i.test(file)).map(file => file.split('.')[1]);
@@ -24,6 +30,5 @@ if (task !== 'extract') {
     '--source-lang=en', '--source-file=./locale.source.xlf', '--destination-filename=messages',
     '--destination-folder=./src/frontend/translate', `--destination-languages=${JSON.stringify(languages)}`,
   ];
-  if (task === 'merge') args.push('--method=extend-only');
   await runTool('xlf-google-translate/dist/cli.js', args);
 }

@@ -41,7 +41,7 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
    * Turns the current schema back into version 44: no directory lists, no directory query, searchQuery NOT NULL.
    * An unknown column in each table checks that the migration does not drop or rebuild what it does not know.
    */
-  const downgradeTo44 = async (conn: DataSource): Promise<void> => {
+  const downgradeTo44 = async (conn: DataSource, addLegacyNote = true): Promise<void> => {
     const runner = conn.createQueryRunner();
     try {
       if (isSQLite(conn)) {
@@ -59,9 +59,11 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
       } else {
         await runner.query(`ALTER TABLE ${q(conn, 'sharing_entity')} MODIFY ${q(conn, 'searchQuery')} TEXT NOT NULL`);
       }
-      for (const table of ['user_entity', 'sharing_entity']) {
-        await runner.query(`ALTER TABLE ${q(conn, table)} ADD COLUMN ${q(conn, 'legacyNote')} TEXT NULL`);
-        await runner.query(`UPDATE ${q(conn, table)} SET ${q(conn, 'legacyNote')} = 'must survive'`);
+      if (addLegacyNote) {
+        for (const table of ['user_entity', 'sharing_entity']) {
+          await runner.query(`ALTER TABLE ${q(conn, table)} ADD COLUMN ${q(conn, 'legacyNote')} TEXT NULL`);
+          await runner.query(`UPDATE ${q(conn, table)} SET ${q(conn, 'legacyNote')} = 'must survive'`);
+        }
       }
       await runner.query(`DROP TABLE IF EXISTS ${q(conn, 'personal_access_token_entity')}`);
       await runner.query(`UPDATE ${q(conn, 'version_entity')} SET ${q(conn, 'version')} = 44`);
@@ -69,6 +71,67 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
       if (isSQLite(conn)) {
         await runner.query('PRAGMA foreign_keys = ON');
       }
+      await runner.release();
+    }
+  };
+
+  const normalizeTableName = (name: string): string => name.includes('.') ? name.split('.').pop()! : name;
+
+  const snapshotSchema = async (conn: DataSource) => {
+    const runner = conn.createQueryRunner();
+    try {
+      const entityTableNames = conn.entityMetadatas.map(m => m.tableName);
+      const tables = await runner.getTables(entityTableNames);
+      return tables
+        .map(t => {
+          const uniqueKeys = new Set<string>();
+          const indexes = [
+            ...t.indices.map(idx => ({
+              columnNames: [...idx.columnNames],
+              isUnique: !!idx.isUnique,
+            })),
+            ...t.uniques.map(u => ({
+              columnNames: [...u.columnNames],
+              isUnique: true,
+            })),
+          ].filter(idx => {
+            const key = `${idx.isUnique ? 'U' : 'I'}:${idx.columnNames.join(',')}`;
+            if (uniqueKeys.has(key)) {
+              return false;
+            }
+            uniqueKeys.add(key);
+            return true;
+          }).sort((a, b) =>
+            `${a.columnNames.join(',')}:${a.isUnique}`.localeCompare(`${b.columnNames.join(',')}:${b.isUnique}`)
+          );
+
+          const foreignKeys = t.foreignKeys
+            .map(fk => ({
+              columnNames: [...fk.columnNames],
+              referencedTableName: normalizeTableName(fk.referencedTableName),
+              referencedColumnNames: [...fk.referencedColumnNames],
+              onDelete: (fk.onDelete ?? 'NO ACTION').toUpperCase(),
+            }))
+            .sort((a, b) =>
+              `${a.columnNames.join(',')}->${a.referencedTableName}(${a.referencedColumnNames.join(',')})`
+                .localeCompare(`${b.columnNames.join(',')}->${b.referencedTableName}(${b.referencedColumnNames.join(',')})`)
+            );
+
+          return {
+            name: normalizeTableName(t.name),
+            columns: t.columns
+              .map(c => ({
+                name: c.name,
+                isNullable: c.isNullable,
+                isPrimary: c.isPrimary,
+              }))
+              .sort((a, b) => a.name.localeCompare(b.name)),
+            indexes,
+            foreignKeys,
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+    } finally {
       await runner.release();
     }
   };
@@ -238,5 +301,18 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
     const migrated = await reopen();
     expect((await migrated.getRepository(VersionEntity).find())[0].version).to.equal(DataStructureVersion);
     expect(await migrated.getRepository(SharingEntity).count()).to.equal(2);
+  });
+
+  it('produces a schema equivalent to a fresh database when migrating from version 44 to current', async () => {
+    const freshConn = await SQLConnection.getConnection() as DataSource;
+    const freshSchema = await snapshotSchema(freshConn);
+    expect(freshSchema.length).to.be.greaterThan(0);
+
+    await downgradeTo44(freshConn, false);
+    const migratedConn = await reopen();
+    expect((await migratedConn.getRepository(VersionEntity).find())[0].version).to.equal(DataStructureVersion);
+
+    const migratedSchema = await snapshotSchema(migratedConn);
+    expect(migratedSchema).to.deep.equal(freshSchema);
   });
 });
