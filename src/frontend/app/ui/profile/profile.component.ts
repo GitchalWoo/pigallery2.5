@@ -33,6 +33,7 @@ interface HandoverOption {
 }
 
 interface RevealedSecret {
+  tokenId: number;
   tokenName: string;
   secret: string;
 }
@@ -132,7 +133,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
         preset,
         expiresInMs: Number(this.selectedExpiryMs()),
       });
-      this.revealedSecret.set({tokenName: created.token.name, secret: created.secret});
+      this.revealedSecret.set({tokenId: created.token.id, tokenName: created.token.name, secret: created.secret});
       this.tokenName.set('');
       this.selectedPreset.set(PersonalAccessTokenPreset.ReadOnly);
       this.selectedExpiryMs.set(PAT_DEFAULT_EXPIRY_MS);
@@ -164,7 +165,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
       const rotated = await this.patService.rotateOwn(token.id, {
         handoverMs: Number(this.selectedHandoverMs()),
       });
-      this.revealedSecret.set({tokenName: rotated.token.name, secret: rotated.secret});
+      this.revealedSecret.set({tokenId: rotated.token.id, tokenName: rotated.token.name, secret: rotated.secret});
       this.rotatingTokenId.set(null);
       await this.loadTokens();
     } catch (err) {
@@ -192,7 +193,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
     try {
       await this.patService.revokeOwn(token.id);
       this.revokingTokenId.set(null);
-      if (this.revealedSecret()?.tokenName === token.name) {
+      if (this.revealedSecret()?.tokenId === token.id) {
         this.revealedSecret.set(null);
       }
       await this.loadTokens();

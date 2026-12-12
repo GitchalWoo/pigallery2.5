@@ -439,6 +439,10 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
+    if (BearerAuth.hasBearerHeader(req)) {
+      res.status(403);
+      return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot establish a browser session'));
+    }
     try {
       const user = await OIDCAuthService.getUserFromAuthenticationResponse(req);
       await AuthenticationMWs.startSession(req, user, true);

@@ -126,7 +126,7 @@ export class SessionManager {
     const dayKey = SessionManager.getDayKey();
     const projectionKey = this.getProjectionKeyForUser(user);
     const cached = this.tokenContexts.get(user.id);
-    if (cached && cached.dayKey === dayKey && cached.projectionKey === projectionKey) {
+    if (cached && cached.dayKey === dayKey && cached.projectionKey === projectionKey && cached.context.user.role === user.role) {
       return cached.context;
     }
     const generation = this.stampGeneration;

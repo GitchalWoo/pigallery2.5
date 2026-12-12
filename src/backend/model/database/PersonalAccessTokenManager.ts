@@ -159,12 +159,12 @@ export class PersonalAccessTokenManager implements IObjectManager {
     }
 
     const connection = await SQLConnection.getConnection();
-    const owner = await connection.getRepository(UserEntity).findOneBy({id: ownerId});
-    if (!owner) {
-      throw new PersonalAccessTokenError('not_found', 'Account not found');
-    }
 
     const runCreate = async (): Promise<CreatedPersonalAccessTokenDTO> => {
+      const owner = await connection.getRepository(UserEntity).findOneBy({id: ownerId});
+      if (!owner) {
+        throw new PersonalAccessTokenError('not_found', 'Account not found');
+      }
       const now = Date.now();
       const repo = connection.getRepository(PersonalAccessTokenEntity);
       const activeCount = await repo.countBy({

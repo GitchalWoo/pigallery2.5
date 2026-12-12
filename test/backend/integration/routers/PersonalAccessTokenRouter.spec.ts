@@ -466,12 +466,21 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
       .set('Authorization', 'Bearer ' + roSecret);
     expect(manageWithBearer.status).to.equal(403);
 
-    // Bearer cannot login or logout (even with valid session CSRF token)
+    // Bearer cannot login, start OIDC login, or logout (even with valid session CSRF token)
     const bearerLogout = await adminAgent
       .post(Config.Server.apiPath + '/user/logout')
       .set(CustomHeaders.csrfToken, adminCsrf)
       .set('Authorization', 'Bearer ' + roSecret);
     expect(bearerLogout.status).to.equal(403);
+
+    const bearerOidcLogin = await anonAgent
+      .get(Config.Server.apiPath + '/auth/oidc/login')
+      .set('Authorization', 'Bearer ' + roSecret);
+    expect(bearerOidcLogin.status).to.equal(403);
+    const bearerOidcCallback = await anonAgent
+      .get(Config.Server.apiPath + '/auth/oidc/callback')
+      .set('Authorization', 'Bearer ' + roSecret);
+    expect(bearerOidcCallback.status).to.equal(403);
 
     // Optional login: visitor cannot manage tokens; invalid Bearer still returns 401 (no visitor fallback)
     Config.Users.authenticationRequired = false;
