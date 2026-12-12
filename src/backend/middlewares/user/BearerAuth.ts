@@ -107,9 +107,8 @@ export class BearerAuth {
     return BearerAuth.authenticate(req, res, next, 'token:me');
   }
 
-  public static rejectBearer(req: Request, res: Response, next: NextFunction): void {
+  public static rejectBearer(req: Request, _res: Response, next: NextFunction): void {
     if (BearerAuth.hasBearerHeader(req)) {
-      res.status(403);
       return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token is not permitted on this endpoint'));
     }
     return next();

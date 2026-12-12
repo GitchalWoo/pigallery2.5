@@ -214,9 +214,11 @@ export default tseslint.config(
       }],
     },
   },
+  // Flat config replaces (does not merge) `no-restricted-syntax` in later matching blocks.
+  // Any future backend `no-restricted-syntax` block must spread `...sqlLowerSelectors` and
+  // `...bearerAuthSelectors` (except `BearerAuth.ts` itself) so those checks are not dropped.
   {
-    files: ["src/backend/**/*.ts"],
-    ignores: ["**/*.spec.ts"],
+    files: ["src/backend/middlewares/user/BearerAuth.ts"],
     rules: {
       'no-restricted-syntax': ['error', ...sqlLowerSelectors],
     },
