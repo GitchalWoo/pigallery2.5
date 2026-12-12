@@ -54,12 +54,10 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
   ): Promise<'created' | 'exists' | 'conflict'> {
     const run = async (): Promise<'created' | 'exists' | 'conflict'> => {
       const connection = await SQLConnection.getConnection();
-      // Case-insensitive match keeps SQLite and MariaDB consistent on duplicate/conflicting album names.
-      const existing = await connection
-        .getRepository(AlbumBaseEntity)
-        .createQueryBuilder('album')
-        .where('LOWER(album.name) = LOWER(:name)', {name})
-        .getMany();
+      // Full Unicode case-insensitive match in JS so SQLite (ASCII-only LOWER) and MariaDB agree on names like ŁÓDŹ / łódź.
+      const normalizedName = name.toLowerCase();
+      const allAlbums = await connection.getRepository(AlbumBaseEntity).find();
+      const existing = allAlbums.filter(album => album.name.toLowerCase() === normalizedName);
 
       if (existing.length > 0) {
         const targetCanonical = SearchQueryUtils.stringifyForComparison(searchQuery);

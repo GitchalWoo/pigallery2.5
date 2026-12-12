@@ -45,6 +45,7 @@ export class PersonalAccessTokenManager implements IObjectManager {
   private static readonly SECRET_BYTES = 32;
   public static readonly LAST_USED_THROTTLE_MS = 60 * 1000;
   private static readonly RETENTION_MS = 30 * PAT_DAY_MS;
+  private readonly createChains = new Map<number, Promise<unknown>>();
 
   public static generateSecret(): string {
     return this.SECRET_PREFIX + crypto.randomBytes(this.SECRET_BYTES).toString('base64url');
@@ -159,40 +160,53 @@ export class PersonalAccessTokenManager implements IObjectManager {
       throw new PersonalAccessTokenError('not_found', 'Account not found');
     }
 
-    const now = Date.now();
-    const repo = connection.getRepository(PersonalAccessTokenEntity);
-    const activeCount = await repo.countBy({
-      userId: ownerId,
-      revokedAt: IsNull(),
-      expiresAt: MoreThan(now),
-    });
-    if (activeCount >= PAT_MAX_ACTIVE_PER_USER) {
-      throw new PersonalAccessTokenError('input', `Maximum of ${PAT_MAX_ACTIVE_PER_USER} active tokens reached`);
-    }
+    const runCreate = async (): Promise<CreatedPersonalAccessTokenDTO> => {
+      const now = Date.now();
+      const repo = connection.getRepository(PersonalAccessTokenEntity);
+      const activeCount = await repo.countBy({
+        userId: ownerId,
+        revokedAt: IsNull(),
+        expiresAt: MoreThan(now),
+      });
+      if (activeCount >= PAT_MAX_ACTIVE_PER_USER) {
+        throw new PersonalAccessTokenError('input', `Maximum of ${PAT_MAX_ACTIVE_PER_USER} active tokens reached`);
+      }
 
-    const resolved = PersonalAccessTokenManager.resolveScopesForPreset(preset, owner.role);
-    const secret = PersonalAccessTokenManager.generateSecret();
+      const resolved = PersonalAccessTokenManager.resolveScopesForPreset(preset, owner.role);
+      const secret = PersonalAccessTokenManager.generateSecret();
 
-    const entity = new PersonalAccessTokenEntity();
-    entity.user = owner;
-    entity.userId = owner.id;
-    entity.name = validName;
-    entity.preset = resolved.preset;
-    entity.scopes = resolved.scopes;
-    entity.tokenHash = PersonalAccessTokenManager.hashSecret(secret);
-    entity.previousTokenHash = null;
-    entity.previousExpiresAt = null;
-    entity.createdAt = now;
-    entity.expiresAt = now + expiresInMs;
-    entity.lastUsedAt = null;
-    entity.rotatedAt = null;
-    entity.revokedAt = null;
+      const entity = new PersonalAccessTokenEntity();
+      entity.user = owner;
+      entity.userId = owner.id;
+      entity.name = validName;
+      entity.preset = resolved.preset;
+      entity.scopes = resolved.scopes;
+      entity.tokenHash = PersonalAccessTokenManager.hashSecret(secret);
+      entity.previousTokenHash = null;
+      entity.previousExpiresAt = null;
+      entity.createdAt = now;
+      entity.expiresAt = now + expiresInMs;
+      entity.lastUsedAt = null;
+      entity.rotatedAt = null;
+      entity.revokedAt = null;
 
-    const saved = await repo.save(entity);
-    return {
-      token: this.toDTO(saved, owner.role, now),
-      secret,
+      const saved = await repo.save(entity);
+      return {
+        token: this.toDTO(saved, owner.role, now),
+        secret,
+      };
     };
+
+    const prev = this.createChains.get(ownerId) ?? Promise.resolve();
+    const next = prev.then(runCreate, runCreate);
+    const cleanup = next.then(() => undefined, () => undefined);
+    this.createChains.set(ownerId, cleanup);
+    void cleanup.finally(() => {
+      if (this.createChains.get(ownerId) === cleanup) {
+        this.createChains.delete(ownerId);
+      }
+    });
+    return next;
   }
 
   public async listForUser(userId: number): Promise<PersonalAccessTokenDTO[]> {
@@ -265,7 +279,7 @@ export class PersonalAccessTokenManager implements IObjectManager {
     const previousTokenHash = parsedHandover > 0 ? token.tokenHash : null;
     const previousExpiresAt = parsedHandover > 0 ? Math.min(now + parsedHandover, token.expiresAt) : null;
 
-    // Conditional update prevents rotation from overwriting a concurrent revocation or expiry.
+    // Conditional update with expected tokenHash prevents concurrent rotation or revocation races.
     const updateResult = await repo.createQueryBuilder()
       .update(PersonalAccessTokenEntity)
       .set({
@@ -274,9 +288,10 @@ export class PersonalAccessTokenManager implements IObjectManager {
         previousTokenHash,
         previousExpiresAt,
       })
-      .where('id = :id AND userId = :userId AND revokedAt IS NULL AND expiresAt > :now', {
+      .where('id = :id AND userId = :userId AND tokenHash = :expectedHash AND revokedAt IS NULL AND expiresAt > :now', {
         id: tokenId,
         userId: ownerId,
+        expectedHash: token.tokenHash,
         now,
       })
       .execute();

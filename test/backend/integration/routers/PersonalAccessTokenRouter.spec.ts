@@ -355,6 +355,32 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
       .where('LOWER(a.name) = LOWER(:name)', {name: 'Concurrent Album'}).getMany();
     expect(allConcurrent).to.have.lengthOf(1);
 
+    // Unicode / Polish case differences (ŁÓDŹ vs łódź) do not create duplicates on SQLite or MariaDB
+    const pl1 = await anonAgent.put(Config.Server.apiPath + '/albums/saved-searches')
+      .set('Authorization', 'Bearer ' + curatorSecret)
+      .send({name: 'ŁÓDŹ', searchQuery: query});
+    expect(pl1.status).to.equal(200);
+    const pl2 = await anonAgent.put(Config.Server.apiPath + '/albums/saved-searches')
+      .set('Authorization', 'Bearer ' + curatorSecret)
+      .send({name: 'łódź', searchQuery: query});
+    expect(pl2.status).to.equal(200);
+    const plAlbums = (await conn.getRepository(SavedSearchEntity).find()).filter(a => a.name.toLowerCase() === 'łódź');
+    expect(plAlbums).to.have.lengthOf(1);
+    const plConflict = await anonAgent.put(Config.Server.apiPath + '/albums/saved-searches')
+      .set('Authorization', 'Bearer ' + curatorSecret)
+      .send({name: 'łódź', searchQuery: {type: SearchQueryTypes.any_text, value: 'other'}});
+    expect(plConflict.status).to.equal(409);
+
+    // Overly deep agent search query is rejected with 400
+    let deepQuery: Record<string, unknown> = {type: SearchQueryTypes.any_text, value: 'leaf'};
+    for (let i = 0; i < 12; i++) {
+      deepQuery = {type: SearchQueryTypes.AND, list: [deepQuery]};
+    }
+    const deepRes = await anonAgent.put(Config.Server.apiPath + '/albums/saved-searches')
+      .set('Authorization', 'Bearer ' + curatorSecret)
+      .send({name: 'Too Deep', searchQuery: deepQuery});
+    expect(deepRes.status).to.equal(400);
+
     // Documented example query is valid and accepted
     const docQuery = {type: 1, list: [{type: 10, min: 1735689600000, max: 1767139200000}, {type: 12, min: 4}]};
     expect(SearchQueryUtils.isKnownQuery(docQuery)).to.equal(true);
@@ -569,5 +595,44 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
     const httpsViaProxy = await runMiddleware({protocol: 'https'});
     expect(httpsViaProxy.status).to.equal(200);
     expect(httpsViaProxy.err).to.equal(undefined);
+  });
+
+  it('re-evaluates global access settings immediately and prevents simultaneous rotation races', async () => {
+    const created = await userAgent.post(Config.Server.apiPath + '/tokens')
+      .set(CustomHeaders.csrfToken, userCsrf)
+      .send({name: 'Global Filter & Rotate', preset: PersonalAccessTokenPreset.ReadOnly, expiresInMs: PAT_HOUR_MS});
+    const tokenId = created.body.result.token.id as number;
+    const secret = created.body.result.secret as string;
+
+    const query: TextSearch = {type: SearchQueryTypes.any_text, value: 'photo'};
+    const beforeBlock = await anonAgent
+      .get(Config.Server.apiPath + '/search/' + encodeURIComponent(JSON.stringify(query)))
+      .set('Authorization', 'Bearer ' + secret);
+    expect(beforeBlock.status).to.equal(200);
+    expect(beforeBlock.body.result.searchResult.media.length).to.be.greaterThan(0);
+
+    // Changing global Config.Users.blockQuery takes effect on the very next PAT request without invalidateSessionCache()
+    const origBlockQuery = Config.Users.blockQuery;
+    Config.Users.blockQuery = {type: SearchQueryTypes.file_name, value: 'photo.jpg'} as TextSearch;
+    try {
+      const afterBlock = await anonAgent
+        .get(Config.Server.apiPath + '/search/' + encodeURIComponent(JSON.stringify(query)))
+        .set('Authorization', 'Bearer ' + secret);
+      expect(afterBlock.status).to.equal(200);
+      expect(afterBlock.body.result.searchResult.media ?? []).to.have.lengthOf(0);
+    } finally {
+      Config.Users.blockQuery = origBlockQuery;
+    }
+
+    // Two simultaneous rotations on the same token: only one succeeds, the other fails on the tokenHash guard
+    const om = ObjectManagers.getInstance();
+    const outcomes = await Promise.allSettled([
+      om.PersonalAccessTokenManager.rotate(tokenId, userId, 0),
+      om.PersonalAccessTokenManager.rotate(tokenId, userId, 0),
+    ]);
+    const fulfilled = outcomes.filter(o => o.status === 'fulfilled');
+    const rejected = outcomes.filter(o => o.status === 'rejected');
+    expect(fulfilled).to.have.lengthOf(1);
+    expect(rejected).to.have.lengthOf(1);
   });
 });

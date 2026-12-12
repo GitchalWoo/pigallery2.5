@@ -8,6 +8,36 @@ import type {SearchQueryDTO} from '../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../common/SearchQueryUtils';
 
 export class AlbumMWs {
+  private static readonly MAX_AGENT_QUERY_BYTES = 8192;
+  private static readonly MAX_AGENT_QUERY_DEPTH = 10;
+  private static readonly MAX_AGENT_QUERY_NODES = 50;
+
+  private static validateAgentQueryLimits(query: SearchQueryDTO): string | null {
+    const serialized = JSON.stringify(query);
+    if (serialized.length > AlbumMWs.MAX_AGENT_QUERY_BYTES) {
+      return `Search query exceeds maximum size of ${AlbumMWs.MAX_AGENT_QUERY_BYTES} bytes`;
+    }
+    let nodes = 0;
+    const visit = (node: unknown, depth: number): string | null => {
+      if (depth > AlbumMWs.MAX_AGENT_QUERY_DEPTH) {
+        return `Search query exceeds maximum depth of ${AlbumMWs.MAX_AGENT_QUERY_DEPTH}`;
+      }
+      nodes++;
+      if (nodes > AlbumMWs.MAX_AGENT_QUERY_NODES) {
+        return `Search query exceeds maximum of ${AlbumMWs.MAX_AGENT_QUERY_NODES} terms`;
+      }
+      if (node && typeof node === 'object' && 'list' in node && Array.isArray((node as {list: unknown[]}).list)) {
+        for (const child of (node as {list: unknown[]}).list) {
+          const err = visit(child, depth + 1);
+          if (err) {
+            return err;
+          }
+        }
+      }
+      return null;
+    };
+    return visit(query, 1);
+  }
   public static async listAlbums(
     req: Request,
     res: Response,
@@ -82,6 +112,10 @@ export class AlbumMWs {
         }
         if (!SearchQueryUtils.isKnownQuery(searchQuery)) {
           return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid search query'));
+        }
+        const limitError = AlbumMWs.validateAgentQueryLimits(searchQuery);
+        if (limitError) {
+          return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, limitError));
         }
         const outcome = await ObjectManagers.getInstance().AlbumManager.addSavedSearchForAgent(
           name,
