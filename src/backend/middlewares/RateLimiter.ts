@@ -2,6 +2,7 @@ import {NextFunction, Request, Response} from 'express';
 import {MemoryStore, rateLimit, RateLimitRequestHandler} from 'express-rate-limit';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {Config} from '../../common/config/private/Config';
+import {BearerAuth} from './user/BearerAuth';
 
 export interface RateLimitOptions {
   windowMs: number;
@@ -40,8 +41,7 @@ export class RateLimiter {
           return true;
         }
         if (options.skipAuthenticated) {
-          const authHeader = req.headers?.['authorization'];
-          if (typeof authHeader === 'string' && /^bearer(?:\s|$)/i.test(authHeader.trim())) {
+          if (BearerAuth.hasBearerHeader(req)) {
             return false;
           }
           if (!Config.Users.authenticationRequired) {

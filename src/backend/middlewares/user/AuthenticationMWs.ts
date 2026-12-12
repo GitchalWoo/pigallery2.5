@@ -18,6 +18,7 @@ import {DirectoryAccess, DirectoryAccessTypes} from '../../model/DirectoryAccess
 import {CSRFProtection} from '../CSRFProtection';
 import {CustomHeaders} from '../../../common/CustomHeaders';
 import {RequestSession} from '../RequestSession';
+import {BearerAuth} from './BearerAuth';
 import {PersonalAccessTokenScope} from '../../../common/entities/PersonalAccessTokenDTO';
 
 const LOG_TAG = 'AuthenticationMWs';
@@ -53,87 +54,12 @@ export class AuthenticationMWs {
     NotificationManager.warning(msg);
   }
 
-  private static readonly LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
-
-  public static hasBearerHeader(req: Request): boolean {
-    const header = req.headers?.['authorization'];
-    return typeof header === 'string' && /^bearer(?:\s|$)/i.test(header.trim());
-  }
-
-  private static extractBearerSecret(req: Request): string | null {
-    const header = req.headers?.['authorization'];
-    if (typeof header !== 'string') {
-      return null;
-    }
-    const match = /^bearer\s+(\S+)$/i.exec(header.trim());
-    return match ? match[1] : null;
-  }
-
-  private static isSecureOrLoopback(req: Request): boolean {
-    if (req.secure || req.protocol === 'https') {
-      return true;
-    }
-    const remote = req.socket?.remoteAddress ?? '';
-    const clientIp = req.ip ?? remote;
-    return AuthenticationMWs.LOOPBACK_ADDRESSES.has(remote) && AuthenticationMWs.LOOPBACK_ADDRESSES.has(clientIp);
-  }
-
-  private static async authenticateBearer(
-    req: Request,
-    res: Response,
-    next: NextFunction,
-    requiredScope: PersonalAccessTokenScope | 'token:me' | null
-  ): Promise<void> {
-    if (!AuthenticationMWs.isSecureOrLoopback(req)) {
-      res.setHeader('WWW-Authenticate', 'Bearer error="invalid_request", error_description="HTTPS is required"');
-      res.status(401);
-      return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'HTTPS is required for Bearer authentication'));
-    }
-
-    const secret = AuthenticationMWs.extractBearerSecret(req);
-    if (!secret) {
-      res.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
-      res.status(401);
-      return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Invalid personal access token'));
-    }
-
-    try {
-      const authenticated = await ObjectManagers.getInstance().PersonalAccessTokenManager.authenticate(secret);
-      if (!authenticated) {
-        AuthenticationMWs.logFailedLogin(req, 'with personal access token');
-        res.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
-        res.status(401);
-        return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Invalid or expired personal access token'));
-      }
-
-      const owner: SessionUser = Utils.clone(authenticated.owner);
-      delete owner.password;
-      req.patContext = await ObjectManagers.getInstance().SessionManager.getOrBuildTokenContext(owner);
-      req.personalAccessToken = {
-        id: authenticated.id,
-        name: authenticated.name,
-        scopes: authenticated.effectiveScopes,
-        expiresAt: authenticated.expiresAt,
-      };
-
-      if (requiredScope !== 'token:me' && (requiredScope === null || !authenticated.effectiveScopes.includes(requiredScope))) {
-        res.status(403);
-        return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token does not allow this operation'));
-      }
-
-      return next();
-    } catch (err) {
-      res.status(500);
-      return next(new ErrorDTO(ErrorCodes.INTERNAL, null, err));
-    }
-  }
-
   public static async tryAuthenticate(
     req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (AuthenticationMWs.hasBearerHeader(req)) {
+    if (BearerAuth.hasBearerHeader(req)) {
       return next();
     }
     try {
@@ -155,24 +81,11 @@ export class AuthenticationMWs {
       res: Response,
       next: NextFunction
     ): Promise<void> {
-      if (AuthenticationMWs.hasBearerHeader(req)) {
-        return AuthenticationMWs.authenticateBearer(req, res, next, requiredScope);
+      if (BearerAuth.hasBearerHeader(req)) {
+        return BearerAuth.authenticate(req, res, next, requiredScope);
       }
       return AuthenticationMWs.authenticateSession(req, res, next);
     };
-  }
-
-  public static async authenticateTokenMe(
-    req: Request,
-    res: Response,
-    next: NextFunction
-  ): Promise<void> {
-    if (!AuthenticationMWs.hasBearerHeader(req)) {
-      res.setHeader('WWW-Authenticate', 'Bearer');
-      res.status(401);
-      return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Bearer token required'));
-    }
-    return AuthenticationMWs.authenticateBearer(req, res, next, 'token:me');
   }
 
   public static async authenticate(
@@ -180,8 +93,8 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (AuthenticationMWs.hasBearerHeader(req)) {
-      return AuthenticationMWs.authenticateBearer(req, res, next, null);
+    if (BearerAuth.hasBearerHeader(req)) {
+      return BearerAuth.authenticate(req, res, next, null);
     }
     return AuthenticationMWs.authenticateSession(req, res, next);
   }
@@ -194,6 +107,11 @@ export class AuthenticationMWs {
     try {
       const hadAccount = typeof req.session.context?.user?.id === 'number';
       if (await AuthenticationMWs.restoreSession(req)) {
+        const ctx = req.session.context!;
+        RequestSession.setAuthContext(req, {
+          method: ctx.user.usedSharingKey ? 'sharing' : 'session',
+          session: ctx,
+        });
         return next();
       }
       // Optional login: a request made for an account that has no session any more (timeout, password change,
@@ -225,6 +143,7 @@ export class AuthenticationMWs {
     const user = await AuthenticationMWs.getSharingUser(req).catch((): null => null);
     if (user) {
       await AuthenticationMWs.startSession(req, user);
+      RequestSession.setAuthContext(req, {method: 'sharing', session: req.session.context!});
       return true;
     }
 
@@ -236,6 +155,7 @@ export class AuthenticationMWs {
     // Middleware needs the context for this request. Cookie-session only serializes
     // enumerable properties, so a visitor does not acquire a persistent identity.
     Object.defineProperty(req.session, 'context', {value: context, configurable: true, writable: true, enumerable: false});
+    RequestSession.setAuthContext(req, {method: 'visitor', session: context});
     return true;
   }
 
@@ -446,7 +366,7 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): void {
-    if (AuthenticationMWs.hasBearerHeader(req)) {
+    if (BearerAuth.hasBearerHeader(req)) {
       res.status(403);
       return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot establish a browser session'));
     }
@@ -553,7 +473,7 @@ export class AuthenticationMWs {
   }
 
   public static logout(req: Request, res: Response, next: NextFunction): void {
-    if (AuthenticationMWs.hasBearerHeader(req)) {
+    if (BearerAuth.hasBearerHeader(req)) {
       res.status(403);
       return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot log out a browser session'));
     }

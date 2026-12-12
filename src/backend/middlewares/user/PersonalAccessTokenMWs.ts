@@ -24,12 +24,13 @@ export class PersonalAccessTokenMWs {
   }
 
   public static getTokenMe(req: Request, res: Response, next: NextFunction): void {
-    if (!req.personalAccessToken) {
+    const token = RequestSession.getToken(req);
+    if (!token) {
       res.status(401);
       return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Bearer token required'));
     }
     res.setHeader('Cache-Control', 'no-store');
-    req.resultPipe = req.personalAccessToken;
+    req.resultPipe = token;
     return next();
   }
 

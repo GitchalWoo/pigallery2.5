@@ -3,7 +3,6 @@ import * as crypto from 'node:crypto';
 import {CookieNames} from '../../common/CookieNames';
 import {CustomHeaders} from '../../common/CustomHeaders';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
-import {Config} from '../../common/config/private/Config';
 
 export class CSRFProtection {
   private static readonly TOKEN_BYTE_LENGTH = 32;
@@ -45,16 +44,7 @@ export class CSRFProtection {
       return next();
     }
 
-    // Exempt only mutating routes that explicitly authenticate Bearer tokens (never browser-only routes).
-    const authHeader = req.headers?.['authorization'];
-    const isBearer = typeof authHeader === 'string' && /^bearer(?:\s|$)/i.test(authHeader.trim());
-    const requestPath = (req.path ?? '').replace(/\/+$/, '');
-    const isBearerAllowedMutation = method === 'PUT' && requestPath === Config.Server.apiPath + '/albums/saved-searches';
-    if (isBearer && isBearerAllowedMutation) {
-      return next();
-    }
-
-    // If there is no session or no active user context/session, CSRF does not apply (e.g. unauthenticated API endpoints)
+    // If there is no session or no active user context/session, CSRF does not apply (e.g. unauthenticated or pure Bearer requests)
     if (!req.session || !req.session.context?.user) {
       return next();
     }

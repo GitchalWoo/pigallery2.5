@@ -15,7 +15,7 @@ import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLarge
 const LOG_TAG = '[AlbumManager]';
 
 export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
-  private agentCreateChain: Promise<unknown> = Promise.resolve();
+  private idempotentCreateChain: Promise<unknown> = Promise.resolve();
 
   public async addIfNotExistSavedSearch(
     name: string,
@@ -48,7 +48,11 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
     this.resetMemoryCache();
   }
 
-  public async addSavedSearchForAgent(
+  /**
+   * Creates a saved search idempotently with full Unicode case-insensitive duplicate detection.
+   * Serialized in-process so concurrent retries with the same name and query never create duplicates.
+   */
+  public async createSavedSearchIdempotent(
     name: string,
     searchQuery: SearchQueryDTO
   ): Promise<'created' | 'exists' | 'conflict'> {
@@ -72,8 +76,8 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
       return 'created';
     };
 
-    const next = this.agentCreateChain.then(run, run);
-    this.agentCreateChain = next.then(() => undefined, () => undefined);
+    const next = this.idempotentCreateChain.then(run, run);
+    this.idempotentCreateChain = next.then(() => undefined, () => undefined);
     return next;
   }
 

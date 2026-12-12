@@ -8,23 +8,23 @@ import type {SearchQueryDTO} from '../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../common/SearchQueryUtils';
 
 export class AlbumMWs {
-  private static readonly MAX_AGENT_QUERY_BYTES = 8192;
-  private static readonly MAX_AGENT_QUERY_DEPTH = 10;
-  private static readonly MAX_AGENT_QUERY_NODES = 50;
+  private static readonly MAX_SAVED_QUERY_BYTES = 8192;
+  private static readonly MAX_SAVED_QUERY_DEPTH = 10;
+  private static readonly MAX_SAVED_QUERY_NODES = 50;
 
-  private static validateAgentQueryLimits(query: SearchQueryDTO): string | null {
+  private static validateSavedQueryLimits(query: SearchQueryDTO): string | null {
     const serialized = JSON.stringify(query);
-    if (Buffer.byteLength(serialized, 'utf8') > AlbumMWs.MAX_AGENT_QUERY_BYTES) {
-      return `Search query exceeds maximum size of ${AlbumMWs.MAX_AGENT_QUERY_BYTES} bytes`;
+    if (Buffer.byteLength(serialized, 'utf8') > AlbumMWs.MAX_SAVED_QUERY_BYTES) {
+      return `Search query exceeds maximum size of ${AlbumMWs.MAX_SAVED_QUERY_BYTES} bytes`;
     }
     let nodes = 0;
     const visit = (node: unknown, depth: number): string | null => {
-      if (depth > AlbumMWs.MAX_AGENT_QUERY_DEPTH) {
-        return `Search query exceeds maximum depth of ${AlbumMWs.MAX_AGENT_QUERY_DEPTH}`;
+      if (depth > AlbumMWs.MAX_SAVED_QUERY_DEPTH) {
+        return `Search query exceeds maximum depth of ${AlbumMWs.MAX_SAVED_QUERY_DEPTH}`;
       }
       nodes++;
-      if (nodes > AlbumMWs.MAX_AGENT_QUERY_NODES) {
-        return `Search query exceeds maximum of ${AlbumMWs.MAX_AGENT_QUERY_NODES} terms`;
+      if (nodes > AlbumMWs.MAX_SAVED_QUERY_NODES) {
+        return `Search query exceeds maximum of ${AlbumMWs.MAX_SAVED_QUERY_NODES} terms`;
       }
       if (node && typeof node === 'object' && 'list' in node && Array.isArray((node as {list: unknown[]}).list)) {
         for (const child of (node as {list: unknown[]}).list) {
@@ -104,8 +104,11 @@ export class AlbumMWs {
       );
     }
     const searchQuery = body.searchQuery as SearchQueryDTO;
+    // Token-authenticated API calls use strict query limits and idempotent duplicate handling;
+    // browser sessions retain legacy album creation behavior.
+    const useIdempotentPolicy = RequestSession.isTokenAuth(req);
     try {
-      if (req.personalAccessToken) {
+      if (useIdempotentPolicy) {
         const name = body.name.trim();
         if (name.length === 0) {
           return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Album name is required'));
@@ -113,11 +116,11 @@ export class AlbumMWs {
         if (!SearchQueryUtils.isKnownQuery(searchQuery)) {
           return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid search query'));
         }
-        const limitError = AlbumMWs.validateAgentQueryLimits(searchQuery);
+        const limitError = AlbumMWs.validateSavedQueryLimits(searchQuery);
         if (limitError) {
           return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, limitError));
         }
-        const outcome = await ObjectManagers.getInstance().AlbumManager.addSavedSearchForAgent(
+        const outcome = await ObjectManagers.getInstance().AlbumManager.createSavedSearchIdempotent(
           name,
           searchQuery
         );

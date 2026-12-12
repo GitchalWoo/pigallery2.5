@@ -2,6 +2,7 @@ import {Express} from 'express';
 import {Config} from '../../common/config/private/Config';
 import {UserRoles} from '../../common/entities/UserDTO';
 import {AuthenticationMWs} from '../middlewares/user/AuthenticationMWs';
+import {BearerAuth} from '../middlewares/user/BearerAuth';
 import {UserMWs} from '../middlewares/user/UserMWs';
 import {PersonalAccessTokenMWs} from '../middlewares/user/PersonalAccessTokenMWs';
 import {RenderingMWs} from '../middlewares/RenderingMWs';
@@ -33,7 +34,7 @@ export class PersonalAccessTokenRouter {
   private static addTokenMe(app: Express): void {
     app.get(
       Config.Server.apiPath + '/token/me',
-      AuthenticationMWs.authenticateTokenMe,
+      BearerAuth.authenticateTokenMe,
       PersonalAccessTokenMWs.getTokenMe,
       ServerTimingMWs.addServerTiming,
       RenderingMWs.renderResult

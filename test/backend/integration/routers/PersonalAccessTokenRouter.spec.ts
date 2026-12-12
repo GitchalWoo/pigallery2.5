@@ -18,7 +18,7 @@ import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites
 import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
 import {RouteTestingHelper} from './RouteTestingHelper';
 import {Logger} from '../../../../src/backend/Logger';
-import {AuthenticationMWs} from '../../../../src/backend/middlewares/user/AuthenticationMWs';
+import {BearerAuth} from '../../../../src/backend/middlewares/user/BearerAuth';
 import {SearchQueryUtils} from '../../../../src/common/SearchQueryUtils';
 import type {Request, Response} from 'express';
 import {
@@ -445,9 +445,17 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
       .set('Authorization', 'Bearer pg2_pat_invalid_secret');
     expect(badBearerWithCookie.status).to.equal(401);
 
-    // Mixed: Admin cookie + Read-only Bearer on album creation -> 403 (never uses Admin cookie)
+    // Mixed: Admin cookie + Read-only Bearer on album creation without CSRF -> 403 (CSRF blocks cookie-bearing write)
+    const roWithAdminCookieNoCsrf = await adminAgent
+      .put(Config.Server.apiPath + '/albums/saved-searches')
+      .set('Authorization', 'Bearer ' + roSecret)
+      .send({name: 'Bypass Attempt', searchQuery: {type: SearchQueryTypes.any_text, value: 'x'}});
+    expect(roWithAdminCookieNoCsrf.status).to.equal(403);
+
+    // Mixed: Admin cookie + Read-only Bearer with valid CSRF -> 403 (still uses Bearer, never Admin cookie)
     const roWithAdminCookie = await adminAgent
       .put(Config.Server.apiPath + '/albums/saved-searches')
+      .set(CustomHeaders.csrfToken, adminCsrf)
       .set('Authorization', 'Bearer ' + roSecret)
       .send({name: 'Bypass Attempt', searchQuery: {type: SearchQueryTypes.any_text, value: 'x'}});
     expect(roWithAdminCookie.status).to.equal(403);
@@ -458,9 +466,10 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
       .set('Authorization', 'Bearer ' + roSecret);
     expect(manageWithBearer.status).to.equal(403);
 
-    // Bearer cannot login or logout
+    // Bearer cannot login or logout (even with valid session CSRF token)
     const bearerLogout = await adminAgent
       .post(Config.Server.apiPath + '/user/logout')
+      .set(CustomHeaders.csrfToken, adminCsrf)
       .set('Authorization', 'Bearer ' + roSecret);
     expect(bearerLogout.status).to.equal(403);
 
@@ -585,7 +594,7 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
           return res;
         },
       } as unknown as Response;
-      void AuthenticationMWs.authenticateTokenMe(req, res, (err?: unknown) => resolve({status, err}));
+      void BearerAuth.authenticateTokenMe(req, res, (err?: unknown) => resolve({status, err}));
     });
 
     const plainHttp = await runMiddleware({});
