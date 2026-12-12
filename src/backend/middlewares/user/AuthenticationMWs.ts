@@ -507,6 +507,12 @@ export class AuthenticationMWs {
     req.session.stamp = stamp;
     req.session.rememberMe = rememberMe;
     AuthenticationMWs.extendSession(req);
+    if (req.authContext) {
+      RequestSession.setAuthContext(req, {
+        method: sessionUser.usedSharingKey ? 'sharing' : 'session',
+        session: context,
+      });
+    }
   }
 
   /**

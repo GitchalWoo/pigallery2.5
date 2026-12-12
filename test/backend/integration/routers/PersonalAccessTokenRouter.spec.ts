@@ -511,6 +511,28 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
       expect((await userAgent.get(Config.Server.apiPath + '/admin/tokens')).status).to.equal(403);
       expect((await userAgent.delete(Config.Server.apiPath + `/admin/tokens/${tokenId}`).set(CustomHeaders.csrfToken, userCsrf)).status).to.equal(403);
 
+      // Temporary feature toggle (Config.Album.enabled = false) during a role change/promotion
+      // affects effective scopes only and must not permanently prune stored album permissions
+      const origAlbumEnabled = Config.Album.enabled;
+      Config.Album.enabled = false;
+      try {
+        await om.UserManager.changeRole(tempAdmin.id, UserRoles.Developer);
+        const meWhileDisabled = await anonAgent
+          .get(Config.Server.apiPath + '/token/me')
+          .set('Authorization', 'Bearer ' + secret);
+        expect(meWhileDisabled.status).to.equal(200);
+        expect(meWhileDisabled.body.result.scopes).to.not.include(PersonalAccessTokenScope.AlbumsCreate);
+        expect(meWhileDisabled.body.result.scopes).to.not.include(PersonalAccessTokenScope.AlbumsRead);
+      } finally {
+        Config.Album.enabled = origAlbumEnabled;
+      }
+      const meAfterReenable = await anonAgent
+        .get(Config.Server.apiPath + '/token/me')
+        .set('Authorization', 'Bearer ' + secret);
+      expect(meAfterReenable.status).to.equal(200);
+      expect(meAfterReenable.body.result.scopes).to.include(PersonalAccessTokenScope.AlbumsRead);
+      expect(meAfterReenable.body.result.scopes).to.include(PersonalAccessTokenScope.AlbumsCreate);
+
       // Demoting owner permanently prunes albums:create so re-promotion does not restore it
       await om.UserManager.changeRole(tempAdmin.id, UserRoles.User);
       const meAfterDemote = await anonAgent
@@ -556,14 +578,38 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
         Logger.warn = origWarn;
       }
 
-      // Admin revocation works on another user's token
-      const userTok = await userAgent.post(Config.Server.apiPath + '/tokens')
-        .set(CustomHeaders.csrfToken, userCsrf)
-        .send({name: 'Admin Revocable', preset: PersonalAccessTokenPreset.ReadOnly, expiresInMs: PAT_HOUR_MS});
-      const adminRevoke = await adminAgent.delete(Config.Server.apiPath + `/admin/tokens/${userTok.body.result.token.id}`)
-        .set(CustomHeaders.csrfToken, adminCsrf);
-      expect(adminRevoke.status).to.equal(200);
-      expect((await anonAgent.get(Config.Server.apiPath + '/token/me').set('Authorization', 'Bearer ' + userTok.body.result.secret)).status).to.equal(401);
+      // Admin revocation works on another user's token and emits audit logs without secrets
+      const infoLogs: string[] = [];
+      const origInfo = Logger.info;
+      Logger.info = ((...args: unknown[]) => {
+        infoLogs.push(args.map(String).join(' '));
+      }) as typeof Logger.info;
+      try {
+        const userTok = await userAgent.post(Config.Server.apiPath + '/tokens')
+          .set(CustomHeaders.csrfToken, userCsrf)
+          .send({name: 'Admin Revocable', preset: PersonalAccessTokenPreset.ReadOnly, expiresInMs: PAT_HOUR_MS});
+        const tokId = userTok.body.result.token.id as number;
+        const tokSecret = userTok.body.result.secret as string;
+        const rot = await userAgent.post(Config.Server.apiPath + `/tokens/${tokId}/rotate`)
+          .set(CustomHeaders.csrfToken, userCsrf)
+          .send({handoverMs: 0});
+        const rotatedSecret = rot.body.result.secret as string;
+        const adminRevoke = await adminAgent.delete(Config.Server.apiPath + `/admin/tokens/${tokId}`)
+          .set(CustomHeaders.csrfToken, adminCsrf);
+        expect(adminRevoke.status).to.equal(200);
+        expect((await anonAgent.get(Config.Server.apiPath + '/token/me').set('Authorization', 'Bearer ' + rotatedSecret)).status).to.equal(401);
+
+        const joined = infoLogs.join('\n');
+        expect(joined).to.include(`Created token id=${tokId}`);
+        expect(joined).to.include(`Rotated token id=${tokId}`);
+        expect(joined).to.include(`Admin revoked token id=${tokId}`);
+        expect(joined).to.include('"Admin Revocable"');
+        expect(joined).to.include('preset=read-only');
+        expect(joined).to.not.include(tokSecret);
+        expect(joined).to.not.include(rotatedSecret);
+      } finally {
+        Logger.info = origInfo;
+      }
     } finally {
       await om.UserManager.deleteUser(tempAdmin.id);
     }

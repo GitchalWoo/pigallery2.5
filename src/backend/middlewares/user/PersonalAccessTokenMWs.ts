@@ -110,7 +110,11 @@ export class PersonalAccessTokenMWs {
   public static async revokeAsAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const tokenId = Number(req.params['id']);
-      const revoked = await ObjectManagers.getInstance().PersonalAccessTokenManager.revokeAsAdmin(tokenId);
+      const admin = RequestSession.getContext(req).user;
+      const revoked = await ObjectManagers.getInstance().PersonalAccessTokenManager.revokeAsAdmin(
+        tokenId,
+        {id: admin.id, name: admin.name}
+      );
       if (!revoked) {
         res.status(404);
         return next(new ErrorDTO(ErrorCodes.PATH_ERROR, 'Token not found'));

@@ -25,6 +25,8 @@ Every other endpoint (original photos/videos, best-fit videos/GPX, ZIP downloads
 Effective scopes, role checks, media allow/block lists and directory restrictions are re-evaluated on every request. Demoting an account permanently prunes lost scopes from its existing tokens so a later promotion does not silently restore them. Revoking a token ends both its active secret and any handover secret immediately. Changing an account's password or deleting the account revokes all of its tokens.
 
 > **OIDC accounts:** Disabling a user in an external OIDC provider does not automatically revoke their existing personal access tokens. Revoke them in **Administration → Users → Personal access tokens** or wait for them to expire.
+>
+> **Session security & audit logging:** Token creation and rotation require an active signed-in browser session protected by CSRF and Origin checks (step-up re-authentication / recent-login checks are not currently required; revoke compromised tokens from **My profile** or **Administration**, or change your password to revoke all of your tokens). Token creation, rotation, revocation, admin revocation, and role-change scope pruning are logged via `Logger.info` with actor, owner, token ID, name, and preset, without ever logging secrets.
 
 ## Deployment requirements
 

@@ -39,7 +39,8 @@ export class RequestSession {
 
   /**
    * The context of the authenticated request (unified authContext or logged-in cookie session).
-   * AuthenticationMWs.authenticate sets it, so a route that authenticates always has it.
+   * AuthenticationMWs.authenticate records authContext once per request; any handler that later
+   * replaces req.session.context in the same request must also update it via setAuthContext().
    */
   public static getContext(req: Request): SessionContext {
     if (req.authContext?.session) {

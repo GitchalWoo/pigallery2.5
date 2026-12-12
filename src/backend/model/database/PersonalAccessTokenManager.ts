@@ -5,6 +5,7 @@ import {PersonalAccessTokenEntity} from './enitites/PersonalAccessTokenEntity';
 import {UserEntity} from './enitites/UserEntity';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {Config} from '../../../common/config/private/Config';
+import {Logger} from '../../Logger';
 import {IObjectManager} from './IObjectManager';
 import {
   AdminPersonalAccessTokenDTO,
@@ -20,6 +21,7 @@ import {
   PersonalAccessTokenDTO,
   PersonalAccessTokenPreset,
   PersonalAccessTokenScope,
+  pruneScopesForRole,
 } from '../../../common/entities/PersonalAccessTokenDTO';
 
 export interface AuthenticatedPersonalAccessToken {
@@ -39,6 +41,8 @@ export class PersonalAccessTokenError extends Error {
     this.name = 'PersonalAccessTokenError';
   }
 }
+
+const LOG_TAG = '[PersonalAccessToken]';
 
 export class PersonalAccessTokenManager implements IObjectManager {
   private static readonly SECRET_PREFIX = 'pg2_pat_';
@@ -191,6 +195,10 @@ export class PersonalAccessTokenManager implements IObjectManager {
       entity.revokedAt = null;
 
       const saved = await repo.save(entity);
+      Logger.info(
+        LOG_TAG,
+        `Created token id=${saved.id} name=${JSON.stringify(saved.name)} preset=${saved.preset} owner=${JSON.stringify(owner.name)} (id=${owner.id}) expiresAt=${new Date(saved.expiresAt).toISOString()}`
+      );
       return {
         token: this.toDTO(saved, owner.role, now),
         secret,
@@ -308,6 +316,10 @@ export class PersonalAccessTokenManager implements IObjectManager {
       throw new PersonalAccessTokenError('not_found', 'Token was revoked during rotation');
     }
 
+    Logger.info(
+      LOG_TAG,
+      `Rotated token id=${updated.id} name=${JSON.stringify(updated.name)} preset=${updated.preset} owner=${JSON.stringify(updated.user.name)} (id=${updated.user.id}) handoverMs=${parsedHandover}`
+    );
     return {
       token: this.toDTO(updated, updated.user.role, now),
       secret,
@@ -318,21 +330,39 @@ export class PersonalAccessTokenManager implements IObjectManager {
     PersonalAccessTokenManager.validateId(tokenId);
     PersonalAccessTokenManager.validateId(userId);
     const connection = await SQLConnection.getConnection();
-    const result = await connection.getRepository(PersonalAccessTokenEntity).update(
+    const repo = connection.getRepository(PersonalAccessTokenEntity);
+    const existing = await repo.findOne({where: {id: tokenId, userId, revokedAt: IsNull()}, relations: {user: true}});
+    const result = await repo.update(
       {id: tokenId, userId, revokedAt: IsNull()},
       {revokedAt: Date.now(), previousTokenHash: null, previousExpiresAt: null}
     );
-    return (result.affected ?? 0) > 0;
+    const revoked = (result.affected ?? 0) > 0;
+    if (revoked) {
+      Logger.info(
+        LOG_TAG,
+        `Revoked token id=${tokenId} name=${JSON.stringify(existing?.name ?? '')} preset=${existing?.preset ?? 'unknown'} owner=${JSON.stringify(existing?.user?.name ?? '')} (id=${userId})`
+      );
+    }
+    return revoked;
   }
 
-  public async revokeAsAdmin(tokenId: number): Promise<boolean> {
+  public async revokeAsAdmin(tokenId: number, admin?: {id: number; name: string}): Promise<boolean> {
     PersonalAccessTokenManager.validateId(tokenId);
     const connection = await SQLConnection.getConnection();
-    const result = await connection.getRepository(PersonalAccessTokenEntity).update(
+    const repo = connection.getRepository(PersonalAccessTokenEntity);
+    const existing = await repo.findOne({where: {id: tokenId, revokedAt: IsNull()}, relations: {user: true}});
+    const result = await repo.update(
       {id: tokenId, revokedAt: IsNull()},
       {revokedAt: Date.now(), previousTokenHash: null, previousExpiresAt: null}
     );
-    return (result.affected ?? 0) > 0;
+    const revoked = (result.affected ?? 0) > 0;
+    if (revoked) {
+      Logger.info(
+        LOG_TAG,
+        `Admin revoked token id=${tokenId} name=${JSON.stringify(existing?.name ?? '')} preset=${existing?.preset ?? 'unknown'} owner=${JSON.stringify(existing?.user?.name ?? '')} (id=${existing?.userId ?? 'unknown'}) by admin=${JSON.stringify(admin?.name ?? '')} (id=${admin?.id ?? 'unknown'})`
+      );
+    }
+    return revoked;
   }
 
   public async revokeAllForUser(userId: number): Promise<void> {
@@ -340,15 +370,19 @@ export class PersonalAccessTokenManager implements IObjectManager {
       return;
     }
     const connection = await SQLConnection.getConnection();
-    await connection.getRepository(PersonalAccessTokenEntity).update(
+    const result = await connection.getRepository(PersonalAccessTokenEntity).update(
       {userId, revokedAt: IsNull()},
       {revokedAt: Date.now(), previousTokenHash: null, previousExpiresAt: null}
     );
+    if ((result.affected ?? 0) > 0) {
+      Logger.info(LOG_TAG, `Revoked all active tokens (${result.affected}) for owner id=${userId}`);
+    }
   }
 
   /**
-   * Permanently removes scopes that the user's new role no longer permits, so a later re-promotion
-   * does not silently restore previously lost privileges on existing tokens.
+   * Permanently removes scopes that the user's new role no longer permits, independent of temporary
+   * feature configuration (such as Config.Album.enabled), so a later re-promotion does not silently
+   * restore lost privileges while disabling a feature temporarily never destroys stored scopes.
    */
   public async pruneScopesForUser(userId: number, newRole: UserRoles): Promise<void> {
     if (!Number.isInteger(userId) || userId <= 0) {
@@ -358,12 +392,7 @@ export class PersonalAccessTokenManager implements IObjectManager {
     const repo = connection.getRepository(PersonalAccessTokenEntity);
     const tokens = await repo.find({where: {userId, revokedAt: IsNull()}});
     for (const token of tokens) {
-      const pruned = computeEffectiveScopes(
-        token.scopes,
-        newRole,
-        Config.Album.enabled,
-        Config.Album.readAccessMinRole
-      );
+      const pruned = pruneScopesForRole(token.scopes, newRole);
       if (pruned.length !== token.scopes.length) {
         const nextPreset = pruned.includes(PersonalAccessTokenScope.AlbumsCreate)
           ? token.preset
@@ -371,6 +400,10 @@ export class PersonalAccessTokenManager implements IObjectManager {
         await repo.update(
           {id: token.id, revokedAt: IsNull()},
           {scopes: pruned, preset: nextPreset}
+        );
+        Logger.info(
+          LOG_TAG,
+          `Pruned scopes on role change for token id=${token.id} name=${JSON.stringify(token.name)} preset=${nextPreset} owner id=${userId} newRole=${UserRoles[newRole]}`
         );
       }
     }

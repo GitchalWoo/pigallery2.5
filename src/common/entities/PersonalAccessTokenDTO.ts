@@ -112,3 +112,14 @@ export function computeEffectiveScopes(
   }
   return effective;
 }
+
+/**
+ * Filters stored scopes against permanent role minimums only (independent of temporary feature
+ * toggles such as Config.Album.enabled or Config.Album.readAccessMinRole).
+ */
+export function pruneScopesForRole(
+  storedScopes: readonly PersonalAccessTokenScope[],
+  role: UserRoles
+): PersonalAccessTokenScope[] {
+  return computeEffectiveScopes(storedScopes, role, true, UserRoles.User);
+}
