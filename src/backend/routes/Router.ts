@@ -1,6 +1,7 @@
 import {Express} from 'express';
 import {PublicRouter} from './PublicRouter';
 import {UserRouter} from './UserRouter';
+import {PersonalAccessTokenRouter} from './PersonalAccessTokenRouter';
 import {GalleryRouter} from './GalleryRouter';
 import {PersonRouter} from './PersonRouter';
 import {SharingRouter} from './SharingRouter';
@@ -36,6 +37,7 @@ export class Router {
     SettingsRouter.route(app);
     SharingRouter.route(app);
     UserRouter.route(app);
+    PersonalAccessTokenRouter.route(app);
     UploadRouter.route(app);
     TimelineRouter.route(app);
 

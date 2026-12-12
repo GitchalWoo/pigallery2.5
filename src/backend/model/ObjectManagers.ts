@@ -16,6 +16,7 @@ import {IObjectManager} from './database/IObjectManager';
 import {ExtensionManager} from './extension/ExtensionManager';
 import {ProjectedCacheManager} from './database/ProjectedCacheManager';
 import {SessionManager} from './database/SessionManager';
+import {PersonalAccessTokenManager} from './database/PersonalAccessTokenManager';
 import { UploadManager } from './UploadManager';
 import {TimelineManager} from './timeline/TimelineManager';
 
@@ -42,6 +43,7 @@ export class ObjectManagers {
   private projectedCacheManager!: ProjectedCacheManager;
   private uploadManager!: UploadManager;
   private sessionManager!: SessionManager;
+  private personalAccessTokenManager!: PersonalAccessTokenManager;
   private timelineManager!: TimelineManager;
   private initDone = false;
   private lastDayKey: string | null = null;
@@ -142,6 +144,7 @@ export class ObjectManagers {
     this.ExtensionManager = new ExtensionManager();
     this.ProjectedCacheManager = new ProjectedCacheManager();
     this.SessionManager = new SessionManager();
+    this.PersonalAccessTokenManager = new PersonalAccessTokenManager();
     this.UploadManager = new UploadManager();
     this.TimelineManager = new TimelineManager();
 
@@ -360,6 +363,18 @@ export class ObjectManagers {
     }
     this.timelineManager = value;
     this.managers.push(this.timelineManager);
+  }
+
+  get PersonalAccessTokenManager(): PersonalAccessTokenManager {
+    return this.personalAccessTokenManager;
+  }
+
+  set PersonalAccessTokenManager(value: PersonalAccessTokenManager) {
+    if (this.personalAccessTokenManager) {
+      this.managers.splice(this.managers.indexOf(this.personalAccessTokenManager as IObjectManager), 1);
+    }
+    this.personalAccessTokenManager = value;
+    this.managers.push(this.personalAccessTokenManager as IObjectManager);
   }
 
 }

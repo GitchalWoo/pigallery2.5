@@ -44,6 +44,12 @@ export class CSRFProtection {
       return next();
     }
 
+    // Bearer requests authenticate strictly by token (never cookie fallback) and are not subject to browser CSRF.
+    const authHeader = req.headers?.['authorization'];
+    if (typeof authHeader === 'string' && /^bearer(?:\s|$)/i.test(authHeader.trim())) {
+      return next();
+    }
+
     // If there is no session or no active user context/session, CSRF does not apply (e.g. unauthenticated API endpoints)
     if (!req.session || !req.session.context?.user) {
       return next();

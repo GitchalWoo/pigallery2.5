@@ -18,6 +18,7 @@ import {DirectoryAccess, DirectoryAccessTypes} from '../../model/DirectoryAccess
 import {CSRFProtection} from '../CSRFProtection';
 import {CustomHeaders} from '../../../common/CustomHeaders';
 import {RequestSession} from '../RequestSession';
+import {PersonalAccessTokenScope} from '../../../common/entities/PersonalAccessTokenDTO';
 
 const LOG_TAG = 'AuthenticationMWs';
 
@@ -52,11 +53,89 @@ export class AuthenticationMWs {
     NotificationManager.warning(msg);
   }
 
+  private static readonly LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+  public static hasBearerHeader(req: Request): boolean {
+    const header = req.headers?.['authorization'];
+    return typeof header === 'string' && /^bearer(?:\s|$)/i.test(header.trim());
+  }
+
+  private static extractBearerSecret(req: Request): string | null {
+    const header = req.headers?.['authorization'];
+    if (typeof header !== 'string') {
+      return null;
+    }
+    const match = /^bearer\s+(\S+)$/i.exec(header.trim());
+    return match ? match[1] : null;
+  }
+
+  private static isSecureOrLoopback(req: Request): boolean {
+    if (req.secure || req.protocol === 'https') {
+      return true;
+    }
+    const remote = req.socket?.remoteAddress ?? '';
+    const clientIp = req.ip ?? remote;
+    return AuthenticationMWs.LOOPBACK_ADDRESSES.has(remote) && AuthenticationMWs.LOOPBACK_ADDRESSES.has(clientIp);
+  }
+
+  private static async authenticateBearer(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+    requiredScope: PersonalAccessTokenScope | 'token:me' | null
+  ): Promise<void> {
+    if (!AuthenticationMWs.isSecureOrLoopback(req)) {
+      res.setHeader('WWW-Authenticate', 'Bearer error="invalid_request", error_description="HTTPS is required"');
+      res.status(401);
+      return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'HTTPS is required for Bearer authentication'));
+    }
+
+    const secret = AuthenticationMWs.extractBearerSecret(req);
+    if (!secret) {
+      res.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
+      res.status(401);
+      return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Invalid personal access token'));
+    }
+
+    try {
+      const authenticated = await ObjectManagers.getInstance().PersonalAccessTokenManager.authenticate(secret);
+      if (!authenticated) {
+        AuthenticationMWs.logFailedLogin(req, 'with personal access token');
+        res.setHeader('WWW-Authenticate', 'Bearer error="invalid_token"');
+        res.status(401);
+        return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Invalid or expired personal access token'));
+      }
+
+      const owner: SessionUser = Utils.clone(authenticated.owner);
+      delete owner.password;
+      req.patContext = await ObjectManagers.getInstance().SessionManager.buildContext(owner);
+      req.personalAccessToken = {
+        id: authenticated.id,
+        name: authenticated.name,
+        scopes: authenticated.effectiveScopes,
+        expiresAt: authenticated.expiresAt,
+      };
+
+      if (requiredScope !== 'token:me' && (requiredScope === null || !authenticated.effectiveScopes.includes(requiredScope))) {
+        res.status(403);
+        return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token does not allow this operation'));
+      }
+
+      return next();
+    } catch (err) {
+      res.status(500);
+      return next(new ErrorDTO(ErrorCodes.INTERNAL, null, err));
+    }
+  }
+
   public static async tryAuthenticate(
     req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> {
+    if (AuthenticationMWs.hasBearerHeader(req)) {
+      return next();
+    }
     try {
       if (await AuthenticationMWs.restoreSession(req) || await AuthenticationMWs.establishContext(req)) {
         res.locals.pageUser = RequestSession.getContext(req).user;
@@ -68,7 +147,46 @@ export class AuthenticationMWs {
     return next();
   }
 
+  public static authenticateWithScope(
+    requiredScope: PersonalAccessTokenScope | null
+  ): (req: Request, res: Response, next: NextFunction) => Promise<void> {
+    return async function authenticateWithScope(
+      req: Request,
+      res: Response,
+      next: NextFunction
+    ): Promise<void> {
+      if (AuthenticationMWs.hasBearerHeader(req)) {
+        return AuthenticationMWs.authenticateBearer(req, res, next, requiredScope);
+      }
+      return AuthenticationMWs.authenticateSession(req, res, next);
+    };
+  }
+
+  public static async authenticateTokenMe(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    if (!AuthenticationMWs.hasBearerHeader(req)) {
+      res.setHeader('WWW-Authenticate', 'Bearer');
+      res.status(401);
+      return next(new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED, 'Bearer token required'));
+    }
+    return AuthenticationMWs.authenticateBearer(req, res, next, 'token:me');
+  }
+
   public static async authenticate(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    if (AuthenticationMWs.hasBearerHeader(req)) {
+      return AuthenticationMWs.authenticateBearer(req, res, next, null);
+    }
+    return AuthenticationMWs.authenticateSession(req, res, next);
+  }
+
+  private static async authenticateSession(
     req: Request,
     res: Response,
     next: NextFunction
@@ -207,8 +325,9 @@ export class AuthenticationMWs {
     ): Promise<void> {
       try {
         const dirRelPath: string = (req.params[paramName] as string) || path.sep;
-        const access = req.session.context?.directoryAccess
-          ? await req.session.context.directoryAccess.getAccess(dirRelPath)
+        const context = RequestSession.getOptionalContext(req);
+        const access = context?.directoryAccess
+          ? await context.directoryAccess.getAccess(dirRelPath)
           : DirectoryAccessTypes.none;
         if (access === DirectoryAccessTypes.none) {
           return AuthenticationMWs.directoryNotFound(res, next);
@@ -268,7 +387,7 @@ export class AuthenticationMWs {
       next: NextFunction
     ): void {
       // fail closed: a request without a session context is not authorised
-      const userRole = req.session?.context?.user?.role;
+      const userRole = RequestSession.getOptionalContext(req)?.user?.role;
       if (userRole === undefined || userRole === null || userRole < role) {
         return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED));
       }
@@ -327,6 +446,10 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): void {
+    if (AuthenticationMWs.hasBearerHeader(req)) {
+      res.status(403);
+      return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot establish a browser session'));
+    }
     if (typeof req.session.context?.user !== 'undefined') {
       return next(new ErrorDTO(ErrorCodes.ALREADY_AUTHENTICATED));
     }
@@ -430,6 +553,10 @@ export class AuthenticationMWs {
   }
 
   public static logout(req: Request, res: Response, next: NextFunction): void {
+    if (AuthenticationMWs.hasBearerHeader(req)) {
+      res.status(403);
+      return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot log out a browser session'));
+    }
     AuthenticationMWs.clearSession(req);
     return next();
   }

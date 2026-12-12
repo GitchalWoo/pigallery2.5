@@ -5,6 +5,7 @@ import {Utils} from '../../common/Utils';
 import {Config} from '../../common/config/private/Config';
 import {RequestSession} from './RequestSession';
 import type {SearchQueryDTO} from '../../common/entities/SearchQueryDTO';
+import {SearchQueryUtils} from '../../common/SearchQueryUtils';
 
 export class AlbumMWs {
   public static async listAlbums(
@@ -66,17 +67,39 @@ export class AlbumMWs {
     if (
       typeof body === 'undefined' ||
       typeof body.name !== 'string' ||
+      body.name.trim().length === 0 ||
       typeof body.searchQuery !== 'object' || body.searchQuery === null
     ) {
       return next(
         new ErrorDTO(ErrorCodes.INPUT_ERROR, 'updateSharing filed is missing')
       );
     }
+    const name = body.name.trim();
+    const searchQuery = body.searchQuery as SearchQueryDTO;
+    if (!SearchQueryUtils.isKnownQuery(searchQuery)) {
+      return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid search query'));
+    }
     try {
-      await ObjectManagers.getInstance().AlbumManager.addSavedSearch(
-        body.name,
-        body.searchQuery as SearchQueryDTO
-      );
+      SearchQueryUtils.validateSearchQuery(searchQuery, 'Saved search query');
+    } catch (err) {
+      return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, (err as Error).message, err));
+    }
+    try {
+      if (req.personalAccessToken) {
+        const outcome = await ObjectManagers.getInstance().AlbumManager.addSavedSearchForAgent(
+          name,
+          searchQuery
+        );
+        if (outcome === 'conflict') {
+          res.status(409);
+          return next(new ErrorDTO(ErrorCodes.ALBUM_ERROR, 'An album with this name already exists'));
+        }
+      } else {
+        await ObjectManagers.getInstance().AlbumManager.addSavedSearch(
+          name,
+          searchQuery
+        );
+      }
       req.resultPipe = 'ok';
       return next();
     } catch (err) {

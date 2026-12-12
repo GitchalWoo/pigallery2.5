@@ -40,6 +40,10 @@ export class RateLimiter {
           return true;
         }
         if (options.skipAuthenticated) {
+          const authHeader = req.headers?.['authorization'];
+          if (typeof authHeader === 'string' && /^bearer(?:\s|$)/i.test(authHeader.trim())) {
+            return false;
+          }
           if (!Config.Users.authenticationRequired) {
             return true;
           }
@@ -104,5 +108,11 @@ export class RateLimiter {
     windowMs: 60 * 1000,
     maxAttempts: 20,
     errorMessage: 'Too many archive download requests. Please wait a minute before trying again.'
+  });
+
+  public static tokenManagementLimiter = RateLimiter.createLimiter({
+    windowMs: 60 * 1000,
+    maxAttempts: 60,
+    errorMessage: 'Too many personal access token requests. Please wait a minute before trying again.'
   });
 }

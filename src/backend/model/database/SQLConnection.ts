@@ -6,6 +6,7 @@ import {PhotoEntity} from './enitites/PhotoEntity';
 import {DirectoryEntity} from './enitites/DirectoryEntity';
 import {Config} from '../../../common/config/private/Config';
 import {SharingEntity} from './enitites/SharingEntity';
+import {PersonalAccessTokenEntity} from './enitites/PersonalAccessTokenEntity';
 import {PasswordHelper} from '../PasswordHelper';
 import {ProjectPath} from '../../ProjectPath';
 import {VersionEntity} from './enitites/VersionEntity';
@@ -51,6 +52,7 @@ export class SQLConnection {
     VideoEntity,
     DirectoryEntity,
     SharingEntity,
+    PersonalAccessTokenEntity,
     AlbumBaseEntity,
     SavedSearchEntity,
     VersionEntity,

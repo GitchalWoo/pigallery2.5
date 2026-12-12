@@ -6,6 +6,7 @@ import {VersionMWs} from '../middlewares/VersionMWs';
 import {AlbumMWs} from '../middlewares/AlbumMWs';
 import {ServerTimingMWs} from '../middlewares/ServerTimingMWs';
 import {Config} from '../../common/config/private/Config';
+import {PersonalAccessTokenScope} from '../../common/entities/PersonalAccessTokenDTO';
 
 export class AlbumRouter {
   public static route(app: Express): void {
@@ -18,7 +19,7 @@ export class AlbumRouter {
     app.get(
         [Config.Server.apiPath + '/albums'],
         // common part
-        AuthenticationMWs.authenticate,
+        AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.AlbumsRead),
         AuthenticationMWs.authorise(Math.max(UserRoles.User, Config.Album.readAccessMinRole)),
         VersionMWs.injectGalleryVersion,
 
@@ -48,7 +49,7 @@ export class AlbumRouter {
     app.put(
         [Config.Server.apiPath + '/albums/saved-searches'],
         // common part
-        AuthenticationMWs.authenticate,
+        AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.AlbumsCreate),
         AuthenticationMWs.authorise(UserRoles.Admin),
         VersionMWs.injectGalleryVersion,
 

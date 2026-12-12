@@ -1,0 +1,361 @@
+import * as crypto from 'node:crypto';
+import {IsNull} from 'typeorm';
+import {SQLConnection} from './SQLConnection';
+import {PersonalAccessTokenEntity} from './enitites/PersonalAccessTokenEntity';
+import {UserEntity} from './enitites/UserEntity';
+import {UserRoles} from '../../../common/entities/UserDTO';
+import {Config} from '../../../common/config/private/Config';
+import {
+  AdminPersonalAccessTokenDTO,
+  canUserCreateAlbums,
+  canUserReadAlbums,
+  computeEffectiveScopes,
+  CreatedPersonalAccessTokenDTO,
+  PAT_EXPIRY_OPTIONS_MS,
+  PAT_MAX_HANDOVER_MS,
+  PAT_MAX_NAME_LENGTH,
+  PersonalAccessTokenDTO,
+  PersonalAccessTokenPreset,
+  PersonalAccessTokenScope,
+} from '../../../common/entities/PersonalAccessTokenDTO';
+
+export interface AuthenticatedPersonalAccessToken {
+  id: number;
+  name: string;
+  owner: UserEntity;
+  effectiveScopes: PersonalAccessTokenScope[];
+  expiresAt: number;
+}
+
+export class PersonalAccessTokenError extends Error {
+  constructor(
+    public readonly kind: 'input' | 'forbidden' | 'not_found',
+    message: string
+  ) {
+    super(message);
+    this.name = 'PersonalAccessTokenError';
+  }
+}
+
+export class PersonalAccessTokenManager {
+  private static readonly SECRET_PREFIX = 'pg2_pat_';
+  private static readonly SECRET_BYTES = 32;
+
+  public static generateSecret(): string {
+    return this.SECRET_PREFIX + crypto.randomBytes(this.SECRET_BYTES).toString('base64url');
+  }
+
+  public static hashSecret(secret: string): string {
+    return crypto.createHash('sha256').update(secret).digest('hex');
+  }
+
+  public static isAllowedExpiry(expiresInMs: unknown): expiresInMs is number {
+    return typeof expiresInMs === 'number' &&
+      Number.isInteger(expiresInMs) &&
+      (PAT_EXPIRY_OPTIONS_MS as readonly number[]).includes(expiresInMs);
+  }
+
+  private static hashesEqual(a: string | null | undefined, b: string): boolean {
+    if (!a || a.length !== b.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+  }
+
+  private static validateId(id: number): void {
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new PersonalAccessTokenError('input', 'Invalid token id');
+    }
+  }
+
+  private static validateName(name: unknown): string {
+    if (typeof name !== 'string') {
+      throw new PersonalAccessTokenError('input', 'Token name is required');
+    }
+    const trimmed = name.trim();
+    if (trimmed.length === 0 || trimmed.length > PAT_MAX_NAME_LENGTH) {
+      throw new PersonalAccessTokenError('input', `Token name must be between 1 and ${PAT_MAX_NAME_LENGTH} characters`);
+    }
+    return trimmed;
+  }
+
+  private static resolveScopesForPreset(preset: unknown, ownerRole: UserRoles): {
+    preset: PersonalAccessTokenPreset;
+    scopes: PersonalAccessTokenScope[];
+  } {
+    if (preset === PersonalAccessTokenPreset.ReadOnly) {
+      const scopes: PersonalAccessTokenScope[] = [
+        PersonalAccessTokenScope.GalleryRead,
+        PersonalAccessTokenScope.GalleryPreview,
+      ];
+      if (canUserReadAlbums(ownerRole, Config.Album.enabled, Config.Album.readAccessMinRole)) {
+        scopes.push(PersonalAccessTokenScope.AlbumsRead);
+      }
+      return {preset, scopes};
+    }
+    if (preset === PersonalAccessTokenPreset.AlbumCurator) {
+      if (!canUserCreateAlbums(ownerRole, Config.Album.enabled)) {
+        throw new PersonalAccessTokenError('forbidden', 'Album curator tokens require permission to create albums');
+      }
+      return {
+        preset,
+        scopes: [
+          PersonalAccessTokenScope.GalleryRead,
+          PersonalAccessTokenScope.GalleryPreview,
+          PersonalAccessTokenScope.AlbumsRead,
+          PersonalAccessTokenScope.AlbumsCreate,
+        ],
+      };
+    }
+    throw new PersonalAccessTokenError('input', 'Invalid token preset');
+  }
+
+  private toDTO(entity: PersonalAccessTokenEntity, ownerRole: UserRoles, now = Date.now()): PersonalAccessTokenDTO {
+    const effectiveScopes = computeEffectiveScopes(
+      entity.scopes,
+      ownerRole,
+      Config.Album.enabled,
+      Config.Album.readAccessMinRole
+    );
+    const activeHandover = entity.previousTokenHash &&
+      entity.previousExpiresAt !== null &&
+      entity.previousExpiresAt > now
+      ? entity.previousExpiresAt
+      : null;
+
+    return {
+      id: entity.id,
+      name: entity.name,
+      preset: entity.preset,
+      scopes: effectiveScopes,
+      createdAt: entity.createdAt,
+      expiresAt: entity.expiresAt,
+      lastUsedAt: entity.lastUsedAt,
+      rotatedAt: entity.rotatedAt,
+      previousExpiresAt: activeHandover,
+    };
+  }
+
+  public async create(
+    ownerId: number,
+    name: unknown,
+    preset: unknown,
+    expiresInMs: unknown
+  ): Promise<CreatedPersonalAccessTokenDTO> {
+    PersonalAccessTokenManager.validateId(ownerId);
+    const validName = PersonalAccessTokenManager.validateName(name);
+    if (!PersonalAccessTokenManager.isAllowedExpiry(expiresInMs)) {
+      throw new PersonalAccessTokenError('input', 'A valid token expiry is required');
+    }
+
+    const connection = await SQLConnection.getConnection();
+    const owner = await connection.getRepository(UserEntity).findOneBy({id: ownerId});
+    if (!owner) {
+      throw new PersonalAccessTokenError('not_found', 'Account not found');
+    }
+
+    const resolved = PersonalAccessTokenManager.resolveScopesForPreset(preset, owner.role);
+    const secret = PersonalAccessTokenManager.generateSecret();
+    const now = Date.now();
+
+    const entity = new PersonalAccessTokenEntity();
+    entity.user = owner;
+    entity.userId = owner.id;
+    entity.name = validName;
+    entity.preset = resolved.preset;
+    entity.scopes = resolved.scopes;
+    entity.tokenHash = PersonalAccessTokenManager.hashSecret(secret);
+    entity.previousTokenHash = null;
+    entity.previousExpiresAt = null;
+    entity.createdAt = now;
+    entity.expiresAt = now + expiresInMs;
+    entity.lastUsedAt = null;
+    entity.rotatedAt = null;
+    entity.revokedAt = null;
+
+    const saved = await connection.getRepository(PersonalAccessTokenEntity).save(entity);
+    return {
+      token: this.toDTO(saved, owner.role, now),
+      secret,
+    };
+  }
+
+  public async listForUser(userId: number): Promise<PersonalAccessTokenDTO[]> {
+    PersonalAccessTokenManager.validateId(userId);
+    const connection = await SQLConnection.getConnection();
+    const owner = await connection.getRepository(UserEntity).findOneBy({id: userId});
+    if (!owner) {
+      return [];
+    }
+    const tokens = await connection.getRepository(PersonalAccessTokenEntity).find({
+      where: {userId, revokedAt: IsNull()},
+      order: {createdAt: 'DESC', id: 'DESC'},
+    });
+    const now = Date.now();
+    return tokens.map(token => this.toDTO(token, owner.role, now));
+  }
+
+  public async listAllForAdmin(): Promise<AdminPersonalAccessTokenDTO[]> {
+    const connection = await SQLConnection.getConnection();
+    const tokens = await connection.getRepository(PersonalAccessTokenEntity).find({
+      where: {revokedAt: IsNull()},
+      relations: {user: true},
+      order: {createdAt: 'DESC', id: 'DESC'},
+    });
+    return tokens.map(token => ({
+      id: token.id,
+      ownerId: token.userId,
+      ownerName: token.user?.name ?? '',
+      name: token.name,
+      expiresAt: token.expiresAt,
+    }));
+  }
+
+  public async rotate(
+    tokenId: number,
+    ownerId: number,
+    handoverMs: unknown = 0,
+    expiresInMs?: unknown
+  ): Promise<CreatedPersonalAccessTokenDTO> {
+    PersonalAccessTokenManager.validateId(tokenId);
+    PersonalAccessTokenManager.validateId(ownerId);
+
+    const parsedHandover = handoverMs === undefined || handoverMs === null ? 0 : handoverMs;
+    if (
+      typeof parsedHandover !== 'number' ||
+      !Number.isInteger(parsedHandover) ||
+      parsedHandover < 0 ||
+      parsedHandover > PAT_MAX_HANDOVER_MS
+    ) {
+      throw new PersonalAccessTokenError('input', 'Handover period must be between 0 and 24 hours');
+    }
+
+    if (expiresInMs !== undefined && !PersonalAccessTokenManager.isAllowedExpiry(expiresInMs)) {
+      throw new PersonalAccessTokenError('input', 'Invalid token expiry');
+    }
+
+    const connection = await SQLConnection.getConnection();
+    const repo = connection.getRepository(PersonalAccessTokenEntity);
+    const token = await repo.findOne({
+      where: {id: tokenId, userId: ownerId, revokedAt: IsNull()},
+      relations: {user: true},
+    });
+    if (!token || !token.user) {
+      throw new PersonalAccessTokenError('not_found', 'Token not found');
+    }
+
+    const now = Date.now();
+    if (token.expiresAt <= now) {
+      throw new PersonalAccessTokenError('input', 'Expired tokens cannot be rotated');
+    }
+
+    const secret = PersonalAccessTokenManager.generateSecret();
+    const oldHash = token.tokenHash;
+    const originalExpiry = token.expiresAt;
+
+    token.tokenHash = PersonalAccessTokenManager.hashSecret(secret);
+    token.rotatedAt = now;
+    if (parsedHandover > 0) {
+      token.previousTokenHash = oldHash;
+      token.previousExpiresAt = Math.min(now + parsedHandover, originalExpiry);
+    } else {
+      token.previousTokenHash = null;
+      token.previousExpiresAt = null;
+    }
+    if (typeof expiresInMs === 'number') {
+      token.expiresAt = now + expiresInMs;
+    }
+
+    const saved = await repo.save(token);
+    return {
+      token: this.toDTO(saved, token.user.role, now),
+      secret,
+    };
+  }
+
+  public async revokeOwn(tokenId: number, userId: number): Promise<boolean> {
+    PersonalAccessTokenManager.validateId(tokenId);
+    PersonalAccessTokenManager.validateId(userId);
+    const connection = await SQLConnection.getConnection();
+    const result = await connection.getRepository(PersonalAccessTokenEntity).update(
+      {id: tokenId, userId, revokedAt: IsNull()},
+      {revokedAt: Date.now(), previousTokenHash: null, previousExpiresAt: null}
+    );
+    return (result.affected ?? 0) > 0;
+  }
+
+  public async revokeAsAdmin(tokenId: number): Promise<boolean> {
+    PersonalAccessTokenManager.validateId(tokenId);
+    const connection = await SQLConnection.getConnection();
+    const result = await connection.getRepository(PersonalAccessTokenEntity).update(
+      {id: tokenId, revokedAt: IsNull()},
+      {revokedAt: Date.now(), previousTokenHash: null, previousExpiresAt: null}
+    );
+    return (result.affected ?? 0) > 0;
+  }
+
+  public async revokeAllForUser(userId: number): Promise<void> {
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return;
+    }
+    const connection = await SQLConnection.getConnection();
+    await connection.getRepository(PersonalAccessTokenEntity).update(
+      {userId, revokedAt: IsNull()},
+      {revokedAt: Date.now(), previousTokenHash: null, previousExpiresAt: null}
+    );
+  }
+
+  public async authenticate(secret: string): Promise<AuthenticatedPersonalAccessToken | null> {
+    if (typeof secret !== 'string' || secret.length === 0 || secret.length > 512) {
+      return null;
+    }
+    const hash = PersonalAccessTokenManager.hashSecret(secret);
+    const connection = await SQLConnection.getConnection();
+    const repo = connection.getRepository(PersonalAccessTokenEntity);
+    const token = await repo.createQueryBuilder('pat')
+      .innerJoinAndSelect('pat.user', 'user')
+      .where('pat.revokedAt IS NULL')
+      .andWhere('(pat.tokenHash = :hash OR pat.previousTokenHash = :hash)', {hash})
+      .getOne();
+
+    if (!token || !token.user || token.revokedAt !== null) {
+      return null;
+    }
+
+    const now = Date.now();
+    if (token.expiresAt <= now) {
+      return null;
+    }
+
+    let matchedExpiresAt: number;
+    if (PersonalAccessTokenManager.hashesEqual(token.tokenHash, hash)) {
+      matchedExpiresAt = token.expiresAt;
+    } else if (
+      PersonalAccessTokenManager.hashesEqual(token.previousTokenHash, hash) &&
+      token.previousExpiresAt !== null &&
+      token.previousExpiresAt > now
+    ) {
+      matchedExpiresAt = Math.min(token.previousExpiresAt, token.expiresAt);
+    } else {
+      return null;
+    }
+
+    // Usage never extends expiresAt; only update lastUsedAt.
+    await repo.update({id: token.id}, {lastUsedAt: now});
+
+    const effectiveScopes = computeEffectiveScopes(
+      token.scopes,
+      token.user.role,
+      Config.Album.enabled,
+      Config.Album.readAccessMinRole
+    );
+
+    return {
+      id: token.id,
+      name: token.name,
+      owner: token.user,
+      effectiveScopes,
+      expiresAt: matchedExpiresAt,
+    };
+  }
+}

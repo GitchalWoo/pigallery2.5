@@ -3,6 +3,7 @@ import {ObjectManagers} from '../model/ObjectManagers';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {CustomHeaders} from '../../common/CustomHeaders';
 import {Config} from '../../common/config/private/Config';
+import {RequestSession} from './RequestSession';
 import * as crypto from 'node:crypto';
 
 export class VersionMWs {
@@ -44,7 +45,7 @@ export class VersionMWs {
     try {
       // DB version from the client perspective depends on the projection and if the DB was updated
       const version = await ObjectManagers.getInstance().VersionManager.getDataVersion();
-      const projectionKey = 'pr:' + (req.session.context?.user?.projectionKey ?? '');
+      const projectionKey = 'pr:' + (RequestSession.getOptionalContext(req)?.user?.projectionKey ?? '');
       res.header(
         CustomHeaders.dataVersion,
         version + projectionKey

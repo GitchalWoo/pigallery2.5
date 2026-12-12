@@ -8,7 +8,7 @@ import {
 import {loadLoginComponent} from './themes/theme-templates';
 import { ShareLoginComponent } from './ui/sharelogin/share-login.component';
 import { QueryParams } from '../../common/QueryParams';
-import { AdminGuard, AuthGuard } from './model/network/helper/auth.guard';
+import { AccountGuard, AdminGuard, AuthGuard } from './model/network/helper/auth.guard';
 import { ErrorComponent } from './ui/error/error.component';
 import {ShareGuard} from './model/network/helper/share.guard';
 import {NavigationService} from './model/navigation.service';
@@ -63,6 +63,12 @@ const routes: Routes = [
     loadComponent: () =>
       import('./ui/admin/admin.component').then((m) => m.AdminComponent),
     canActivate: [AdminGuard],
+  },
+  {
+    path: 'profile',
+    loadComponent: () =>
+      import('./ui/profile/profile.component').then((m) => m.ProfileComponent),
+    canActivate: [AccountGuard],
   },
   {
     path: 'duplicates',

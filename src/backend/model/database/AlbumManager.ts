@@ -47,6 +47,28 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
     this.resetMemoryCache();
   }
 
+  public async addSavedSearchForAgent(
+    name: string,
+    searchQuery: SearchQueryDTO
+  ): Promise<'created' | 'exists' | 'conflict'> {
+    const connection = await SQLConnection.getConnection();
+    const existing = await connection
+      .getRepository(AlbumBaseEntity)
+      .findBy({name});
+
+    if (existing.length > 0) {
+      const targetCanonical = SearchQueryUtils.stringifyForComparison(searchQuery);
+      const exactMatch = existing.some(
+        album => album instanceof SavedSearchEntity &&
+          SearchQueryUtils.stringifyForComparison(album.searchQuery) === targetCanonical
+      );
+      return exactMatch ? 'exists' : 'conflict';
+    }
+
+    await this.addSavedSearch(name, searchQuery);
+    return 'created';
+  }
+
   public async deleteAlbum(id: number): Promise<void> {
     if (!Number.isInteger(id)) {
       throw new Error('Invalid album id: ' + id);

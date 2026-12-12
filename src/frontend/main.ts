@@ -85,6 +85,7 @@ import {
   ionImagesOutline,
   ionInformationCircleOutline,
   ionInformationOutline,
+  ionKeyOutline,
   ionLinkOutline,
   ionList,
   ionLocationOutline,
@@ -205,7 +206,7 @@ bootstrapApplication(AppComponent, {
         ionBrowsersOutline, ionUnlinkOutline, ionSquareOutline, ionGridOutline,
         ionAppsOutline, ionOpenOutline, ionRefresh, ionExtensionPuzzleOutline, ionList, ionPencil, ionReload,
         ionCaretForward, ionCaretDown,
-        ionFingerPrint, ionCloudUploadOutline,
+        ionFingerPrint, ionCloudUploadOutline, ionKeyOutline,
         ionLogInOutline, ionCheckmarkCircle, ionAlertCircle
       }), TooltipModule,
       ModalModule, CollapseModule, PopoverModule,

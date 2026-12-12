@@ -11,6 +11,7 @@ import {ServerTimingMWs} from '../middlewares/ServerTimingMWs';
 import {MetaFileMWs} from '../middlewares/MetaFileMWs';
 import {Config} from '../../common/config/private/Config';
 import {RateLimiter} from '../middlewares/RateLimiter';
+import {PersonalAccessTokenScope} from '../../common/entities/PersonalAccessTokenDTO';
 
 export class GalleryRouter {
   public static route(app: Express): void {
@@ -39,7 +40,7 @@ export class GalleryRouter {
         new RegExp(`^${Config.Server.apiPath}/gallery/{0,2}$`)
       ],
       // common part
-      AuthenticationMWs.authenticate,
+      AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.GalleryRead),
       // sharing users can only list the directories of the sharing
       AuthenticationMWs.authorise(UserRoles.LimitedGuest),
       AuthenticationMWs.normalizePathParam('directory'),
@@ -192,7 +193,7 @@ export class GalleryRouter {
     app.get(
       new RegExp(`^${Config.Server.apiPath}/gallery/content/(?<mediaPath>.+?\\.(?:${SupportedFormats.Photos.join('|')}))/(?<size>[^/]+)$`, 'i'),
       // common part
-      AuthenticationMWs.authenticate,
+      AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.GalleryPreview),
       AuthenticationMWs.normalizePathParam('mediaPath'),
       AuthenticationMWs.authoriseMedia('mediaPath'),
 
@@ -208,7 +209,7 @@ export class GalleryRouter {
     app.get(
       new RegExp(`^${Config.Server.apiPath}/gallery/content/(?<mediaPath>.+?\\.(?:${SupportedFormats.Videos.join('|')}))/(?<size>[^/]+)$`, 'i'),
       // common part
-      AuthenticationMWs.authenticate,
+      AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.GalleryPreview),
       AuthenticationMWs.normalizePathParam('mediaPath'),
       AuthenticationMWs.authoriseMedia('mediaPath'),
 
@@ -224,7 +225,7 @@ export class GalleryRouter {
     app.get(
       new RegExp(`^${Config.Server.apiPath}/gallery/content/(?<mediaPath>.+?\\.(?:${SupportedFormats.Videos.join('|')}))/icon$`, 'i'),
       // common part
-      AuthenticationMWs.authenticate,
+      AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.GalleryPreview),
       AuthenticationMWs.normalizePathParam('mediaPath'),
       AuthenticationMWs.authoriseMedia('mediaPath'),
 
@@ -240,7 +241,7 @@ export class GalleryRouter {
     app.get(
       new RegExp(`^${Config.Server.apiPath}/gallery/content/(?<mediaPath>.+?\\.(?:${SupportedFormats.Photos.join('|')}))/icon$`, 'i'),
       // common part
-      AuthenticationMWs.authenticate,
+      AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.GalleryPreview),
       AuthenticationMWs.normalizePathParam('mediaPath'),
       AuthenticationMWs.authoriseMedia('mediaPath'),
 
@@ -256,7 +257,7 @@ export class GalleryRouter {
     app.get(
       new RegExp(`^${Config.Server.apiPath}/search/(?<searchQueryDTO>.+)$`),
       // common part
-      AuthenticationMWs.authenticate,
+      AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.GalleryRead),
       // LimitedGuest is allowed, as search based sharings are rendered through this endpoint.
       // Their results are limited to the sharing by the user's projection.
       AuthenticationMWs.authorise(UserRoles.LimitedGuest),
@@ -276,7 +277,7 @@ export class GalleryRouter {
     app.get(
       new RegExp(`^${Config.Server.apiPath}/autocomplete/(?<value>.+)$`),
       // common part
-      AuthenticationMWs.authenticate,
+      AuthenticationMWs.authenticateWithScope(PersonalAccessTokenScope.GalleryRead),
       // sharing users (LimitedGuest) can't search, so they don't need autocomplete either
       AuthenticationMWs.authorise(UserRoles.Guest),
       VersionMWs.injectGalleryVersion,
