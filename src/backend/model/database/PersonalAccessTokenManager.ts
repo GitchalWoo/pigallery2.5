@@ -1,17 +1,20 @@
 import * as crypto from 'node:crypto';
-import {IsNull} from 'typeorm';
+import {IsNull, MoreThan} from 'typeorm';
 import {SQLConnection} from './SQLConnection';
 import {PersonalAccessTokenEntity} from './enitites/PersonalAccessTokenEntity';
 import {UserEntity} from './enitites/UserEntity';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {Config} from '../../../common/config/private/Config';
+import {IObjectManager} from './IObjectManager';
 import {
   AdminPersonalAccessTokenDTO,
   canUserCreateAlbums,
   canUserReadAlbums,
   computeEffectiveScopes,
   CreatedPersonalAccessTokenDTO,
+  PAT_DAY_MS,
   PAT_EXPIRY_OPTIONS_MS,
+  PAT_MAX_ACTIVE_PER_USER,
   PAT_MAX_HANDOVER_MS,
   PAT_MAX_NAME_LENGTH,
   PersonalAccessTokenDTO,
@@ -37,9 +40,11 @@ export class PersonalAccessTokenError extends Error {
   }
 }
 
-export class PersonalAccessTokenManager {
+export class PersonalAccessTokenManager implements IObjectManager {
   private static readonly SECRET_PREFIX = 'pg2_pat_';
   private static readonly SECRET_BYTES = 32;
+  public static readonly LAST_USED_THROTTLE_MS = 60 * 1000;
+  private static readonly RETENTION_MS = 30 * PAT_DAY_MS;
 
   public static generateSecret(): string {
     return this.SECRET_PREFIX + crypto.randomBytes(this.SECRET_BYTES).toString('base64url');
@@ -154,9 +159,19 @@ export class PersonalAccessTokenManager {
       throw new PersonalAccessTokenError('not_found', 'Account not found');
     }
 
+    const now = Date.now();
+    const repo = connection.getRepository(PersonalAccessTokenEntity);
+    const activeCount = await repo.countBy({
+      userId: ownerId,
+      revokedAt: IsNull(),
+      expiresAt: MoreThan(now),
+    });
+    if (activeCount >= PAT_MAX_ACTIVE_PER_USER) {
+      throw new PersonalAccessTokenError('input', `Maximum of ${PAT_MAX_ACTIVE_PER_USER} active tokens reached`);
+    }
+
     const resolved = PersonalAccessTokenManager.resolveScopesForPreset(preset, owner.role);
     const secret = PersonalAccessTokenManager.generateSecret();
-    const now = Date.now();
 
     const entity = new PersonalAccessTokenEntity();
     entity.user = owner;
@@ -173,7 +188,7 @@ export class PersonalAccessTokenManager {
     entity.rotatedAt = null;
     entity.revokedAt = null;
 
-    const saved = await connection.getRepository(PersonalAccessTokenEntity).save(entity);
+    const saved = await repo.save(entity);
     return {
       token: this.toDTO(saved, owner.role, now),
       secret,
@@ -197,8 +212,9 @@ export class PersonalAccessTokenManager {
 
   public async listAllForAdmin(): Promise<AdminPersonalAccessTokenDTO[]> {
     const connection = await SQLConnection.getConnection();
+    const now = Date.now();
     const tokens = await connection.getRepository(PersonalAccessTokenEntity).find({
-      where: {revokedAt: IsNull()},
+      where: {revokedAt: IsNull(), expiresAt: MoreThan(now)},
       relations: {user: true},
       order: {createdAt: 'DESC', id: 'DESC'},
     });
@@ -214,8 +230,7 @@ export class PersonalAccessTokenManager {
   public async rotate(
     tokenId: number,
     ownerId: number,
-    handoverMs: unknown = 0,
-    expiresInMs?: unknown
+    handoverMs: unknown = 0
   ): Promise<CreatedPersonalAccessTokenDTO> {
     PersonalAccessTokenManager.validateId(tokenId);
     PersonalAccessTokenManager.validateId(ownerId);
@@ -228,10 +243,6 @@ export class PersonalAccessTokenManager {
       parsedHandover > PAT_MAX_HANDOVER_MS
     ) {
       throw new PersonalAccessTokenError('input', 'Handover period must be between 0 and 24 hours');
-    }
-
-    if (expiresInMs !== undefined && !PersonalAccessTokenManager.isAllowedExpiry(expiresInMs)) {
-      throw new PersonalAccessTokenError('input', 'Invalid token expiry');
     }
 
     const connection = await SQLConnection.getConnection();
@@ -250,25 +261,40 @@ export class PersonalAccessTokenManager {
     }
 
     const secret = PersonalAccessTokenManager.generateSecret();
-    const oldHash = token.tokenHash;
-    const originalExpiry = token.expiresAt;
+    const newHash = PersonalAccessTokenManager.hashSecret(secret);
+    const previousTokenHash = parsedHandover > 0 ? token.tokenHash : null;
+    const previousExpiresAt = parsedHandover > 0 ? Math.min(now + parsedHandover, token.expiresAt) : null;
 
-    token.tokenHash = PersonalAccessTokenManager.hashSecret(secret);
-    token.rotatedAt = now;
-    if (parsedHandover > 0) {
-      token.previousTokenHash = oldHash;
-      token.previousExpiresAt = Math.min(now + parsedHandover, originalExpiry);
-    } else {
-      token.previousTokenHash = null;
-      token.previousExpiresAt = null;
-    }
-    if (typeof expiresInMs === 'number') {
-      token.expiresAt = now + expiresInMs;
+    // Conditional update prevents rotation from overwriting a concurrent revocation or expiry.
+    const updateResult = await repo.createQueryBuilder()
+      .update(PersonalAccessTokenEntity)
+      .set({
+        tokenHash: newHash,
+        rotatedAt: now,
+        previousTokenHash,
+        previousExpiresAt,
+      })
+      .where('id = :id AND userId = :userId AND revokedAt IS NULL AND expiresAt > :now', {
+        id: tokenId,
+        userId: ownerId,
+        now,
+      })
+      .execute();
+
+    if (!updateResult.affected) {
+      throw new PersonalAccessTokenError('not_found', 'Token was revoked or expired during rotation');
     }
 
-    const saved = await repo.save(token);
+    const updated = await repo.findOne({
+      where: {id: tokenId, userId: ownerId, revokedAt: IsNull()},
+      relations: {user: true},
+    });
+    if (!updated || !updated.user) {
+      throw new PersonalAccessTokenError('not_found', 'Token was revoked during rotation');
+    }
+
     return {
-      token: this.toDTO(saved, token.user.role, now),
+      token: this.toDTO(updated, updated.user.role, now),
       secret,
     };
   }
@@ -303,6 +329,46 @@ export class PersonalAccessTokenManager {
       {userId, revokedAt: IsNull()},
       {revokedAt: Date.now(), previousTokenHash: null, previousExpiresAt: null}
     );
+  }
+
+  /**
+   * Permanently removes scopes that the user's new role no longer permits, so a later re-promotion
+   * does not silently restore previously lost privileges on existing tokens.
+   */
+  public async pruneScopesForUser(userId: number, newRole: UserRoles): Promise<void> {
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return;
+    }
+    const connection = await SQLConnection.getConnection();
+    const repo = connection.getRepository(PersonalAccessTokenEntity);
+    const tokens = await repo.find({where: {userId, revokedAt: IsNull()}});
+    for (const token of tokens) {
+      const pruned = computeEffectiveScopes(
+        token.scopes,
+        newRole,
+        Config.Album.enabled,
+        Config.Album.readAccessMinRole
+      );
+      if (pruned.length !== token.scopes.length) {
+        const nextPreset = pruned.includes(PersonalAccessTokenScope.AlbumsCreate)
+          ? token.preset
+          : PersonalAccessTokenPreset.ReadOnly;
+        await repo.update(
+          {id: token.id, revokedAt: IsNull()},
+          {scopes: pruned, preset: nextPreset}
+        );
+      }
+    }
+  }
+
+  public async onNewDay(): Promise<void> {
+    const cutoff = Date.now() - PersonalAccessTokenManager.RETENTION_MS;
+    const connection = await SQLConnection.getConnection();
+    await connection.getRepository(PersonalAccessTokenEntity)
+      .createQueryBuilder()
+      .delete()
+      .where('expiresAt < :cutoff OR (revokedAt IS NOT NULL AND revokedAt < :cutoff)', {cutoff})
+      .execute();
   }
 
   public async authenticate(secret: string): Promise<AuthenticatedPersonalAccessToken | null> {
@@ -340,8 +406,10 @@ export class PersonalAccessTokenManager {
       return null;
     }
 
-    // Usage never extends expiresAt; only update lastUsedAt.
-    await repo.update({id: token.id}, {lastUsedAt: now});
+    // Usage never extends expiresAt; throttle lastUsedAt writes to avoid SQLite lock contention on preview bursts.
+    if (token.lastUsedAt === null || now - token.lastUsedAt >= PersonalAccessTokenManager.LAST_USED_THROTTLE_MS) {
+      await repo.update({id: token.id}, {lastUsedAt: now});
+    }
 
     const effectiveScopes = computeEffectiveScopes(
       token.scopes,

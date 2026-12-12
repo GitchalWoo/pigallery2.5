@@ -27,6 +27,7 @@ export const PAT_EXPIRY_OPTIONS_MS = [
 export const PAT_DEFAULT_EXPIRY_MS = 30 * PAT_DAY_MS;
 export const PAT_MAX_HANDOVER_MS = 24 * PAT_HOUR_MS;
 export const PAT_MAX_NAME_LENGTH = 128;
+export const PAT_MAX_ACTIVE_PER_USER = 50;
 
 export interface PersonalAccessTokenDTO {
   id: number;
@@ -53,7 +54,6 @@ export interface CreatePersonalAccessTokenRequest {
 
 export interface RotatePersonalAccessTokenRequest {
   handoverMs?: number;
-  expiresInMs?: number;
 }
 
 export interface AdminPersonalAccessTokenDTO {

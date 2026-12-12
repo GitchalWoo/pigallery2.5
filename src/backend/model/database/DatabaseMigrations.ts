@@ -1,4 +1,4 @@
-import {DataSource, Table} from 'typeorm';
+import {DataSource, Table, TableForeignKey} from 'typeorm';
 import * as fs from 'node:fs';
 import * as crypto from 'node:crypto';
 import {UserEntity} from './enitites/UserEntity';
@@ -231,6 +231,15 @@ export class DatabaseMigrations {
       const existing = await runner.getTable(metadata.tableName);
       if (!existing) {
         const desired = Table.create(metadata, connection.driver);
+        const userTable = connection.getMetadata(UserEntity).tableName;
+        if (!desired.foreignKeys.some(fk => fk.columnNames.includes('userId'))) {
+          desired.foreignKeys.push(new TableForeignKey({
+            columnNames: ['userId'],
+            referencedTableName: userTable,
+            referencedColumnNames: ['id'],
+            onDelete: 'CASCADE',
+          }));
+        }
         await runner.createTable(desired, true, true, true);
       }
       version.version = 47;

@@ -6,6 +6,7 @@ import {ProfileComponent} from './profile.component';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {PersonalAccessTokenService} from '../../model/network/personal-access-token.service';
 import {PiTitleService} from '../../model/pi-title.service';
+import {ClipboardService} from '../../model/clipboard.service';
 import {ToastService} from '../toast/toast.service';
 import {UserRoles, type UserDTO} from '../../../../common/entities/UserDTO';
 import {
@@ -47,6 +48,7 @@ describe('ProfileComponent', () => {
       revokeOwn: vi.fn().mockResolvedValue(undefined),
     };
     const toastService = {open: vi.fn()};
+    const clipboardService = {copy: vi.fn().mockResolvedValue(true)};
 
     TestBed.configureTestingModule({
       providers: [
@@ -54,6 +56,7 @@ describe('ProfileComponent', () => {
         {provide: AuthenticationService, useValue: {user}},
         {provide: PersonalAccessTokenService, useValue: patService},
         {provide: PiTitleService, useValue: {setTitle: vi.fn()}},
+        {provide: ClipboardService, useValue: clipboardService},
         {provide: ToastService, useValue: toastService},
       ],
     }).overrideComponent(ProfileComponent, {
@@ -62,7 +65,7 @@ describe('ProfileComponent', () => {
     });
 
     const fixture = TestBed.createComponent(ProfileComponent);
-    return {fixture, patService, toastService};
+    return {fixture, patService, toastService, clipboardService};
   }
 
   it('defaults to Read only and hides Album curator for non-admin accounts', async () => {
@@ -79,7 +82,7 @@ describe('ProfileComponent', () => {
   it('offers Album curator for admins, warns about shared albums, and shows secret once in memory only', async () => {
     localStorage.clear();
     sessionStorage.clear();
-    const {fixture, patService} = setup(UserRoles.Admin);
+    const {fixture, patService, clipboardService} = setup(UserRoles.Admin);
     await rendered(fixture);
     const comp = fixture.componentInstance;
     comp.tokenName.set('Curator Agent');
@@ -99,6 +102,8 @@ describe('ProfileComponent', () => {
     });
     const secretInput = el.querySelector<HTMLInputElement>('[data-testid="pat-secret-value"]');
     expect(secretInput?.value).toBe('pg2_pat_one_time_secret');
+    await comp.copySecret();
+    expect(clipboardService.copy).toHaveBeenCalledWith('pg2_pat_one_time_secret');
     expect(JSON.stringify(localStorage)).not.toContain('pg2_pat_one_time_secret');
     expect(JSON.stringify(sessionStorage)).not.toContain('pg2_pat_one_time_secret');
 

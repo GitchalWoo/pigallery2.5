@@ -3,6 +3,7 @@ import * as crypto from 'node:crypto';
 import {CookieNames} from '../../common/CookieNames';
 import {CustomHeaders} from '../../common/CustomHeaders';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
+import {Config} from '../../common/config/private/Config';
 
 export class CSRFProtection {
   private static readonly TOKEN_BYTE_LENGTH = 32;
@@ -44,9 +45,12 @@ export class CSRFProtection {
       return next();
     }
 
-    // Bearer requests authenticate strictly by token (never cookie fallback) and are not subject to browser CSRF.
+    // Exempt only mutating routes that explicitly authenticate Bearer tokens (never browser-only routes).
     const authHeader = req.headers?.['authorization'];
-    if (typeof authHeader === 'string' && /^bearer(?:\s|$)/i.test(authHeader.trim())) {
+    const isBearer = typeof authHeader === 'string' && /^bearer(?:\s|$)/i.test(authHeader.trim());
+    const requestPath = (req.path ?? '').replace(/\/+$/, '');
+    const isBearerAllowedMutation = method === 'PUT' && requestPath === Config.Server.apiPath + '/albums/saved-searches';
+    if (isBearer && isBearerAllowedMutation) {
       return next();
     }
 

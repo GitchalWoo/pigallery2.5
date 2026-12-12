@@ -91,6 +91,9 @@ export class UserManager {
     const userRepository = connection.getRepository(UserEntity);
     const result = await userRepository.update({id, role: LessThanOrEqual(maxRole)}, {role: newRole});
     if (!result.affected) throw new Error('User role cannot be changed');
+    if (ObjectManagers.getInstance().PersonalAccessTokenManager) {
+      await ObjectManagers.getInstance().PersonalAccessTokenManager.pruneScopesForUser(id, newRole);
+    }
     ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
     return userRepository.findOneByOrFail({id});
   }

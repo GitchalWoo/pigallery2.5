@@ -108,7 +108,7 @@ export class AuthenticationMWs {
 
       const owner: SessionUser = Utils.clone(authenticated.owner);
       delete owner.password;
-      req.patContext = await ObjectManagers.getInstance().SessionManager.buildContext(owner);
+      req.patContext = await ObjectManagers.getInstance().SessionManager.getOrBuildTokenContext(owner);
       req.personalAccessToken = {
         id: authenticated.id,
         name: authenticated.name,

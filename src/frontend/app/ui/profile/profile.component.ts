@@ -6,6 +6,7 @@ import {FrameComponent} from '../frame/frame.component';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {PersonalAccessTokenService} from '../../model/network/personal-access-token.service';
 import {PiTitleService} from '../../model/pi-title.service';
+import {ClipboardService} from '../../model/clipboard.service';
 import {ToastService} from '../toast/toast.service';
 import {Config} from '../../../../common/config/public/Config';
 import {UserRoles} from '../../../../common/entities/UserDTO';
@@ -83,6 +84,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
     private authService: AuthenticationService,
     private patService: PersonalAccessTokenService,
     private piTitleService: PiTitleService,
+    private clipboardService: ClipboardService,
     private toastService: ToastService
   ) {
     this.user = this.authService.user;
@@ -210,14 +212,14 @@ export class ProfileComponent implements OnInit, OnDestroy {
     if (!secret) {
       return;
     }
-    try {
-      await navigator.clipboard.writeText(secret);
+    const copied = await this.clipboardService.copy(secret);
+    if (copied) {
       this.toastService.open({
         type: 'success',
         text: $localize`Token secret copied to clipboard.`,
         timeout: ToastService.TIMEOUT,
       });
-    } catch {
+    } else {
       this.toastService.open({
         type: 'warning',
         text: $localize`Could not copy automatically. Select and copy the secret manually.`,

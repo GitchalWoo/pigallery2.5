@@ -5,11 +5,11 @@ Personal access tokens let an automation client or AI agent authenticate with Pi
 ## Managing tokens
 
 - **My profile → Personal access tokens** (`/profile`, linked above **Logout** in the gallery menu for signed-in local and OIDC accounts):
-  - Create a token with a name, preset (**Read only** by default, or **Album curator** when the account can create albums) and required expiry (1 hour, 24 hours, 7, 30, 60 or 90 days; default 30 days).
+  - Create a token with a name, preset (**Read only** by default, or **Album curator** when the account can create albums) and required expiry (1 hour, 24 hours, 7, 30, 60 or 90 days; default 30 days). Each account can hold up to 50 active tokens.
   - Copy the secret once immediately after creation or rotation. The server stores only its SHA-256 digest and returns the secret with `Cache-Control: no-store`.
-  - Inspect effective permissions, expiry and last-use timestamps, rotate tokens (immediate invalidation by default, or an optional handover of up to 24 hours capped at the original expiry), and revoke tokens.
+  - Inspect effective permissions, expiry and last-use timestamps, rotate tokens (immediate invalidation by default, or an optional handover of up to 24 hours capped at the original expiry; rotation keeps the original expiry), and revoke tokens.
 - **Administration → Users → Personal access tokens** (`/admin`):
-  - Lists owner, token name and expiration date for all active tokens, with confirmation-gated revocation.
+  - Lists owner, token name and expiration date for active tokens, with confirmation-gated revocation.
 
 ## Presets and scopes
 
@@ -22,7 +22,14 @@ Personal access tokens let an automation client or AI agent authenticate with Pi
 
 Every other endpoint (original photos/videos, best-fit videos/GPX, ZIP downloads, random image, uploads, album deletion, sharing, jobs, extensions, user/token management and administration) is denied (`403`) for Bearer tokens.
 
-Effective scopes, role checks, media allow/block lists and directory restrictions are re-evaluated from the owner's current account on every request. Revoking a token ends both its active secret and any handover secret immediately. Changing an account's password or deleting the account revokes all of its tokens.
+Effective scopes, role checks, media allow/block lists and directory restrictions are re-evaluated on every request. Demoting an account permanently prunes lost scopes from its existing tokens so a later promotion does not silently restore them. Revoking a token ends both its active secret and any handover secret immediately. Changing an account's password or deleting the account revokes all of its tokens.
+
+> **OIDC accounts:** Disabling a user in an external OIDC provider does not automatically revoke their existing personal access tokens. Revoke them in **Administration → Users → Personal access tokens** or wait for them to expire.
+
+## Deployment requirements
+
+- **HTTPS and reverse proxies:** Bearer authentication requires HTTPS (`req.secure` or `X-Forwarded-Proto: https`) for all non-loopback clients; local loopback (`127.0.0.1` / `::1`) is accepted over HTTP for local development and testing. When TLS terminates at a reverse proxy (nginx, Traefik, Caddy), configure `Server.trustProxy` (for example `"uniquelocal"` or the proxy hop count) so PiGallery 2.5 trusts `X-Forwarded-Proto` and client IP headers; otherwise Bearer requests will be rejected with `401 HTTPS is required`.
+- **Rate limiting:** Bearer requests share the general per-IP rate limiter (`600` requests per minute, even when optional login is enabled). Agents should honor the `Retry-After` response header on `429` responses, and `Server.trustProxy` should be set behind a reverse proxy so clients are not grouped under the proxy's IP.
 
 ## Example agent workflow (Album curator)
 
@@ -40,10 +47,10 @@ Returns the token's `id`, `name`, current effective `scopes` and `expiresAt` tim
 
 ### 2. Search photos and inspect candidates
 
-Build a JSON search query (for example, photos taken in 2025 rated 4 stars or higher) and URL-encode it:
+Build a JSON search query (for example, `AND` (`1`) of `date` (`10`) in 2025 and `rating` (`12`) of 4 stars or higher) and URL-encode it:
 
 ```bash
-QUERY='{"type":1,"list":[{"type":109,"min":1735689600000,"max":1767225599999},{"type":111,"min":4}]}'
+QUERY='{"type":1,"list":[{"type":10,"min":1735689600000,"max":1767139200000},{"type":12,"min":4}]}'
 ENCODED=$(node -e 'console.log(encodeURIComponent(process.argv[1]))' "$QUERY")
 
 curl -fsS \
@@ -78,7 +85,7 @@ curl -fsS -X PUT \
   https://gallery.example.com/pgapi/albums/saved-searches
 ```
 
-- Retrying the same `name` and `searchQuery` succeeds without creating a duplicate album.
+- Retrying the same `name` and `searchQuery` (including concurrent retries or case-only name differences) succeeds without creating a duplicate album.
 - Sending the same `name` with a different `searchQuery` returns `409 Conflict` without modifying the existing album.
 - Albums are shared with other album readers, while each viewer's existing media and directory restrictions still apply.
 - Revoking the token leaves the saved album intact and causes subsequent Bearer requests to return `401`.

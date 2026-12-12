@@ -151,6 +151,15 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
       revokedAt: null,
     });
     expect(savedToken.id).to.be.a('number');
+
+    if (isSQLite(migrated)) {
+      const fks = await migrated.query(`PRAGMA foreign_key_list(${q(migrated, 'personal_access_token_entity')})`) as {table: string; from: string; to: string; on_delete: string}[];
+      expect(fks.some(fk => fk.table === 'user_entity' && fk.from === 'userId' && fk.to === 'id' && fk.on_delete === 'CASCADE')).to.equal(true);
+    }
+
+    // Deleting the owner cascades to its personal access tokens
+    await migrated.getRepository(UserEntity).delete({id: user.id});
+    expect(await migrated.getRepository(PersonalAccessTokenEntity).countBy({id: savedToken.id})).to.equal(0);
   });
 
   it('keeps the users and the sharings and adds the directory access columns', async () => {

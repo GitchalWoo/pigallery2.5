@@ -18,6 +18,9 @@ import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites
 import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
 import {RouteTestingHelper} from './RouteTestingHelper';
 import {Logger} from '../../../../src/backend/Logger';
+import {AuthenticationMWs} from '../../../../src/backend/middlewares/user/AuthenticationMWs';
+import {SearchQueryUtils} from '../../../../src/common/SearchQueryUtils';
+import type {Request, Response} from 'express';
 import {
   PAT_DAY_MS,
   PAT_HOUR_MS,
@@ -339,10 +342,32 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
     const conn = await SQLConnection.getConnection();
     expect(await conn.getRepository(SavedSearchEntity).countBy({name: 'Favourites 2025'})).to.equal(1);
 
+    // Concurrent retries and case-insensitive name matching do not create duplicates
+    const concurrent = await Promise.all([
+      anonAgent.put(Config.Server.apiPath + '/albums/saved-searches').set('Authorization', 'Bearer ' + curatorSecret).send({name: 'Concurrent Album', searchQuery: query}),
+      anonAgent.put(Config.Server.apiPath + '/albums/saved-searches').set('Authorization', 'Bearer ' + curatorSecret).send({name: 'Concurrent Album', searchQuery: query}),
+      anonAgent.put(Config.Server.apiPath + '/albums/saved-searches').set('Authorization', 'Bearer ' + curatorSecret).send({name: 'concurrent album', searchQuery: query}),
+    ]);
+    for (const r of concurrent) {
+      expect(r.status).to.equal(200);
+    }
+    const allConcurrent = await conn.getRepository(SavedSearchEntity).createQueryBuilder('a')
+      .where('LOWER(a.name) = LOWER(:name)', {name: 'Concurrent Album'}).getMany();
+    expect(allConcurrent).to.have.lengthOf(1);
+
+    // Documented example query is valid and accepted
+    const docQuery = {type: 1, list: [{type: 10, min: 1735689600000, max: 1767139200000}, {type: 12, min: 4}]};
+    expect(SearchQueryUtils.isKnownQuery(docQuery)).to.equal(true);
+    SearchQueryUtils.validateSearchQuery(docQuery);
+    const docAlbumRes = await anonAgent.put(Config.Server.apiPath + '/albums/saved-searches')
+      .set('Authorization', 'Bearer ' + curatorSecret)
+      .send({name: 'Documented Example 2025', searchQuery: docQuery});
+    expect(docAlbumRes.status).to.equal(200);
+
     const conflict = await anonAgent
       .put(Config.Server.apiPath + '/albums/saved-searches')
       .set('Authorization', 'Bearer ' + curatorSecret)
-      .send({name: 'Favourites 2025', searchQuery: {type: SearchQueryTypes.any_text, value: 'different'}});
+      .send({name: 'favourites 2025', searchQuery: {type: SearchQueryTypes.any_text, value: 'different'}});
     expect(conflict.status).to.equal(409);
 
     const invalidQuery = await anonAgent
@@ -451,7 +476,7 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
       expect((await userAgent.get(Config.Server.apiPath + '/admin/tokens')).status).to.equal(403);
       expect((await userAgent.delete(Config.Server.apiPath + `/admin/tokens/${tokenId}`).set(CustomHeaders.csrfToken, userCsrf)).status).to.equal(403);
 
-      // Demoting owner immediately removes albums:create from effective scopes
+      // Demoting owner permanently prunes albums:create so re-promotion does not restore it
       await om.UserManager.changeRole(tempAdmin.id, UserRoles.User);
       const meAfterDemote = await anonAgent
         .get(Config.Server.apiPath + '/token/me')
@@ -464,6 +489,13 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
         .set('Authorization', 'Bearer ' + secret)
         .send({name: 'After Demote', searchQuery: {type: SearchQueryTypes.any_text, value: 'a'}});
       expect(createAfterDemote.status).to.equal(403);
+
+      await om.UserManager.changeRole(tempAdmin.id, UserRoles.Admin);
+      const meAfterRepromote = await anonAgent
+        .get(Config.Server.apiPath + '/token/me')
+        .set('Authorization', 'Bearer ' + secret);
+      expect(meAfterRepromote.status).to.equal(200);
+      expect(meAfterRepromote.body.result.scopes).to.not.include(PersonalAccessTokenScope.AlbumsCreate);
 
       // Password change revokes all tokens for the user
       await om.UserManager.updateSettings(tempAdmin.id, {newPassword: 'pw2'});
@@ -498,10 +530,44 @@ describe('PersonalAccessTokenRouter', (sqlHelper: DBTestHelper) => {
       expect(adminRevoke.status).to.equal(200);
       expect((await anonAgent.get(Config.Server.apiPath + '/token/me').set('Authorization', 'Bearer ' + userTok.body.result.secret)).status).to.equal(401);
     } finally {
-      login.agent.close();
       await om.UserManager.deleteUser(tempAdmin.id);
     }
     expect(adminId).to.be.a('number');
     expect(userId).to.be.a('number');
+  });
+
+  it('rejects plain HTTP Bearer requests from non-loopback clients and accepts HTTPS', async () => {
+    const created = await userAgent.post(Config.Server.apiPath + '/tokens')
+      .set(CustomHeaders.csrfToken, userCsrf)
+      .send({name: 'HTTPS Check', preset: PersonalAccessTokenPreset.ReadOnly, expiresInMs: PAT_HOUR_MS});
+    const secret = created.body.result.secret as string;
+
+    const runMiddleware = (overrides: Partial<Request>) => new Promise<{status: number; err: unknown}>((resolve) => {
+      let status = 200;
+      const req = {
+        headers: {authorization: 'Bearer ' + secret},
+        secure: false,
+        protocol: 'http',
+        ip: '203.0.113.10',
+        socket: {remoteAddress: '203.0.113.10'},
+        ...overrides,
+      } as unknown as Request;
+      const res = {
+        setHeader: () => res,
+        status: (code: number) => {
+          status = code;
+          return res;
+        },
+      } as unknown as Response;
+      void AuthenticationMWs.authenticateTokenMe(req, res, (err?: unknown) => resolve({status, err}));
+    });
+
+    const plainHttp = await runMiddleware({});
+    expect(plainHttp.status).to.equal(401);
+    expect(String(plainHttp.err)).to.include('HTTPS');
+
+    const httpsViaProxy = await runMiddleware({protocol: 'https'});
+    expect(httpsViaProxy.status).to.equal(200);
+    expect(httpsViaProxy.err).to.equal(undefined);
   });
 });

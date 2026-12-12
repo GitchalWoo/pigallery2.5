@@ -6,7 +6,9 @@
     <hr/>
   </div>
 </div>
-@if (tokens().length > 0) {
+@if (error(); as err) {
+  <div class="alert alert-danger" role="alert" data-testid="admin-pat-error">{{ err }}</div>
+} @else if (tokens().length > 0) {
   <table class="table table-hover align-middle" data-testid="admin-pat-table">
     <thead>
       <tr>

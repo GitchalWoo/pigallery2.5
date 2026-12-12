@@ -15,6 +15,7 @@ import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLarge
 const LOG_TAG = '[AlbumManager]';
 
 export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
+  private agentCreateChain: Promise<unknown> = Promise.resolve();
 
   public async addIfNotExistSavedSearch(
     name: string,
@@ -51,22 +52,31 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
     name: string,
     searchQuery: SearchQueryDTO
   ): Promise<'created' | 'exists' | 'conflict'> {
-    const connection = await SQLConnection.getConnection();
-    const existing = await connection
-      .getRepository(AlbumBaseEntity)
-      .findBy({name});
+    const run = async (): Promise<'created' | 'exists' | 'conflict'> => {
+      const connection = await SQLConnection.getConnection();
+      // Case-insensitive match keeps SQLite and MariaDB consistent on duplicate/conflicting album names.
+      const existing = await connection
+        .getRepository(AlbumBaseEntity)
+        .createQueryBuilder('album')
+        .where('LOWER(album.name) = LOWER(:name)', {name})
+        .getMany();
 
-    if (existing.length > 0) {
-      const targetCanonical = SearchQueryUtils.stringifyForComparison(searchQuery);
-      const exactMatch = existing.some(
-        album => album instanceof SavedSearchEntity &&
-          SearchQueryUtils.stringifyForComparison(album.searchQuery) === targetCanonical
-      );
-      return exactMatch ? 'exists' : 'conflict';
-    }
+      if (existing.length > 0) {
+        const targetCanonical = SearchQueryUtils.stringifyForComparison(searchQuery);
+        const exactMatch = existing.some(
+          album => album instanceof SavedSearchEntity &&
+            SearchQueryUtils.stringifyForComparison(album.searchQuery) === targetCanonical
+        );
+        return exactMatch ? 'exists' : 'conflict';
+      }
 
-    await this.addSavedSearch(name, searchQuery);
-    return 'created';
+      await this.addSavedSearch(name, searchQuery);
+      return 'created';
+    };
+
+    const next = this.agentCreateChain.then(run, run);
+    this.agentCreateChain = next.then(() => undefined, () => undefined);
+    return next;
   }
 
   public async deleteAlbum(id: number): Promise<void> {

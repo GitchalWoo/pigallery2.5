@@ -66,12 +66,11 @@ export class PersonalAccessTokenMWs {
     try {
       const userId = RequestSession.getContext(req).user.id;
       const tokenId = Number(req.params['id']);
-      const body = req.body as { handoverMs?: unknown; expiresInMs?: unknown } | undefined;
+      const body = req.body as { handoverMs?: unknown } | undefined;
       const rotated = await ObjectManagers.getInstance().PersonalAccessTokenManager.rotate(
         tokenId,
         userId,
-        body?.handoverMs,
-        body?.expiresInMs
+        body?.handoverMs
       );
       res.setHeader('Cache-Control', 'no-store');
       req.resultPipe = rotated;

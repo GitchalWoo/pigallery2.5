@@ -371,10 +371,10 @@ export class ObjectManagers {
 
   set PersonalAccessTokenManager(value: PersonalAccessTokenManager) {
     if (this.personalAccessTokenManager) {
-      this.managers.splice(this.managers.indexOf(this.personalAccessTokenManager as IObjectManager), 1);
+      this.managers.splice(this.managers.indexOf(this.personalAccessTokenManager), 1);
     }
     this.personalAccessTokenManager = value;
-    this.managers.push(this.personalAccessTokenManager as IObjectManager);
+    this.managers.push(this.personalAccessTokenManager);
   }
 
 }

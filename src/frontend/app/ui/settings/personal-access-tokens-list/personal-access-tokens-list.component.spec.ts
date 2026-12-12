@@ -42,4 +42,27 @@ describe('PersonalAccessTokensListComponent', () => {
     await rendered(fixture);
     expect(patService.revokeAsAdmin).toHaveBeenCalledWith(42);
   });
+
+  it('shows an error alert instead of an empty list when loading fails', async () => {
+    const patService = {
+      listAllForAdmin: vi.fn().mockRejectedValue(new Error('Failed to load tokens')),
+      revokeAsAdmin: vi.fn().mockResolvedValue(undefined),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessTesting(),
+        {provide: PersonalAccessTokenService, useValue: patService},
+      ],
+    }).overrideComponent(PersonalAccessTokensListComponent, {
+      remove: {imports: [NgIconComponent]},
+      add: {schemas: [CUSTOM_ELEMENTS_SCHEMA]},
+    });
+
+    const fixture = TestBed.createComponent(PersonalAccessTokensListComponent);
+    await rendered(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="admin-pat-error"]')?.textContent).toContain('Failed to load tokens');
+    expect(el.textContent).not.toContain('No personal access tokens.');
+  });
 });

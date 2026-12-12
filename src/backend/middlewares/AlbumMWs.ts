@@ -67,25 +67,22 @@ export class AlbumMWs {
     if (
       typeof body === 'undefined' ||
       typeof body.name !== 'string' ||
-      body.name.trim().length === 0 ||
       typeof body.searchQuery !== 'object' || body.searchQuery === null
     ) {
       return next(
         new ErrorDTO(ErrorCodes.INPUT_ERROR, 'updateSharing filed is missing')
       );
     }
-    const name = body.name.trim();
     const searchQuery = body.searchQuery as SearchQueryDTO;
-    if (!SearchQueryUtils.isKnownQuery(searchQuery)) {
-      return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid search query'));
-    }
-    try {
-      SearchQueryUtils.validateSearchQuery(searchQuery, 'Saved search query');
-    } catch (err) {
-      return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, (err as Error).message, err));
-    }
     try {
       if (req.personalAccessToken) {
+        const name = body.name.trim();
+        if (name.length === 0) {
+          return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Album name is required'));
+        }
+        if (!SearchQueryUtils.isKnownQuery(searchQuery)) {
+          return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid search query'));
+        }
         const outcome = await ObjectManagers.getInstance().AlbumManager.addSavedSearchForAgent(
           name,
           searchQuery
@@ -96,7 +93,7 @@ export class AlbumMWs {
         }
       } else {
         await ObjectManagers.getInstance().AlbumManager.addSavedSearch(
-          name,
+          body.name,
           searchQuery
         );
       }
