@@ -37,6 +37,8 @@ jobs:
     timeout-minutes: 45 # a hanging run would otherwise take 6 hours (adapted from upstream 10977e7a)
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
     - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
@@ -59,6 +61,8 @@ jobs:
         npm run check-install-scripts
         skipped=$(npm install-scripts ls --json | node -e 'console.log(JSON.parse(require("fs").readFileSync(0, "utf8")).allowScripts.length)')
         if [ "$skipped" != "0" ]; then npm install-scripts ls; echo "::error::npm skipped install scripts that allowScripts does not cover"; exit 1; fi
+    - name: translation regressions
+      run: node scripts/check-translations.mjs --require-base
     - name: tooling tests
       run: npm run test-tooling
     - name: frontend tests (Vitest)

@@ -22,7 +22,7 @@
     "run-dev": "ng build  --configuration=dev",
     "build-stats": "node scripts/build.mjs --languages=en --stats-json",
     "analyze": "node scripts/analyze.mjs",
-    "merge-new-translation": "node scripts/translations.mjs merge",
+    "check-translations": "node scripts/check-translations.mjs",
     "generate-man": "npm run build-backend && node scripts/generate-man.mjs",
     "lint": "ng lint",
     "knip": "node scripts/knip.mjs",

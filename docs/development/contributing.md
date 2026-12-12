@@ -44,7 +44,7 @@ Build tasks use native Node scripts in `scripts/`.
 - Docker uses `npm run create-release -- --skip-opt-packages=ffmpeg-static,ffprobe-static --force-opt-packages`
   to omit bundled FFmpeg binaries and require the remaining optional packages.
 - `npm run extract-locale` extracts `locale.source.xlf`;
-  `npm run merge-new-translation` adds missing messages to existing translations.
+  `npm run extract-locale && node scripts/import-upstream-translations.mjs <upstream-ref> --sync locale.source.xlf` adds missing messages to existing translations without overwriting existing ones.
   Both merge and update accept `-- --languages=pl,de`.
 - `npm run update-translation` uses the existing Google translation tool;
   `npm run add-translation -- fi` creates a new translation file. Register a new
