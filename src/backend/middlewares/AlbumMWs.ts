@@ -14,7 +14,7 @@ export class AlbumMWs {
 
   private static validateAgentQueryLimits(query: SearchQueryDTO): string | null {
     const serialized = JSON.stringify(query);
-    if (serialized.length > AlbumMWs.MAX_AGENT_QUERY_BYTES) {
+    if (Buffer.byteLength(serialized, 'utf8') > AlbumMWs.MAX_AGENT_QUERY_BYTES) {
       return `Search query exceeds maximum size of ${AlbumMWs.MAX_AGENT_QUERY_BYTES} bytes`;
     }
     let nodes = 0;
