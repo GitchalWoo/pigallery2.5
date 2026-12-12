@@ -29,6 +29,7 @@ import {SharingEntity} from '../../../../src/backend/model/database/enitites/Sha
 import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
 import {RouteTestingHelper} from './RouteTestingHelper';
 import {VideoProcessing} from '../../../../src/backend/model/fileaccess/fileprocessing/VideoProcessing';
+import {PAT_HOUR_MS, PersonalAccessTokenPreset} from '../../../../src/common/entities/PersonalAccessTokenDTO';
 
 process.env['NODE_ENV'] = 'test';
 chai.should();
@@ -694,6 +695,57 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
       expect(listing.status).to.equal(401);
       expect(hiddenInResult(listing, ['shared.jpg'])).to.be.empty;
       expect(servedFile(await get(sharingGuest, '/gallery/content/' + encodeURIComponent(SHARED_DIR) + '/shared.jpg'))).to.be.empty;
+    });
+  });
+
+  describe('personal access token projections', () => {
+    it('enforces the owner projection on search, previews and album covers', async () => {
+      const created = await agents[restricted.name].post(Config.Server.apiPath + '/tokens')
+        .set(CustomHeaders.csrfToken, csrfTokens[restricted.name])
+        .send({
+          name: 'Restricted PAT',
+          preset: PersonalAccessTokenPreset.ReadOnly,
+          expiresInMs: PAT_HOUR_MS,
+        });
+      expect(created.status).to.equal(200);
+      const secret = created.body.result.secret as string;
+      const bearerGet = async (urlPath: string): Promise<Response> => {
+        const res = await request.execute(server.Server)
+          .get(Config.Server.apiPath + urlPath)
+          .set('Authorization', 'Bearer ' + secret)
+          .buffer(true)
+          .parse((r, cb) => {
+            const chunks: Buffer[] = [];
+            r.on('data', (c: Buffer) => chunks.push(c));
+            r.on('end', () => cb(null, Buffer.concat(chunks)));
+          });
+        return {status: res.status, headers: res.headers as Record<string, string>, body: res.body as Buffer};
+      };
+
+      // Search must not leak hidden media or folders
+      const searchRes = await bearerGet('/search/' + encodeURIComponent(JSON.stringify(hiddenQuery)));
+      expect(searchRes.status).to.equal(200);
+      expect(hiddenInResult(searchRes, HIDDEN)).to.be.empty;
+
+      // Previews of hidden photos (media block list and directory block list) must return 404
+      const hiddenPhotoPreview = await bearerGet('/gallery/content/secret.jpg/' + Config.Media.Photo.thumbnailSizes[0]);
+      expect(hiddenPhotoPreview.status).to.equal(404);
+      const hiddenDirPreview = await bearerGet('/gallery/content/' + encodeURIComponent(HIDDEN_DIR) + '/Portrait.jpg/' + Config.Media.Photo.thumbnailSizes[0]);
+      expect(hiddenDirPreview.status).to.equal(404);
+
+      // Visible photo preview succeeds
+      const visiblePreview = await bearerGet('/gallery/content/visible.jpg/' + Config.Media.Photo.thumbnailSizes[0]);
+      expect(visiblePreview.status).to.equal(200);
+
+      // Albums list must not leak hidden album cover or count
+      const albumsRes = await bearerGet('/albums');
+      expect(albumsRes.status).to.equal(200);
+      const albums = json(albumsRes).result as AlbumBaseDTO[];
+      const bambiAlbum = albums.find(a => a.name === HIDDEN_ALBUM);
+      expect(bambiAlbum).to.not.equal(undefined);
+      expect(bambiAlbum!.cache?.itemCount ?? 0).to.equal(0);
+      expect(bambiAlbum!.cache?.cover ?? null).to.equal(null);
+      expect(hiddenInResult(albumsRes, HIDDEN_FILES)).to.be.empty;
     });
   });
 });

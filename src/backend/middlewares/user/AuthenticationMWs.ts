@@ -18,6 +18,8 @@ import {DirectoryAccess, DirectoryAccessTypes} from '../../model/DirectoryAccess
 import {CSRFProtection} from '../CSRFProtection';
 import {CustomHeaders} from '../../../common/CustomHeaders';
 import {RequestSession} from '../RequestSession';
+import {BearerAuth} from './BearerAuth';
+import {PersonalAccessTokenScope} from '../../../common/entities/PersonalAccessTokenDTO';
 
 const LOG_TAG = 'AuthenticationMWs';
 
@@ -57,6 +59,9 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
+    if (BearerAuth.hasBearerHeader(req)) {
+      return next();
+    }
     try {
       if (await AuthenticationMWs.restoreSession(req) || await AuthenticationMWs.establishContext(req)) {
         res.locals.pageUser = RequestSession.getContext(req).user;
@@ -68,7 +73,33 @@ export class AuthenticationMWs {
     return next();
   }
 
+  public static authenticateWithScope(
+    requiredScope: PersonalAccessTokenScope | null
+  ): (req: Request, res: Response, next: NextFunction) => Promise<void> {
+    return async function authenticateWithScope(
+      req: Request,
+      res: Response,
+      next: NextFunction
+    ): Promise<void> {
+      if (BearerAuth.hasBearerHeader(req)) {
+        return BearerAuth.authenticate(req, res, next, requiredScope);
+      }
+      return AuthenticationMWs.authenticateSession(req, res, next);
+    };
+  }
+
   public static async authenticate(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    if (BearerAuth.hasBearerHeader(req)) {
+      return BearerAuth.authenticate(req, res, next, null);
+    }
+    return AuthenticationMWs.authenticateSession(req, res, next);
+  }
+
+  private static async authenticateSession(
     req: Request,
     res: Response,
     next: NextFunction
@@ -76,6 +107,11 @@ export class AuthenticationMWs {
     try {
       const hadAccount = typeof req.session.context?.user?.id === 'number';
       if (await AuthenticationMWs.restoreSession(req)) {
+        const ctx = req.session.context!;
+        RequestSession.setAuthContext(req, {
+          method: ctx.user.usedSharingKey ? 'sharing' : 'session',
+          session: ctx,
+        });
         return next();
       }
       // Optional login: a request made for an account that has no session any more (timeout, password change,
@@ -107,6 +143,7 @@ export class AuthenticationMWs {
     const user = await AuthenticationMWs.getSharingUser(req).catch((): null => null);
     if (user) {
       await AuthenticationMWs.startSession(req, user);
+      RequestSession.setAuthContext(req, {method: 'sharing', session: req.session.context!});
       return true;
     }
 
@@ -118,6 +155,7 @@ export class AuthenticationMWs {
     // Middleware needs the context for this request. Cookie-session only serializes
     // enumerable properties, so a visitor does not acquire a persistent identity.
     Object.defineProperty(req.session, 'context', {value: context, configurable: true, writable: true, enumerable: false});
+    RequestSession.setAuthContext(req, {method: 'visitor', session: context});
     return true;
   }
 
@@ -207,8 +245,9 @@ export class AuthenticationMWs {
     ): Promise<void> {
       try {
         const dirRelPath: string = (req.params[paramName] as string) || path.sep;
-        const access = req.session.context?.directoryAccess
-          ? await req.session.context.directoryAccess.getAccess(dirRelPath)
+        const context = RequestSession.getOptionalContext(req);
+        const access = context?.directoryAccess
+          ? await context.directoryAccess.getAccess(dirRelPath)
           : DirectoryAccessTypes.none;
         if (access === DirectoryAccessTypes.none) {
           return AuthenticationMWs.directoryNotFound(res, next);
@@ -268,7 +307,7 @@ export class AuthenticationMWs {
       next: NextFunction
     ): void {
       // fail closed: a request without a session context is not authorised
-      const userRole = req.session?.context?.user?.role;
+      const userRole = RequestSession.getOptionalContext(req)?.user?.role;
       if (userRole === undefined || userRole === null || userRole < role) {
         return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED));
       }
@@ -327,6 +366,10 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): void {
+    if (BearerAuth.hasBearerHeader(req)) {
+      res.status(403);
+      return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot establish a browser session'));
+    }
     if (typeof req.session.context?.user !== 'undefined') {
       return next(new ErrorDTO(ErrorCodes.ALREADY_AUTHENTICATED));
     }
@@ -396,6 +439,10 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
+    if (BearerAuth.hasBearerHeader(req)) {
+      res.status(403);
+      return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot establish a browser session'));
+    }
     try {
       const user = await OIDCAuthService.getUserFromAuthenticationResponse(req);
       await AuthenticationMWs.startSession(req, user, true);
@@ -430,6 +477,10 @@ export class AuthenticationMWs {
   }
 
   public static logout(req: Request, res: Response, next: NextFunction): void {
+    if (BearerAuth.hasBearerHeader(req)) {
+      res.status(403);
+      return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot log out a browser session'));
+    }
     AuthenticationMWs.clearSession(req);
     return next();
   }
@@ -460,6 +511,12 @@ export class AuthenticationMWs {
     req.session.stamp = stamp;
     req.session.rememberMe = rememberMe;
     AuthenticationMWs.extendSession(req);
+    if (req.authContext) {
+      RequestSession.setAuthContext(req, {
+        method: sessionUser.usedSharingKey ? 'sharing' : 'session',
+        session: context,
+      });
+    }
   }
 
   /**

@@ -77,7 +77,10 @@ export class UserManager {
     const user = await connection.getRepository(UserEntity).findOneBy({id});
     const result = await connection.getRepository(UserEntity).delete({id, role: LessThanOrEqual(maxRole)});
     if (!result.affected) throw new Error('User cannot be deleted');
-    // ends the sessions of the user and of its sharings
+    // ends the sessions and personal access tokens of the user and of its sharings
+    if (ObjectManagers.getInstance().PersonalAccessTokenManager) {
+      await ObjectManagers.getInstance().PersonalAccessTokenManager.revokeAllForUser(id);
+    }
     ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
     return user;
   }
@@ -88,6 +91,9 @@ export class UserManager {
     const userRepository = connection.getRepository(UserEntity);
     const result = await userRepository.update({id, role: LessThanOrEqual(maxRole)}, {role: newRole});
     if (!result.affected) throw new Error('User role cannot be changed');
+    if (ObjectManagers.getInstance().PersonalAccessTokenManager) {
+      await ObjectManagers.getInstance().PersonalAccessTokenManager.pruneScopesForUser(id, newRole);
+    }
     ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
     return userRepository.findOneByOrFail({id});
   }
@@ -145,6 +151,9 @@ export class UserManager {
     if (Object.keys(changes).length) {
       const result = await userRepository.update(target, changes);
       if (!result.affected) throw new Error('User settings cannot be changed');
+    }
+    if (settings.newPassword && settings.newPassword.length > 0 && ObjectManagers.getInstance().PersonalAccessTokenManager) {
+      await ObjectManagers.getInstance().PersonalAccessTokenManager.revokeAllForUser(id);
     }
     ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
     return userRepository.findOneByOrFail(target);

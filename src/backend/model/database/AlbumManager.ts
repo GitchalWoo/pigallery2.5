@@ -15,6 +15,7 @@ import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLarge
 const LOG_TAG = '[AlbumManager]';
 
 export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
+  private idempotentCreateChain: Promise<unknown> = Promise.resolve();
 
   public async addIfNotExistSavedSearch(
     name: string,
@@ -45,6 +46,39 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
       .getRepository(SavedSearchEntity)
       .save({name, searchQuery, locked: lockedAlbum});
     this.resetMemoryCache();
+  }
+
+  /**
+   * Creates a saved search idempotently with full Unicode case-insensitive duplicate detection.
+   * Serialized in-process so concurrent retries with the same name and query never create duplicates.
+   */
+  public async createSavedSearchIdempotent(
+    name: string,
+    searchQuery: SearchQueryDTO
+  ): Promise<'created' | 'exists' | 'conflict'> {
+    const run = async (): Promise<'created' | 'exists' | 'conflict'> => {
+      const connection = await SQLConnection.getConnection();
+      // Full Unicode case-insensitive match in JS so SQLite (ASCII-only LOWER) and MariaDB agree on names like ŁÓDŹ / łódź.
+      const normalizedName = name.toLowerCase();
+      const allAlbums = await connection.getRepository(AlbumBaseEntity).find();
+      const existing = allAlbums.filter(album => album.name.toLowerCase() === normalizedName);
+
+      if (existing.length > 0) {
+        const targetCanonical = SearchQueryUtils.stringifyForComparison(searchQuery);
+        const exactMatch = existing.some(
+          album => album instanceof SavedSearchEntity &&
+            SearchQueryUtils.stringifyForComparison(album.searchQuery) === targetCanonical
+        );
+        return exactMatch ? 'exists' : 'conflict';
+      }
+
+      await this.addSavedSearch(name, searchQuery);
+      return 'created';
+    };
+
+    const next = this.idempotentCreateChain.then(run, run);
+    this.idempotentCreateChain = next.then(() => undefined, () => undefined);
+    return next;
   }
 
   public async deleteAlbum(id: number): Promise<void> {

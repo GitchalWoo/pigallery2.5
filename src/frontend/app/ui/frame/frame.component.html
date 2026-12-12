@@ -275,6 +275,14 @@
                       </a>
                     </li>
                   }
+                  @if (hasAccount) {
+                    <li role="menuitem">
+                      <a class="dropdown-item" [routerLink]="['/profile']">
+                        <ng-icon name="ionPersonOutline"></ng-icon>
+                        <ng-container i18n>My profile</ng-container>
+                      </a>
+                    </li>
+                  }
                   @if (hasSession) {
                     <li role="menuitem">
                       <button type="button" class="dropdown-item btn btn-link" (click)="logout()">

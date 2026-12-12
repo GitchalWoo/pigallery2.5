@@ -65,6 +65,7 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 | FI3 | Thumbnail processing limits (done, #87) | S–M | — | Resource limits |
 | FI4 | MySQL/MariaDB startup readiness (done, #88) | S | — | — |
 | FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
+| FI6 | [Personal access tokens for read-only access and album creation](Personal-Access-Tokens.md) (implemented) | L | FI5 | **Yes** |
 | S1a | Runtime dependency catch-up (done, #89) | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up (done, #90) | M | S1a | — |
 | S2 | Node 26 everywhere (done, #91) | S–M | S1a, S1b | Docker images |

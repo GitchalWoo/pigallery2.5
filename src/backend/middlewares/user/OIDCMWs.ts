@@ -5,12 +5,17 @@ import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {Logger} from '../../Logger';
 import {NotificationManager} from '../../model/NotifocationManager';
 import {OIDCAuthService} from './OIDCAuthService';
+import {BearerAuth} from './BearerAuth';
 
 const LOG_TAG = '[OIDCMWs]';
 
 export class OIDCMWs {
 
   public static isEnabled(req: Request, res: Response, next: NextFunction): void {
+    if (BearerAuth.hasBearerHeader(req)) {
+      res.status(403);
+      return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot establish a browser session'));
+    }
     if (!Config.Users.oidc.enabled) {
       res.status(404).end();
       return;
@@ -38,8 +43,11 @@ export class OIDCMWs {
    * The callback is opened by the browser, not by the app: show the error on the login page, not as JSON (#1422).
    * The reason stays in the server log; the login page only tells whether the access was denied.
    */
-  public static redirectToLoginOnError(err: unknown, _req: Request, res: Response, next: NextFunction): void {
+  public static redirectToLoginOnError(err: unknown, req: Request, res: Response, next: NextFunction): void {
     if (res.headersSent) {
+      return next(err);
+    }
+    if (BearerAuth.hasBearerHeader(req)) {
       return next(err);
     }
     const denied = (err instanceof AuthorizationResponseError && err.error === 'access_denied') ||

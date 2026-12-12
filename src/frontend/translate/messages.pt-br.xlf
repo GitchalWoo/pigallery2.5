@@ -190,14 +190,6 @@
         </context-group>
         <target>Tipo</target>
       </trans-unit>
-      <trans-unit id="1238021661446404501" datatype="html">
-        <source>SQLite is recommended.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">244</context>
-        </context-group>
-        <target>SQLite é recomendado.</target>
-      </trans-unit>
       <trans-unit id="9183561046697462335" datatype="html">
         <source>Database folder</source>
         <context-group purpose="location">
@@ -2481,14 +2473,6 @@
           <context context-type="linenumber">112,113</context>
         </context-group>
         <target>Repetir apresentação</target>
-      </trans-unit>
-      <trans-unit id="4721975384140236719" datatype="html">
-        <source>If enabled, lightbox will start from the first photo when it reached the last one.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1030</context>
-        </context-group>
-        <target>Se ativado, o visualizador volta para a primeira foto ao chegar à última.</target>
       </trans-unit>
       <trans-unit id="8044411854765524879" datatype="html">
         <source>Load full resolution image on zoom.</source>
@@ -8672,6 +8656,430 @@
           <context context-type="linenumber">33</context>
         </context-group>
         <target>Mais notificações: <x id="count" equiv-text="hidden.length"/></target>
+      </trans-unit>
+      <trans-unit id="3640005010295848704" datatype="html">
+        <source>SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">258</context>
+        </context-group>
+        <target>SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer.</target>
+      </trans-unit>
+      <trans-unit id="6676494647025538473" datatype="html">
+        <source>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">1100</context>
+        </context-group>
+        <target>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</target>
+      </trans-unit>
+      <trans-unit id="4666922921701835877" datatype="html">
+        <source>Only signed-in accounts can open My profile.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/model/network/helper/auth.guard.ts</context>
+          <context context-type="linenumber">84</context>
+        </context-group>
+        <target>Only signed-in accounts can open My profile.</target>
+      </trans-unit>
+      <trans-unit id="8258325324649507024" datatype="html">
+        <source>My profile</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
+          <context context-type="linenumber">282</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">100</context>
+        </context-group>
+        <target>My profile</target>
+      </trans-unit>
+      <trans-unit id="2702517015737610993" datatype="html">
+        <source>Jump to the last photo (key: left arrow)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
+          <context context-type="linenumber">67</context>
+        </context-group>
+        <target>Jump to the last photo (key: left arrow)</target>
+      </trans-unit>
+      <trans-unit id="4383570565280242392" datatype="html">
+        <source>Copy your new personal access token now</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">21,22</context>
+        </context-group>
+        <target>Copy your new personal access token now</target>
+      </trans-unit>
+      <trans-unit id="2702141478227619496" datatype="html">
+        <source> This secret for &quot;<x id="INTERPOLATION" equiv-text="{{ revealed.tokenName }}"/>&quot; is shown only once and will not be stored in your browser. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">23,24</context>
+        </context-group>
+        <target> This secret for &quot;<x id="INTERPOLATION" equiv-text="{{ revealed.tokenName }}"/>&quot; is shown only once and will not be stored in your browser. </target>
+      </trans-unit>
+      <trans-unit id="1536087519743707362" datatype="html">
+        <source>Dismiss</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">26</context>
+        </context-group>
+        <target>Dismiss</target>
+      </trans-unit>
+      <trans-unit id="8811098277978588588" datatype="html">
+        <source>Personal access token secret</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">34,35</context>
+        </context-group>
+        <target>Personal access token secret</target>
+      </trans-unit>
+      <trans-unit id="7466596542879367542" datatype="html">
+        <source>Personal access tokens</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">48</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/personal-access-tokens-list/personal-access-tokens-list.component.html</context>
+          <context context-type="linenumber">3,4</context>
+        </context-group>
+        <target>Personal access tokens</target>
+      </trans-unit>
+      <trans-unit id="3644854089449333294" datatype="html">
+        <source>Token name</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">54,55</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/personal-access-tokens-list/personal-access-tokens-list.component.html</context>
+          <context context-type="linenumber">16,17</context>
+        </context-group>
+        <target>Token name</target>
+      </trans-unit>
+      <trans-unit id="7093539325973720303" datatype="html">
+        <source>e.g. Album curator agent</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">63,64</context>
+        </context-group>
+        <target>e.g. Album curator agent</target>
+      </trans-unit>
+      <trans-unit id="7314814725704332646" datatype="html">
+        <source>Permissions</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">67,68</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">124,125</context>
+        </context-group>
+        <target>Permissions</target>
+      </trans-unit>
+      <trans-unit id="9215033217818992636" datatype="html">
+        <source>Read only</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">73,74</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">239</context>
+        </context-group>
+        <target>Read only</target>
+      </trans-unit>
+      <trans-unit id="590926174080297980" datatype="html">
+        <source>Album curator</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">75,76</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">238</context>
+        </context-group>
+        <target>Album curator</target>
+      </trans-unit>
+      <trans-unit id="4230599882607893875" datatype="html">
+        <source>Expires in</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">80,81</context>
+        </context-group>
+        <target>Expires in</target>
+      </trans-unit>
+      <trans-unit id="3649426839732848272" datatype="html">
+        <source>Search results returned to a token may include GPS coordinates and face names.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">94,95</context>
+        </context-group>
+        <target>Search results returned to a token may include GPS coordinates and face names.</target>
+      </trans-unit>
+      <trans-unit id="3803454672167210295" datatype="html">
+        <source> Albums are shared: album names and saved search queries created with this token are visible to other album readers. Each viewer&apos;s existing media restrictions still apply. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">97</context>
+        </context-group>
+        <target> Albums are shared: album names and saved search queries created with this token are visible to other album readers. Each viewer&apos;s existing media restrictions still apply. </target>
+      </trans-unit>
+      <trans-unit id="5385408710926538560" datatype="html">
+        <source>Create token</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">108</context>
+        </context-group>
+        <target>Create token</target>
+      </trans-unit>
+      <trans-unit id="4883666506590239964" datatype="html">
+        <source>Loading tokens...</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">115,116</context>
+        </context-group>
+        <target>Loading tokens...</target>
+      </trans-unit>
+      <trans-unit id="6920403922759008578" datatype="html">
+        <source>No personal access tokens yet.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">117,118</context>
+        </context-group>
+        <target>No personal access tokens yet.</target>
+      </trans-unit>
+      <trans-unit id="6360600151505327572" datatype="html">
+        <source>Last used</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">126,127</context>
+        </context-group>
+        <target>Last used</target>
+      </trans-unit>
+      <trans-unit id="8271729128256119058" datatype="html">
+        <source> Previous secret valid until <x id="INTERPOLATION" equiv-text="{{ token.previousExpiresAt | date:&apos;short&apos; }}"/> </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">138,139</context>
+        </context-group>
+        <target> Previous secret valid until <x id="INTERPOLATION" equiv-text="{{ token.previousExpiresAt | date:&apos;short&apos; }}"/> </target>
+      </trans-unit>
+      <trans-unit id="464749780222721589" datatype="html">
+        <source>Expired</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">152,153</context>
+        </context-group>
+        <target>Expired</target>
+      </trans-unit>
+      <trans-unit id="1050269006235116171" datatype="html">
+        <source>Rotate</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">171</context>
+        </context-group>
+        <target>Rotate</target>
+      </trans-unit>
+      <trans-unit id="135077277733987408" datatype="html">
+        <source>Revoke</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">181</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/personal-access-tokens-list/personal-access-tokens-list.component.html</context>
+          <context context-type="linenumber">51</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/personal-access-tokens-list/personal-access-tokens-list.component.html</context>
+          <context context-type="linenumber">52</context>
+        </context-group>
+        <target>Revoke</target>
+      </trans-unit>
+      <trans-unit id="768066635476724520" datatype="html">
+        <source> Rotation handover: </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">190</context>
+        </context-group>
+        <target> Rotation handover: </target>
+      </trans-unit>
+      <trans-unit id="3052195419520919139" datatype="html">
+        <source>Confirm rotation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">206</context>
+        </context-group>
+        <target>Confirm rotation</target>
+      </trans-unit>
+      <trans-unit id="5871570649600297422" datatype="html">
+        <source> Revoke &quot;<x id="INTERPOLATION" equiv-text="{{ token.name }}"/>&quot;? Both the active secret and any handover secret will stop working immediately. </source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">224,225</context>
+        </context-group>
+        <target> Revoke &quot;<x id="INTERPOLATION" equiv-text="{{ token.name }}"/>&quot;? Both the active secret and any handover secret will stop working immediately. </target>
+      </trans-unit>
+      <trans-unit id="5926699382084997542" datatype="html">
+        <source>Confirm revoke</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.html</context>
+          <context context-type="linenumber">233</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/personal-access-tokens-list/personal-access-tokens-list.component.html</context>
+          <context context-type="linenumber">35</context>
+        </context-group>
+        <target>Confirm revoke</target>
+      </trans-unit>
+      <trans-unit id="5250062810079582285" datatype="html">
+        <source>1 hour</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">67</context>
+        </context-group>
+        <target>1 hour</target>
+      </trans-unit>
+      <trans-unit id="6833802623236445427" datatype="html">
+        <source>24 hours</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">68</context>
+        </context-group>
+        <target>24 hours</target>
+      </trans-unit>
+      <trans-unit id="8542568275115626925" datatype="html">
+        <source>7 days</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">69</context>
+        </context-group>
+        <target>7 days</target>
+      </trans-unit>
+      <trans-unit id="7152095234138763013" datatype="html">
+        <source>30 days</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">70</context>
+        </context-group>
+        <target>30 days</target>
+      </trans-unit>
+      <trans-unit id="4077521752693075959" datatype="html">
+        <source>60 days</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">71</context>
+        </context-group>
+        <target>60 days</target>
+      </trans-unit>
+      <trans-unit id="9019651111955599289" datatype="html">
+        <source>90 days</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">72</context>
+        </context-group>
+        <target>90 days</target>
+      </trans-unit>
+      <trans-unit id="1742869556550478646" datatype="html">
+        <source>Invalidate old secret immediately</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">76</context>
+        </context-group>
+        <target>Invalidate old secret immediately</target>
+      </trans-unit>
+      <trans-unit id="236429464262327049" datatype="html">
+        <source>Keep old secret for 1 hour</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">77</context>
+        </context-group>
+        <target>Keep old secret for 1 hour</target>
+      </trans-unit>
+      <trans-unit id="5346114454464737472" datatype="html">
+        <source>Keep old secret for 6 hours</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">78</context>
+        </context-group>
+        <target>Keep old secret for 6 hours</target>
+      </trans-unit>
+      <trans-unit id="5795529292231112039" datatype="html">
+        <source>Keep old secret for 24 hours</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">79</context>
+        </context-group>
+        <target>Keep old secret for 24 hours</target>
+      </trans-unit>
+      <trans-unit id="2631809527759629057" datatype="html">
+        <source>Token secret copied to clipboard.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">220</context>
+        </context-group>
+        <target>Token secret copied to clipboard.</target>
+      </trans-unit>
+      <trans-unit id="8497669475231712737" datatype="html">
+        <source>Could not copy automatically. Select and copy the secret manually.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">226</context>
+        </context-group>
+        <target>Could not copy automatically. Select and copy the secret manually.</target>
+      </trans-unit>
+      <trans-unit id="5317924211109404846" datatype="html">
+        <source>Browse &amp; search</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">245</context>
+        </context-group>
+        <target>Browse &amp; search</target>
+      </trans-unit>
+      <trans-unit id="477181226282824446" datatype="html">
+        <source>Previews</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">247</context>
+        </context-group>
+        <target>Previews</target>
+      </trans-unit>
+      <trans-unit id="1322209746254643084" datatype="html">
+        <source>Read albums</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">249</context>
+        </context-group>
+        <target>Read albums</target>
+      </trans-unit>
+      <trans-unit id="8432423661423883247" datatype="html">
+        <source>Create albums</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/profile/profile.component.ts</context>
+          <context context-type="linenumber">251</context>
+        </context-group>
+        <target>Create albums</target>
+      </trans-unit>
+      <trans-unit id="3715596725146409911" datatype="html">
+        <source>Owner</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/personal-access-tokens-list/personal-access-tokens-list.component.html</context>
+          <context context-type="linenumber">15,16</context>
+        </context-group>
+        <target>Owner</target>
+      </trans-unit>
+      <trans-unit id="6822573503321315378" datatype="html">
+        <source>No personal access tokens.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/personal-access-tokens-list/personal-access-tokens-list.component.html</context>
+          <context context-type="linenumber">61,63</context>
+        </context-group>
+        <target>No personal access tokens.</target>
       </trans-unit>
     </body>
   </file>

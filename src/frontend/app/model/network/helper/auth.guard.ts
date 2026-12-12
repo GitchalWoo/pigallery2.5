@@ -56,3 +56,35 @@ export class AdminGuard implements CanActivate {
     return false;
   }
 }
+
+/**
+ * Only signed-in local and OIDC accounts can open the profile page (no visitors or share guests).
+ */
+@Injectable({providedIn: 'root'})
+export class AccountGuard implements CanActivate {
+  constructor(
+    private authenticationService: AuthenticationService,
+    private navigationService: NavigationService,
+    private toastService: ToastService
+  ) {}
+
+  canActivate(
+    _route: ActivatedRouteSnapshot,
+    state: RouterStateSnapshot
+  ): boolean {
+    if (this.authenticationService.hasAccount()) {
+      return true;
+    }
+    if (!this.authenticationService.hasSession()) {
+      this.navigationService.toLogin(state.url).catch(console.error);
+      return false;
+    }
+    this.toastService.open({
+      type: 'warning',
+      text: $localize`Only signed-in accounts can open My profile.`,
+      timeout: ToastService.TIMEOUT
+    });
+    this.navigationService.toDefault().catch(console.error);
+    return false;
+  }
+}

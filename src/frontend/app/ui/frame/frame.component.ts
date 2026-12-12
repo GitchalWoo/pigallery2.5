@@ -142,6 +142,10 @@ export class FrameComponent {
     return this.authService.hasSession();
   }
 
+  get hasAccount(): boolean {
+    return typeof this.user()?.id === 'number';
+  }
+
   login(): void {
     this.navigation.toLogin(this.router.url).catch(console.error);
   }

@@ -15,6 +15,7 @@ import { NgIconComponent } from '@ng-icons/core';
 import { TemplateComponent } from '../settings/template/template.component';
 import { GalleryStatisticComponent } from '../settings/gallery-statistic/gallery-statistic.component';
 import { UsersComponent } from '../settings/users/users.component';
+import { PersonalAccessTokensListComponent } from '../settings/personal-access-tokens-list/personal-access-tokens-list.component';
 import { SharingsListComponent } from '../settings/sharings-list/sharings-list.component';
 import { ExtensionInstallerComponent } from '../settings/extension-installer/extension-installer.component';
 import { StringifyEnum } from '../../pipes/StringifyEnum';
@@ -35,6 +36,7 @@ import { ScheduledJobsService } from '../settings/scheduled-jobs.service';
     TemplateComponent,
     GalleryStatisticComponent,
     UsersComponent,
+    PersonalAccessTokensListComponent,
     SharingsListComponent,
     ExtensionInstallerComponent,
     DatePipe,

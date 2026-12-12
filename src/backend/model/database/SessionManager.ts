@@ -25,6 +25,7 @@ export class SessionManager {
 
   // Session stamps by user id or sharing key (see getSessionStamp), so they do not need a DB query per request.
   private stamps = new Map<string, { stamp: string | null, expires?: number, preventDownload?: boolean }>();
+  private tokenContexts = new Map<number, { context: SessionContext, projectionKey: string, dayKey: string }>();
   private stampGeneration = 0;
 
   private static andQueries(...queries: (SearchQueryDTO | null | undefined)[]): SearchQueryDTO | null {
@@ -107,6 +108,33 @@ export class SessionManager {
   public invalidateSessionCache(): void {
     this.stampGeneration++;
     this.stamps.clear();
+    this.tokenContexts.clear();
+  }
+
+  /**
+   * Returns a cached SessionContext for a PAT owner, rebuilding it after any user/config change
+   * (checked via the current projection key, which includes global Config.Users allow/block lists)
+   * or day change (for relative-date projections).
+   *
+   * Note: the returned SessionContext is shared across concurrent requests for the same owner
+   * and must be treated as read-only by request handlers.
+   */
+  public async getOrBuildTokenContext(user: SessionUser): Promise<SessionContext> {
+    if (typeof user.id !== 'number') {
+      return this.buildContext(user);
+    }
+    const dayKey = SessionManager.getDayKey();
+    const projectionKey = this.getProjectionKeyForUser(user);
+    const cached = this.tokenContexts.get(user.id);
+    if (cached && cached.dayKey === dayKey && cached.projectionKey === projectionKey && cached.context.user.role === user.role) {
+      return cached.context;
+    }
+    const generation = this.stampGeneration;
+    const context = await this.buildContext(user);
+    if (generation === this.stampGeneration) {
+      this.tokenContexts.set(user.id, {context, projectionKey: context.user.projectionKey, dayKey});
+    }
+    return context;
   }
 
   private async loadSessionRow(user: SessionUser): Promise<UserEntity | SharingEntity | null> {

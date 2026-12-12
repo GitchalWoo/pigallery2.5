@@ -1,8 +1,9 @@
-import {DataSource} from 'typeorm';
+import {DataSource, Table, TableForeignKey} from 'typeorm';
 import * as fs from 'node:fs';
 import * as crypto from 'node:crypto';
 import {UserEntity} from './enitites/UserEntity';
 import {SharingEntity} from './enitites/SharingEntity';
+import {PersonalAccessTokenEntity} from './enitites/PersonalAccessTokenEntity';
 import {VersionEntity} from './enitites/VersionEntity';
 import {DataStructureVersion} from '../../../common/DataStructureVersion';
 import {Logger} from '../../Logger';
@@ -29,7 +30,7 @@ export class DatabaseMigrations {
 
     // Known versions get only their own changes, without general schema synchronization:
     // that would drop unknown columns and rebuilds SQLite tables (a rebuilt user table deletes the sharings).
-    if (version && [43, 44, 45].includes(version.version)) {
+    if (version && [43, 44, 45, 46].includes(version.version)) {
       if (version.version === 43) {
         // Version 43 was shipped both with and without the OIDC identity columns.
         await this.migrateOIDCIdentity(connection, version);
@@ -39,6 +40,9 @@ export class DatabaseMigrations {
       }
       if (version.version === 45) {
         await this.migrateSharingDownloads(connection, version);
+      }
+      if (version.version === 46) {
+        await this.migratePersonalAccessTokens(connection, version);
       }
       return;
     }
@@ -207,6 +211,43 @@ export class DatabaseMigrations {
         await runner.commitTransaction();
       }
       Logger.info(LOG_TAG, 'Migrated sharing download policy to database schema version 46');
+    } catch (err) {
+      if (runner.isTransactionActive) {
+        await runner.rollbackTransaction();
+      }
+      throw err;
+    } finally {
+      await runner.release();
+    }
+  }
+
+  private static async migratePersonalAccessTokens(connection: DataSource, version: VersionEntity): Promise<void> {
+    const runner = connection.createQueryRunner();
+    try {
+      if (connection.options.type === 'better-sqlite3') {
+        await runner.startTransaction();
+      }
+      const metadata = connection.getMetadata(PersonalAccessTokenEntity);
+      const existing = await runner.getTable(metadata.tableName);
+      if (!existing) {
+        const desired = Table.create(metadata, connection.driver);
+        const userTable = connection.getMetadata(UserEntity).tableName;
+        if (!desired.foreignKeys.some(fk => fk.columnNames.includes('userId'))) {
+          desired.foreignKeys.push(new TableForeignKey({
+            columnNames: ['userId'],
+            referencedTableName: userTable,
+            referencedColumnNames: ['id'],
+            onDelete: 'CASCADE',
+          }));
+        }
+        await runner.createTable(desired, true, true, true);
+      }
+      version.version = 47;
+      await runner.manager.getRepository(VersionEntity).save(version);
+      if (runner.isTransactionActive) {
+        await runner.commitTransaction();
+      }
+      Logger.info(LOG_TAG, 'Migrated personal access tokens table to database schema version 47');
     } catch (err) {
       if (runner.isTransactionActive) {
         await runner.rollbackTransaction();

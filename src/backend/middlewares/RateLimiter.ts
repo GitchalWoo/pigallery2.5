@@ -2,6 +2,7 @@ import {NextFunction, Request, Response} from 'express';
 import {MemoryStore, rateLimit, RateLimitRequestHandler} from 'express-rate-limit';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {Config} from '../../common/config/private/Config';
+import {BearerAuth} from './user/BearerAuth';
 
 export interface RateLimitOptions {
   windowMs: number;
@@ -40,6 +41,9 @@ export class RateLimiter {
           return true;
         }
         if (options.skipAuthenticated) {
+          if (BearerAuth.hasBearerHeader(req)) {
+            return false;
+          }
           if (!Config.Users.authenticationRequired) {
             return true;
           }
@@ -104,5 +108,11 @@ export class RateLimiter {
     windowMs: 60 * 1000,
     maxAttempts: 20,
     errorMessage: 'Too many archive download requests. Please wait a minute before trying again.'
+  });
+
+  public static tokenManagementLimiter = RateLimiter.createLimiter({
+    windowMs: 60 * 1000,
+    maxAttempts: 60,
+    errorMessage: 'Too many personal access token requests. Please wait a minute before trying again.'
   });
 }

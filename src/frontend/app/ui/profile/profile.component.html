@@ -1,0 +1,255 @@
+<app-frame>
+  <div body class="container py-4 profile-container">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <h2 class="mb-0" i18n>My profile</h2>
+      @if (user(); as currentUser) {
+        <span class="text-body-secondary">
+          <ng-icon name="ionPersonOutline" class="me-1"></ng-icon>
+          <strong>{{ currentUser.name }}</strong>
+        </span>
+      }
+    </div>
+
+    @if (error(); as err) {
+      <div class="alert alert-danger" role="alert">{{ err }}</div>
+    }
+
+    @if (revealedSecret(); as revealed) {
+      <div class="alert alert-warning secret-banner" role="status" data-testid="pat-secret-banner">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <strong i18n>Copy your new personal access token now</strong>
+            <div class="small" i18n>
+              This secret for "{{ revealed.tokenName }}" is shown only once and will not be stored in your browser.
+            </div>
+          </div>
+          <button type="button" class="btn-close" aria-label="Dismiss" i18n-aria-label (click)="dismissSecret()"></button>
+        </div>
+        <div class="input-group">
+          <input
+            type="text"
+            class="form-control font-monospace"
+            readonly
+            [value]="revealed.secret"
+            aria-label="Personal access token secret"
+            i18n-aria-label
+            data-testid="pat-secret-value">
+          <button type="button" class="btn btn-primary" (click)="copySecret()" data-testid="pat-secret-copy">
+            <ng-icon name="ionCopyOutline" class="me-1"></ng-icon>
+            <ng-container i18n>Copy</ng-container>
+          </button>
+        </div>
+      </div>
+    }
+
+    <div class="card mb-4">
+      <h5 class="card-header">
+        <ng-icon name="ionKeyOutline" class="me-2"></ng-icon>
+        <ng-container i18n>Personal access tokens</ng-container>
+      </h5>
+      <div class="card-body">
+        <form (ngSubmit)="createToken()" #patForm="ngForm" class="mb-4">
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label for="pat-name" class="form-label" i18n>Token name</label>
+              <input
+                id="pat-name"
+                name="tokenName"
+                type="text"
+                class="form-control"
+                required
+                [maxlength]="maxNameLength"
+                [(ngModel)]="tokenName"
+                placeholder="e.g. Album curator agent"
+                i18n-placeholder>
+            </div>
+            <div class="col-md-4">
+              <label for="pat-preset" class="form-label" i18n>Permissions</label>
+              <select
+                id="pat-preset"
+                name="preset"
+                class="form-select"
+                [(ngModel)]="selectedPreset">
+                <option [ngValue]="Presets.ReadOnly" i18n>Read only</option>
+                @if (canCreateAlbums) {
+                  <option [ngValue]="Presets.AlbumCurator" i18n>Album curator</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label for="pat-expiry" class="form-label" i18n>Expires in</label>
+              <select
+                id="pat-expiry"
+                name="expiry"
+                class="form-select"
+                [(ngModel)]="selectedExpiryMs">
+                @for (opt of expiryOptions; track opt.ms) {
+                  <option [ngValue]="opt.ms">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="alert alert-info mt-3 mb-3 small">
+            <div i18n>Search results returned to a token may include GPS coordinates and face names.</div>
+            @if (selectedPreset() === Presets.AlbumCurator && canCreateAlbums) {
+              <div class="mt-1" i18n>
+                Albums are shared: album names and saved search queries created with this token are visible to other album readers. Each viewer's existing media restrictions still apply.
+              </div>
+            }
+          </div>
+
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="!tokenName().trim() || submitting()"
+            data-testid="pat-create-submit">
+            <ng-icon name="ionAddOutline" class="me-1"></ng-icon>
+            <ng-container i18n>Create token</ng-container>
+          </button>
+        </form>
+
+        <hr/>
+
+        @if (loading()) {
+          <div class="text-body-secondary" i18n>Loading tokens...</div>
+        } @else if (tokens().length === 0) {
+          <div class="text-body-secondary" i18n>No personal access tokens yet.</div>
+        } @else {
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th i18n>Name</th>
+                  <th i18n>Permissions</th>
+                  <th i18n>Expires</th>
+                  <th i18n>Last used</th>
+                  <th class="text-end" i18n>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (token of tokens(); track token.id) {
+                  <tr>
+                    <td>
+                      <div class="fw-semibold">{{ token.name }}</div>
+                      <div class="small text-body-secondary">{{ presetLabel(token.preset) }}</div>
+                      @if (token.previousExpiresAt) {
+                        <div class="small text-warning-emphasis" i18n>
+                          Previous secret valid until {{ token.previousExpiresAt | date:'short' }}
+                        </div>
+                      }
+                    </td>
+                    <td>
+                      <div class="d-flex flex-wrap gap-1">
+                        @for (scope of token.scopes; track scope) {
+                          <span class="badge text-bg-secondary">{{ scopeLabel(scope) }}</span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <span>{{ token.expiresAt | date:'mediumDate' }}</span>
+                      @if (isExpired(token)) {
+                        <span class="badge text-bg-danger ms-1" i18n>Expired</span>
+                      }
+                    </td>
+                    <td>
+                      @if (token.lastUsedAt) {
+                        {{ token.lastUsedAt | date:'short' }}
+                      } @else {
+                        <span class="text-body-secondary" i18n>Never</span>
+                      }
+                    </td>
+                    <td class="text-end text-nowrap">
+                      @if (!isExpired(token)) {
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-outline-secondary me-1"
+                          [disabled]="submitting()"
+                          (click)="startRotate(token.id)"
+                          data-testid="pat-rotate-btn">
+                          <ng-icon name="ionRefresh" class="me-1"></ng-icon>
+                          <ng-container i18n>Rotate</ng-container>
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        [disabled]="submitting()"
+                        (click)="startRevoke(token.id)"
+                        data-testid="pat-revoke-btn">
+                        <ng-icon name="ionTrashOutline" class="me-1"></ng-icon>
+                        <ng-container i18n>Revoke</ng-container>
+                      </button>
+                    </td>
+                  </tr>
+                  @if (rotatingTokenId() === token.id) {
+                    <tr class="table-active">
+                      <td colspan="5">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                          <label class="form-label mb-0 small" [for]="'handover-' + token.id" i18n>
+                            Rotation handover:
+                          </label>
+                          <select
+                            [id]="'handover-' + token.id"
+                            class="form-select form-select-sm w-auto"
+                            [(ngModel)]="selectedHandoverMs">
+                            @for (opt of handoverOptions; track opt.ms) {
+                              <option [ngValue]="opt.ms">{{ opt.label }}</option>
+                            }
+                          </select>
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-primary"
+                            [disabled]="submitting()"
+                            (click)="confirmRotate(token)"
+                            data-testid="pat-rotate-confirm">
+                            <ng-container i18n>Confirm rotation</ng-container>
+                          </button>
+                          <button
+                            type="button"
+                            class="btn btn-sm btn-secondary"
+                            [disabled]="submitting()"
+                            (click)="cancelRotate()">
+                            <ng-container i18n>Cancel</ng-container>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                  @if (revokingTokenId() === token.id) {
+                    <tr class="table-danger">
+                      <td colspan="5">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                          <span class="small" i18n>
+                            Revoke "{{ token.name }}"? Both the active secret and any handover secret will stop working immediately.
+                          </span>
+                          <div class="d-flex gap-2">
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-danger"
+                              [disabled]="submitting()"
+                              (click)="confirmRevoke(token)"
+                              data-testid="pat-revoke-confirm">
+                              <ng-container i18n>Confirm revoke</ng-container>
+                            </button>
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-secondary"
+                              [disabled]="submitting()"
+                              (click)="cancelRevoke()">
+                              <ng-container i18n>Cancel</ng-container>
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</app-frame>

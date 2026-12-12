@@ -330,6 +330,7 @@ export class PublicRouter {
         '/share/:' + QueryParams.gallery.sharingKey_params,
         '/shareLogin',
         '/admin',
+        '/profile',
         '/duplicates',
         '/faces',
         '/albums',

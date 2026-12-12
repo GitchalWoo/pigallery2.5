@@ -12,6 +12,7 @@ import {ExtensionConfigWrapper} from '../model/extension/ExtensionConfigWrapper'
 import {SharingEntity} from '../model/database/enitites/SharingEntity';
 import type {UserEntity} from '../model/database/enitites/UserEntity';
 import {Config} from '../../common/config/private/Config';
+import {RequestSession} from './RequestSession';
 
 const forcedDebug = process.env['NODE_ENV'] === 'debug';
 
@@ -200,12 +201,11 @@ export class RenderingMWs {
         delete err.details; // do not send back error object to the client side
 
         // hide error details for non developers
+        const contextUser = RequestSession.getOptionalContext(req)?.user;
         if (
           !(
             forcedDebug ||
-            (req.session &&
-              req.session.context?.user &&
-              req.session.context?.user.role >= UserRoles.Developer)
+            (contextUser && contextUser.role >= UserRoles.Developer)
           )
         ) {
           delete err.detailsStr;

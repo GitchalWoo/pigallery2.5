@@ -4,7 +4,10 @@ import {DBTestHelper} from '../../../DBTestHelper';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import {UserEntity} from '../../../../../src/backend/model/database/enitites/UserEntity';
 import {SharingEntity} from '../../../../../src/backend/model/database/enitites/SharingEntity';
+import {SavedSearchEntity} from '../../../../../src/backend/model/database/enitites/album/SavedSearchEntity';
+import {PersonalAccessTokenEntity} from '../../../../../src/backend/model/database/enitites/PersonalAccessTokenEntity';
 import {VersionEntity} from '../../../../../src/backend/model/database/enitites/VersionEntity';
+import {PersonalAccessTokenPreset, PersonalAccessTokenScope} from '../../../../../src/common/entities/PersonalAccessTokenDTO';
 import {PasswordHelper} from '../../../../../src/backend/model/PasswordHelper';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {DataStructureVersion} from '../../../../../src/common/DataStructureVersion';
@@ -60,6 +63,7 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
         await runner.query(`ALTER TABLE ${q(conn, table)} ADD COLUMN ${q(conn, 'legacyNote')} TEXT NULL`);
         await runner.query(`UPDATE ${q(conn, table)} SET ${q(conn, 'legacyNote')} = 'must survive'`);
       }
+      await runner.query(`DROP TABLE IF EXISTS ${q(conn, 'personal_access_token_entity')}`);
       await runner.query(`UPDATE ${q(conn, 'version_entity')} SET ${q(conn, 'version')} = 44`);
     } finally {
       if (isSQLite(conn)) {
@@ -97,17 +101,65 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
     await sqlHelper.clearDB();
   });
 
-  it('adds the download setting to populated schema 45 without changing existing shares', async () => {
+  it('adds the download setting and personal access tokens table from populated schema 45 without changing existing shares', async () => {
     const conn = await SQLConnection.getConnection() as DataSource;
     const {user, sharings} = await populate(conn);
     await conn.query(`ALTER TABLE ${q(conn, 'sharing_entity')} DROP COLUMN ${q(conn, 'preventDownload')}`);
+    await conn.query(`DROP TABLE IF EXISTS ${q(conn, 'personal_access_token_entity')}`);
     await conn.query(`UPDATE ${q(conn, 'version_entity')} SET ${q(conn, 'version')} = 45`);
 
     const migrated = await reopen();
-    expect((await migrated.getRepository(VersionEntity).find())[0].version).to.equal(46);
+    expect((await migrated.getRepository(VersionEntity).find())[0].version).to.equal(DataStructureVersion);
     const rows = await migrated.getRepository(SharingEntity).find({relations: {creator: true}, order: {id: 'ASC'}});
     expect(rows.map(s => [s.id, s.sharingKey, s.password, s.expires, s.timeStamp, s.creator.id, s.preventDownload]))
       .to.deep.equal(sharings.map(s => [s.id, s.sharingKey, s.password, s.expires, s.timeStamp, user.id, false]));
+  });
+
+  it('migrates populated schema 46 to 47 preserving users, shares and albums', async () => {
+    const conn = await SQLConnection.getConnection() as DataSource;
+    const {user, sharings} = await populate(conn);
+    const album = await conn.getRepository(SavedSearchEntity).save({
+      name: 'Existing Album',
+      searchQuery: allowQuery,
+      locked: false,
+    });
+    await conn.query(`DROP TABLE IF EXISTS ${q(conn, 'personal_access_token_entity')}`);
+    await conn.query(`UPDATE ${q(conn, 'version_entity')} SET ${q(conn, 'version')} = 46`);
+
+    const migrated = await reopen();
+    expect((await migrated.getRepository(VersionEntity).find())[0].version).to.equal(DataStructureVersion);
+
+    const migratedUsers = await migrated.getRepository(UserEntity).find();
+    expect(migratedUsers.map(u => u.id)).to.include(user.id);
+    expect(await migrated.getRepository(SharingEntity).count()).to.equal(sharings.length);
+    const migratedAlbum = await migrated.getRepository(SavedSearchEntity).findOneBy({id: album.id});
+    expect(migratedAlbum?.name).to.equal('Existing Album');
+
+    const savedToken = await migrated.getRepository(PersonalAccessTokenEntity).save({
+      user,
+      userId: user.id,
+      name: 'Post-migration token',
+      preset: PersonalAccessTokenPreset.ReadOnly,
+      scopes: [PersonalAccessTokenScope.GalleryRead, PersonalAccessTokenScope.GalleryPreview],
+      tokenHash: 'a'.repeat(64),
+      previousTokenHash: null,
+      previousExpiresAt: null,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 3600_000,
+      lastUsedAt: null,
+      rotatedAt: null,
+      revokedAt: null,
+    });
+    expect(savedToken.id).to.be.a('number');
+
+    if (isSQLite(migrated)) {
+      const fks = await migrated.query(`PRAGMA foreign_key_list(${q(migrated, 'personal_access_token_entity')})`) as {table: string; from: string; to: string; on_delete: string}[];
+      expect(fks.some(fk => fk.table === 'user_entity' && fk.from === 'userId' && fk.to === 'id' && fk.on_delete === 'CASCADE')).to.equal(true);
+    }
+
+    // Deleting the owner cascades to its personal access tokens
+    await migrated.getRepository(UserEntity).delete({id: user.id});
+    expect(await migrated.getRepository(PersonalAccessTokenEntity).countBy({id: savedToken.id})).to.equal(0);
   });
 
   it('keeps the users and the sharings and adds the directory access columns', async () => {

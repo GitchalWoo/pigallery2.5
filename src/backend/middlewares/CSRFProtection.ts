@@ -44,7 +44,7 @@ export class CSRFProtection {
       return next();
     }
 
-    // If there is no session or no active user context/session, CSRF does not apply (e.g. unauthenticated API endpoints)
+    // If there is no session or no active user context/session, CSRF does not apply (e.g. unauthenticated or pure Bearer requests)
     if (!req.session || !req.session.context?.user) {
       return next();
     }
