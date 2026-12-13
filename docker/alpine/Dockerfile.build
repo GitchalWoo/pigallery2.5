@@ -37,16 +37,12 @@ RUN sh /tmp/build-libvips.sh && rm /tmp/build-libvips.sh
 
 COPY pigallery2-release /app
 WORKDIR /app
-RUN npm install --no-package-lock --save-dev node-addon-api@8.9.2 node-gyp@13.1.0  && \
+RUN npm ci --omit=dev && \
+    npm install --no-package-lock --no-save node-addon-api@8.9.2 node-gyp@13.2.0 && \
     npm run build --prefix node_modules/sharp && \
     npm prune --omit=dev && \
-    npm cache clean --force
-
-
-RUN mkdir -p /app/data/config && \
-    mkdir -p /app/data/db && \
-    mkdir -p /app/data/images && \
-    mkdir -p /app/data/tmp
+    npm cache clean --force && \
+    mkdir -p /app/data/config /app/data/db /app/data/images /app/data/tmp
 
 
 #-----------------MAIN--------------------
@@ -75,8 +71,9 @@ RUN apk add --no-cache \
 COPY --from=builder /app /app
 COPY --from=builder /usr/local/lib /usr/local/lib
 
-# Run build time diagnostics to make sure the app would work after build is finished
-RUN ["node", "--expose-gc", "./src/backend/index", "--run-diagnostics", "--config-path=/app/diagnostics-config.json", "--Server-Log-level=silly"]
+# Run build time diagnostics and verify build-only tooling was pruned from the runtime image
+RUN node -e 'const fs = require("node:fs"); for (const pkg of ["node-gyp", "node-addon-api"]) { if (fs.existsSync("/app/node_modules/" + pkg)) { console.error("Unexpected build tool in runtime image:", pkg); process.exit(1); } }' && \
+    node --expose-gc ./src/backend/index --run-diagnostics --config-path=/app/diagnostics-config.json --Server-Log-level=silly
 HEALTHCHECK --interval=40s --timeout=30s --retries=3 --start-period=60s \
   CMD ["sh", "-c", "wget --quiet --tries=1 --no-check-certificate --spider http://127.0.0.1:80/heartbeat || exit 1"]
 

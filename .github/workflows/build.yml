@@ -213,6 +213,10 @@ jobs:
       -
         name: Create Release
         run: npm run create-release -- --skip-opt-packages=ffmpeg-static,ffprobe-static --force-opt-packages --skip-zip
+      -
+        name: Audit Release Lockfile
+        working-directory: release
+        run: npm audit --omit=dev
       - uses: actions/upload-artifact@v7
         with:
           name: pigallery2-release
