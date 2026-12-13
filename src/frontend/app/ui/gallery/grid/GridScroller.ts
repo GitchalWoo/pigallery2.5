@@ -83,6 +83,11 @@ export class GridScroller {
     return this.scrollY() - this.grid.top() + this.offset();
   }
 
+  /** Where the top of the screen is, or is going if a scrollToAfterRender() is pending. */
+  targetScreenTop(): number {
+    return this.pendingTarget?.() ?? this.screenTop();
+  }
+
   /** screenTop() while the page still holds a grid of this height (e.g. before the render of a new layout). */
   screenTopIn(height: number): number {
     return this.scrollY() - this.grid.top() + this.scrollWindow.offset(height);
@@ -94,7 +99,7 @@ export class GridScroller {
     if (this.pendingTarget === null) {
       this.follow();
     }
-    this.viewport.set({top: this.pendingTarget?.() ?? this.screenTop(), height: window.innerHeight});
+    this.viewport.set({top: this.targetScreenTop(), height: window.innerHeight});
   }
 
   /** Scrolls the page to pageY (in the page) at once, also if the page has smooth scrolling. */
