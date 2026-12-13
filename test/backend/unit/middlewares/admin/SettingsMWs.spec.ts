@@ -1,4 +1,5 @@
 import {expect} from 'chai';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {type Request} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../../../src/common/entities/Error';
@@ -6,6 +7,7 @@ import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {SettingsMWs} from '../../../../../src/backend/middlewares/admin/SettingsMWs';
 import {ServerUserConfig} from '../../../../../src/common/config/private/PrivateConfig';
 import {Config} from '../../../../../src/common/config/private/Config';
+import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {ExtensionConfigWrapper} from '../../../../../src/backend/model/extension/ExtensionConfigWrapper';
 import {ConfigClassBuilder} from 'typeconfig/node';
@@ -17,6 +19,7 @@ declare let describe: any;
 declare const it: any;
 declare const before: any;
 declare const beforeEach: any;
+declare const afterEach: any;
 const tmpDescribe = describe;
 describe = DBTestHelper.describe();
 
@@ -126,5 +129,93 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       expect(error?.code).to.equal(ErrorCodes.SETTINGS_ERROR);
       expect(error.message!.toString()).to.include('above your own');
     }
+  });
+
+  describe('config.json protection', () => {
+    let configPath: string;
+    let savedFile: string | null;
+    let originalMaxPreviewMarkers: number;
+
+    const saveMap = async (maxPreviewMarkers = 33): Promise<ErrorDTO | undefined> => {
+      const map = ConfigClassBuilder.attachPrivateInterface(Config.Map).toJSON({skipTags: {secret: true}}) as Record<string, unknown>;
+      const req: any = {
+        session: {context: {user: {role: UserRoles.Admin}}},
+        sessionOptions: {},
+        query: {},
+        params: {},
+        body: {settingsPath: 'Map', settings: {...map, maxPreviewMarkers}},
+      };
+      return new Promise<ErrorDTO | undefined>((resolve) => {
+        SettingsMWs.updateSettings(req, null!, resolve as any).catch(resolve);
+      });
+    };
+
+    beforeEach(async () => {
+      originalMaxPreviewMarkers = Config.Map.maxPreviewMarkers;
+      configPath = (ConfigClassBuilder.attachPrivateInterface(await ExtensionConfigWrapper.original()).__options as { configPath: string }).configPath;
+      savedFile = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null;
+    });
+
+    afterEach(() => {
+      if (savedFile === null) {
+        fs.rmSync(configPath, {force: true});
+      } else {
+        fs.writeFileSync(configPath, savedFile);
+      }
+      Config.loadSync();
+      Config.Map.maxPreviewMarkers = originalMaxPreviewMarkers;
+      SupportedFormats.init();
+    });
+
+    // the app reads the file up to the first invalid value: saving would write the defaults over everything after it
+    it('should not save over a config.json with an invalid value before a valid setting', async () => {
+      const broken = JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, broken);
+
+      const err = await saveMap(33);
+
+      expect(err).to.be.instanceOf(ErrorDTO);
+      expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+      expect(err!.message).to.contain('Map.enabled').and.to.contain('by hand');
+      expect(err!.message).to.not.contain(path.dirname(configPath));
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
+      expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
+    });
+
+    it('should not save over a config.json that is malformed JSON', async () => {
+      const malformed = '{"Map": {';
+      fs.writeFileSync(configPath, malformed);
+
+      const err = await saveMap(33);
+
+      expect(err).to.be.instanceOf(ErrorDTO);
+      expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+      expect(err!.message).to.contain('by hand');
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(malformed);
+      expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
+    });
+
+    it('should save settings on a first start without an existing config.json', async () => {
+      fs.rmSync(configPath, {force: true});
+
+      const err = await saveMap(33);
+
+      expect(err).to.be.undefined;
+      expect(JSON.parse(fs.readFileSync(configPath, 'utf8')).Map.maxPreviewMarkers).to.equal(33);
+      expect(Config.Map.maxPreviewMarkers).to.equal(33);
+    });
+
+    it('should save settings normally and preserve unrelated sections in a valid config.json', async () => {
+      const valid = JSON.stringify({Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, valid);
+
+      const err = await saveMap(44);
+
+      expect(err).to.be.undefined;
+      const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      expect(persisted.Map.maxPreviewMarkers).to.equal(44);
+      expect(persisted.Jobs.maxSavedProgress).to.equal(77);
+      expect(Config.Map.maxPreviewMarkers).to.equal(44);
+    });
   });
 });

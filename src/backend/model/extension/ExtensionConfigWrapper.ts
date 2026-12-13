@@ -22,18 +22,25 @@ export class ExtensionConfigWrapper {
   static async original(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
     const pc = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
     ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(pc);
+    const configPath = (pc.__options as ConfigClassOptions<ServerConfig>).configPath ?? '';
     try {
       // make sure the config file exists by the time we load it.
       // TODO: remove this once typeconfig is fixed and can properly load defaults in arrays
-      if (!fs.existsSync((pc.__options as ConfigClassOptions<ServerConfig>).configPath ?? '')) {
+      if (!fs.existsSync(configPath)) {
         await pc.load();
+      }
+      if (throwOnError) {
+        // load() logs a file that is not valid JSON and continues with defaults
+        JSON.parse(await fs.promises.readFile(configPath, 'utf8'));
       }
       await pc.load(); // loading the basic configs, but we do not know the extension config hierarchy yet
 
       // TODO make sure that all extensions are present even after loading them from file
     } catch (e) {
       if (throwOnError) {
-        throw new Error('Can\'t read the config file: ' + String(e), {cause: e});
+        console.error(LOG_TAG, `Can't read the config file ${configPath}:`, e);
+        throw new Error(`Can't read the config file: ${String(e)}. ` +
+          'Nothing was saved, so none of its settings is lost. Fix the file by hand, then restart the app.', {cause: e});
       }
       console.error(LOG_TAG, 'Error during loading config. Reverting to defaults.');
       console.error(e);

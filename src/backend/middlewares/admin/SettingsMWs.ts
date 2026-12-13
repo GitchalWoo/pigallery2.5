@@ -42,7 +42,8 @@ export class SettingsMWs {
       settings = ConfigClassBuilder.attachPrivateInterface((transformer as unknown as Record<string, object>)[settingsPath]).toJSON({
         skipTags: {secret: true}
       });
-      const original = await ExtensionConfigWrapper.original();
+      // a config.json that can't be read fully has the defaults after the bad value: saving would write them over the real values
+      const original = await ExtensionConfigWrapper.original(false, true);
       const ownRole = RequestSession.getContext(req).user.role;
       if (!Number.isInteger(ownRole)) {
         throw new Error('A valid user role is required to update settings.');
