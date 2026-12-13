@@ -148,6 +148,9 @@ export class Server {
     // longer than the clients that reuse idle connections (reverse proxies keep theirs for 60 s by default, e.g. nginx):
     // closing one while a client reuses it fails its request (ECONNRESET, or a 502 of the proxy)
     this.server.keepAliveTimeout = 65 * 1000;
+    // Node closes a connection whose request headers take longer than headersTimeout (default 60 s); keep it above
+    // keepAliveTimeout, so a request on a connection reused at its last moment is not cut off
+    this.server.headersTimeout = 66 * 1000;
 
     // Listen on provided PORT, on all network interfaces.
     if (listen) {

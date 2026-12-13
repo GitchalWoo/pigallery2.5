@@ -61,6 +61,7 @@ DBTestHelper.describe()('HTTP security', (db) => {
   it('keeps idle connections open longer than a reverse proxy does', async () => {
     await start();
     expect(server.Server.keepAliveTimeout).to.be.greaterThan(60 * 1000);
+    expect(server.Server.headersTimeout).to.be.greaterThan(server.Server.keepAliveTimeout);
   });
 
   it('emits HSTS only after opt-in on a request Express sees as secure', async () => {
