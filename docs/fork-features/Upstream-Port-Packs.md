@@ -374,7 +374,7 @@ Branch `port/upstream-p17-search-too-large`, [PR #72](https://github.com/Gitchal
 
 ### P19 — Indexing, metadata and backend fixes (S–M, schema)
 
-Branch `port/upstream-p19-backend-fixes`. Survey of 2026-12-13 (watermark `a84bd377`). Section 1, rule 6 reserves schema changes for P03 and P04: this pack needs the user's approval for its schema step in the impact report.
+Branch `port/upstream-p19-backend-fixes`. Survey of 2026-12-13 (watermark `a84bd377`). Section 1, rule 6 reserves schema changes for P03 and P04: the user approved this pack's schema step (2026-12-13).
 
 | Commit | Change | Notes |
 | --- | --- | --- |
@@ -409,7 +409,7 @@ Deferred by default (2026-12-13); move to **Planned** in the ledger when the use
 
 ## 5. Finishing
 
-Status (2026-12-13): P18 is merged. The survey up to watermark `a84bd377` queued P19; P20, P21 and the extension series are deferred (ledger).
+Status (2026-12-13): P18 is merged and P19 is ported. The survey up to watermark `a84bd377` leaves P20, P21 and the extension series deferred (ledger).
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.
