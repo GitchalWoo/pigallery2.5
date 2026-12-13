@@ -4,6 +4,7 @@ import * as crypto from 'node:crypto';
 import {UserEntity} from './enitites/UserEntity';
 import {SharingEntity} from './enitites/SharingEntity';
 import {PersonalAccessTokenEntity} from './enitites/PersonalAccessTokenEntity';
+import {MediaEntity} from './enitites/MediaEntity';
 import {VersionEntity} from './enitites/VersionEntity';
 import {DataStructureVersion} from '../../../common/DataStructureVersion';
 import {Logger} from '../../Logger';
@@ -30,7 +31,7 @@ export class DatabaseMigrations {
 
     // Known versions get only their own changes, without general schema synchronization:
     // that would drop unknown columns and rebuilds SQLite tables (a rebuilt user table deletes the sharings).
-    if (version && [43, 44, 45, 46].includes(version.version)) {
+    if (version && [43, 44, 45, 46, 47].includes(version.version)) {
       if (version.version === 43) {
         // Version 43 was shipped both with and without the OIDC identity columns.
         await this.migrateOIDCIdentity(connection, version);
@@ -43,6 +44,9 @@ export class DatabaseMigrations {
       }
       if (version.version === 46) {
         await this.migratePersonalAccessTokens(connection, version);
+      }
+      if (version.version === 47) {
+        await this.migrateMediaNumbers(connection, version);
       }
       return;
     }
@@ -248,6 +252,64 @@ export class DatabaseMigrations {
         await runner.commitTransaction();
       }
       Logger.info(LOG_TAG, 'Migrated personal access tokens table to database schema version 47');
+    } catch (err) {
+      if (runner.isTransactionActive) {
+        await runner.rollbackTransaction();
+      }
+      throw err;
+    } finally {
+      await runner.release();
+    }
+  }
+
+  /**
+   * Version 48 (upstream #1448, #1449): the video fps column, and double instead of float for the GPS and camera numbers.
+   * fps was declared only on VideoMetadataEntity, so the shared media table never got it and it was never saved.
+   * MySQL/MariaDB FLOAT keeps about 6 significant digits, so GPS coordinates moved by up to ~10 m; SQLite stores both
+   * types as REAL and needs only the new column. Values that were already rounded stay so until the next reindex.
+   */
+  private static async migrateMediaNumbers(connection: DataSource, version: VersionEntity): Promise<void> {
+    const runner = connection.createQueryRunner();
+    const sqlite = connection.options.type === 'better-sqlite3';
+    const escape = (name: string) => connection.driver.escape(name);
+    try {
+      if (sqlite) {
+        await runner.startTransaction();
+      }
+      const metadata = connection.getMetadata(MediaEntity);
+      const columnName = (propertyPath: string): string => {
+        const column = metadata.findColumnWithPropertyPath(propertyPath);
+        if (!column) {
+          throw new Error(`Cannot migrate media numbers: missing column metadata.${propertyPath}`);
+        }
+        return column.databaseName;
+      };
+      const tableName = metadata.tableName;
+      const table = await runner.getTable(tableName);
+      if (!table) {
+        throw new Error(`Cannot migrate media numbers: missing table ${tableName}`);
+      }
+      const fps = columnName('metadata.fps');
+      if (!table.findColumnByName(fps)) {
+        // Raw ADD COLUMN: TypeORM's addColumn rebuilds a SQLite table, and the media table is the largest one
+        await runner.query(`ALTER TABLE ${escape(tableName)} ADD COLUMN ${escape(fps)} ${sqlite ? 'integer' : 'int unsigned'} NULL`);
+      }
+      if (!sqlite) {
+        for (const propertyPath of ['metadata.cameraData.fStop', 'metadata.cameraData.exposure', 'metadata.cameraData.focalLength',
+          'metadata.positionData.GPSData.latitude', 'metadata.positionData.GPSData.longitude']) {
+          const name = columnName(propertyPath);
+          if (table.findColumnByName(name)?.type !== 'double') {
+            await runner.query(`ALTER TABLE ${escape(tableName)} MODIFY ${escape(name)} double NULL`);
+          }
+        }
+      }
+      // MySQL DDL commits implicitly; checking each column makes a retry safe after partial failure.
+      version.version = 48;
+      await runner.manager.getRepository(VersionEntity).save(version);
+      if (runner.isTransactionActive) {
+        await runner.commitTransaction();
+      }
+      Logger.info(LOG_TAG, 'Migrated media fps and GPS/camera number columns to database schema version 48');
     } catch (err) {
       if (runner.isTransactionActive) {
         await runner.rollbackTransaction();
