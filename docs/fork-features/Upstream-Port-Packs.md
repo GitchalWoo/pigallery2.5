@@ -1,6 +1,6 @@
 # Upstream Port Packs
 
-Execution plan for porting every remaining upstream change from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) up to watermark `c36b1fdc` (2026-11-21), extended by later surveys up to `9cf64ad0` (2026-11-28; the current watermark is in the ledger). The plan is meant for an agent working **one pack at a time, one PR per pack**.
+Execution plan for porting every remaining upstream change from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) up to watermark `c36b1fdc` (2026-11-21), extended by later surveys up to `a84bd377` (2026-12-13; the current watermark is in the ledger). The plan is meant for an agent working **one pack at a time, one PR per pack**.
 
 - How to port (workflow, impact report, conflict rules, tests, PR process): [Upstream-Porting.md](Upstream-Porting.md).
 - Status of every upstream PR and commit: [Upstream-Ledger.md](Upstream-Ledger.md).
@@ -77,6 +77,10 @@ The workflow for every pack — presence check, impact report and approval, port
 | P15b | Stack-PR sweep, frontend | S–M | P15a | — |
 | P16 | JPEG XL support | S | P15a (`SupportedFormats` fix), P15b (queue order) | — |
 | P17 | Search too large for the database (#1431) | S | P06 (error statuses), P11 (search error state) | — |
+| P18 | Lightbox loop-back, stale person counts (#1436, #1437; ported in [PR #104](https://github.com/GitchalWoo/pigallery2.5/pull/104)) | S | — | — |
+| P19 | Indexing, metadata and backend fixes (#1446, #1448, #1449, #1450, #1460, #1463) | S–M | — | Schema step 47 → 48; config save on extension delete |
+| P20 | Search bar and query builder (#1444, #1445, #1447) — **deferred** | L | P19 (queue order) | — |
+| P21 | Grid scrolling: timeline rail, phone handle (#1458, `ab918f63`) — **deferred** | M | — | — |
 
 P02 and P13 do not depend on other packs and can be done whenever convenient.
 
@@ -368,11 +372,44 @@ Branch `port/upstream-p17-search-too-large`, [PR #72](https://github.com/Gitchal
 | `1d8227db` (#1431) | `SearchQueryTooLargeException` turns SQLite/MySQL size-limit errors of a search into `SEARCH_QUERY_TOO_LARGE` (HTTP 400) with advice; the gallery and the saved-search album notification explain it | Keep the fork's P06 `RenderingMWs.httpStatus()` mapping (add the code to the 400 group). Adapt the frontend hunk to the P11 `ContentLoaderService` error states. Skip `RELEASE_NOTES.md` and `.xlf`. |
 | `8ce20533`, `ee81f370` (#1431) | Error status table test; the Mocha test runs on SQLite only | MariaDB has no parameter limit here (client-side interpolation). |
 
+### P19 — Indexing, metadata and backend fixes (S–M, schema)
+
+Branch `port/upstream-p19-backend-fixes`. Survey of 2026-12-13 (watermark `a84bd377`). Section 1, rule 6 reserves schema changes for P03 and P04: this pack needs the user's approval for its schema step in the impact report.
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `61ba1dc4` (#1448, fps and `TopPickSendJob` parts) | Video `fps` is saved (photos and videos share the media table, which only gets the columns of `MediaMetadataEntity`); Top Pick sending lists the settings of messengers registered after start | Move `fps` to `MediaMetadataEntity` and drop the dead `VideoMetadataEntity` overrides. Skip the extension docs hunks (deferred extension series). Upstream's `TopPickSendJob` spec uses `TestHelper.resetConfig`, which the fork lacks: restore the config by hand. |
+| `297dbf4e` (#1449, backend part) | Reindexing writes `null` for metadata removed from the file (caption, title, keywords, rating, faces, persons, camera, GPS, place, time-zone offset); unchanged media are not saved again | Skip the extension action-modal hunks (the fork has no action modal). |
+| `59ee9936` (#1449) | GPS and camera numbers (`fStop`, `exposure`, `focalLength`, `latitude`, `longitude`) as `double` | **Not** upstream's `DataStructureVersion` bump (drop and rebuild): a `DatabaseMigrations` step 47 → 48 adds the `fps` column and changes the five MySQL/MariaDB columns to `double`. SQLite stores both as `REAL`: only the column is added there. Already rounded values stay until the next reindex. Test on populated SQLite and MariaDB databases, as P03a. |
+| `b0e7a209` (#1450) | Comments on the single-table entity inheritance; removes commented-out dead code | Goes with the entity changes above. |
+| `8342db84` (#1446) | The search parser no longer strips the outer brackets of `(a or b) and (c or d)` | Applies cleanly. |
+| `b7b70a78` (#1460) | `keepAliveTimeout` 65 s, above the reverse proxies' 60 s, against ECONNRESET and 502s | The fork has no `FreshInstall.spec.ts`: put the test in a fork spec that starts the `Server`. |
+| `61d4cefa` (#1463) | Deleting an extension does not save the defaults over a config file that could not be read | Adapt into the fork's `ExtensionManager.deleteExtension()` and `ExtensionConfigWrapper.original()` (upstream moved both files). |
+
+### P20 — Search bar and query builder (L, deferred)
+
+Deferred by default (2026-12-13); move to **Planned** in the ledger when the user wants it.
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `84257c7e` (#1444) | A wider search field while typing, suggestions mid-text and after `(`, Samsung keyboard support, keyboard and dark-mode fixes | Hand adaptation: the fork's search folder differs by about 1,000 lines (S4a signals, fork changes). Classic and Prism. |
+| `50c19a5b` (#1445) | Each query-builder row suggests values of its own type, through a shared autocomplete-list component | |
+| `eb2204d4` (#1447) | Visual redesign of the query builder (groups as boxes, shared grid, container queries) | A matter of taste: check against Prism before taking it. Replace upstream's Playwright tests with Vitest and Cypress. |
+
+### P21 — Grid scrolling (M, deferred)
+
+Deferred by default (2026-12-13); move to **Planned** in the ledger when the user wants it.
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `267e774b`, `2314ea51` (#1458) | A timeline rail beside the scrollbar while seeking (dots for years, months, letters and other group starts); a thumb-sized drag handle on phones | Check against the continuous Timeline (placeholder groups, `keepContentAnchor`) and the Timeline scrubber from PR #45. |
+| `ab918f63` (#1460) | Back restores the position inside the grid rather than the page | Optional: made for extension sections above the grid. `scroll-restoration.service.ts` is still identical to upstream's. |
+
 ---
 
 ## 5. Finishing
 
-Status (2026-11-28): P17 is the final queued pack. With it merged, the Planned queue is empty, Deferred is empty, and `node scripts/upstream-status.mjs --fetch --check` passes at watermark `9cf64ad0`.
+Status (2026-12-13): P18 is merged. The survey up to watermark `a84bd377` queued P19; P20, P21 and the extension series are deferred (ledger).
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.
