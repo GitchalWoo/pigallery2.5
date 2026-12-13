@@ -236,6 +236,10 @@ export class ExtensionManager implements IObjectManager {
     const extPath = ExtensionPath.folder(configKey);
     Logger.debug(LOG_TAG, `Deleting extension with config key: ${configKey}`);
 
+    // Read the config before changing anything (the running extension, its folder, the config): if the file can't be
+    // read fully, saving it would replace the unread settings with their defaults
+    const original = await ExtensionConfigWrapper.original(false, true);
+
     // Find the unique extension ID by matching the folder name
     let uniqueExtensionId: string | null = null;
     for (const id of Object.keys(this.extObjects)) {
@@ -252,10 +256,6 @@ export class ExtensionManager implements IObjectManager {
       // Clean up the extension
       await this.cleanUpSingleExtension(uniqueExtensionId);
     }
-
-    // Read the config before changing anything: if the file can't be read fully, saving it would replace the
-    // unread settings with their defaults
-    const original = await ExtensionConfigWrapper.original(false, true);
 
     // Remove the extension folder
     if (fs.existsSync(extPath)) {
