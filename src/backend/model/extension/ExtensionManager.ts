@@ -253,6 +253,10 @@ export class ExtensionManager implements IObjectManager {
       await this.cleanUpSingleExtension(uniqueExtensionId);
     }
 
+    // Read the config before changing anything: if the file can't be read fully, saving it would replace the
+    // unread settings with their defaults
+    const original = await ExtensionConfigWrapper.original(false, true);
+
     // Remove the extension folder
     if (fs.existsSync(extPath)) {
       Logger.silly(LOG_TAG, `Removing extension folder: ${extPath}`);
@@ -260,7 +264,6 @@ export class ExtensionManager implements IObjectManager {
     }
 
     // Remove from configuration
-    const original = await ExtensionConfigWrapper.original();
     original.Extensions.extensions.removeProperty(configKey);
     await original.save();
     Config.Extensions.extensions.removeProperty(configKey);

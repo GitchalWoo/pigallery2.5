@@ -9,6 +9,8 @@ import {ExtensionManager} from '../../../../src/backend/model/extension/Extensio
 import {ExtensionObject} from '../../../../src/backend/model/extension/ExtensionObject';
 import {ExtensionPath} from '../../../../src/backend/model/extension/ExtensionPath';
 import {ExtensionConfigTemplateLoader} from '../../../../src/backend/model/extension/ExtensionConfigTemplateLoader';
+import {ExtensionConfigWrapper} from '../../../../src/backend/model/extension/ExtensionConfigWrapper';
+import {ConfigClassBuilder} from 'typeconfig/node';
 import {ServerExtensionsEntryConfig} from '../../../../src/common/config/private/subconfigs/ServerExtensionsConfig';
 
 describe('Extension filesystem containment', () => {
@@ -89,6 +91,28 @@ describe('Extension filesystem containment', () => {
     } finally {
       Config.Extensions.extensions.removeProperty('sample');
       delete require.cache[serverEntry];
+    }
+  });
+
+  it('does not save a config that it could not read fully when it deletes an extension', async () => {
+    fs.mkdirSync(path.join(ProjectPath.ExtensionFolder, 'to-delete'));
+    const config = await ExtensionConfigWrapper.original();
+    const configPath = (ConfigClassBuilder.attachPrivateInterface(config).__options as { configPath: string }).configPath;
+    const file = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null;
+    // everything after the broken value would be saved with its default
+    const broken = JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}});
+    fs.writeFileSync(configPath, broken);
+    try {
+      await assert.rejects(manager.deleteExtension('to-delete'), /Can't read the config file/);
+      assert.equal(fs.readFileSync(configPath, 'utf8'), broken);
+      // nothing is deleted before the config is known to be readable
+      assert.ok(fs.existsSync(path.join(ProjectPath.ExtensionFolder, 'to-delete')));
+    } finally {
+      if (file === null) {
+        fs.unlinkSync(configPath);
+      } else {
+        fs.writeFileSync(configPath, file);
+      }
     }
   });
 
