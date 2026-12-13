@@ -1,6 +1,6 @@
 # Upstream Port Packs
 
-Execution plan for porting every remaining upstream change from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) up to watermark `c36b1fdc` (2026-11-21), extended by later surveys up to `a84bd377` (2026-12-13; the current watermark is in the ledger). The plan is meant for an agent working **one pack at a time, one PR per pack**.
+Execution plan for porting every remaining upstream change from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) up to watermark `c36b1fdc` (2026-11-21), extended by later surveys up to `a7e725aa` (surveyed 2026-12-14). The plan is meant for an agent working **one pack at a time, one PR per pack**.
 
 - How to port (workflow, impact report, conflict rules, tests, PR process): [Upstream-Porting.md](Upstream-Porting.md).
 - Status of every upstream PR and commit: [Upstream-Ledger.md](Upstream-Ledger.md).
@@ -81,6 +81,9 @@ The workflow for every pack — presence check, impact report and approval, port
 | P19 | Indexing, metadata and backend fixes (#1446, #1448, #1449, #1450, #1460, #1463) | S–M | — | Schema step 47 → 48; config save on extension delete |
 | P20 | Search bar and query builder (#1444, #1445, #1447) — **deferred** | L | P19 (queue order) | — |
 | P21 | Grid scrolling: timeline rail, phone handle (#1458, `ab918f63`) — **deferred** | M | — | — |
+| P22 | Protect settings when config loading fails (#1465, selective) | S | P19 | Preserve saved secrets and role checks |
+| P23 | Large listings, client cache and server timing (#1466) | M | P22 (queue order) | Preserve cache ownership and response headers |
+| P24 | Faster listing serialization (#1467) | M | P23 (measure separately) | Preserve visibility and packed data |
 
 P02 and P13 do not depend on other packs and can be done whenever convenient.
 
@@ -407,9 +410,35 @@ Deferred by default (2026-12-13); move to **Planned** in the ledger when the use
 
 ---
 
+### P22 — Protect saved settings (S)
+
+Adapt only the settings save and regression tests in [#1465](https://github.com/bpatrik/pigallery2/pull/1465) (`f579ae5e`). A failed read can leave defaults in memory. Saving another section could then overwrite valid values on disk.
+
+Use the strict read mode of `ExtensionConfigWrapper.original(false, true)` in the settings save path. P19 already uses it for extension deletion. Keep the existing protected-account and role checks. Defer the reload and installer changes with the extension series, including `655fb695`.
+
+Test malformed JSON and a bad value before a valid setting. Expect `SETTINGS_ERROR`, identical file bytes and unchanged live settings. Cover first startup without a file and an ordinary successful save.
+
+### P23 — Large listings, client cache and server timing (M)
+
+Adapt [#1466](https://github.com/bpatrik/pigallery2/pull/1466) (`aed7f394` and the JSON content-type follow-up `3f3d77e2`).
+
+- Group photos by directory for thumbnail checks. Read each thumbnail folder once for groups of at least three. Keep direct lookups for one or two results. Preserve the fork’s GIF and WebP animation naming, size and quality rules, cover handling and safe paths.
+- Skip oversized cache writes without clearing unrelated folders, theme or grid preferences. Retain the fork’s user-switch and version invalidation behavior.
+- Keep extra timing metrics behind `Server.Log.logServerTiming`. Preserve JSON content type, status codes, cache headers and streamed responses.
+
+Assert filesystem call counts and identical missing-thumbnail lists for mixed directories, absent caches and covers. Exercise quota errors in Vitest and check headers with timing both on and off. Upstream measured about 35 seconds down to 0.5–0.8 seconds for thumbnail lookup on 80,000 synthetic photos across 800 folders. Measure the fork separately. Keep elapsed time out of pass/fail criteria.
+
+### P24 — Faster listing serialization (M)
+
+Adapt [#1467](https://github.com/bpatrik/pigallery2/pull/1467) (`ac6270f0`) in `ContentWrapper.ts`. Build compact objects directly to avoid repeated deletion and cleanup. Upstream measured a 3.2–3.6× improvement in packing on its synthetic gallery. Measure packing and JSON encoding separately from P23.
+
+Capture directory and search fixtures before changing the implementation. Check the packed representation and verify that old cached fixtures and new responses unpack to equivalent data. Cover Live Photos, missing thumbnails, parent visibility, zero and empty values, dates and offsets, GPS, faces and shared directory references. Review changes in empty text fields and map entry reuse explicitly. Exercise Timeline, flattened folders and shared views.
+
+---
+
 ## 5. Finishing
 
-Status (2026-12-13): P18 is merged and P19 is ported. The survey up to watermark `a84bd377` leaves P20, P21 and the extension series deferred (ledger).
+As of 2026-12-14, P19 is merged and P22–P24 are queued. P20, P21 and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.

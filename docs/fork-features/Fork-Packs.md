@@ -11,6 +11,21 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 
 ---
 
+## Maintenance priorities
+
+The 2026-12-14 review combines the [dependency audit](Dependency-Audit.md), [deterministic test plan](Deterministic-Checks.md) and [upstream port queue](Upstream-Port-Packs.md). These are proposed implementation PRs. Each fix should ship with regression coverage in its own PR.
+
+| Order | Work | Why now |
+| --- | --- | --- |
+| 1 | Fork audit fixes | Close RAW file handles, isolate Docker build tools, bound geocoder requests and restore startup feedback for localized bundles. |
+| 2 | P22 · Settings protection | Prevent a partial config read from overwriting valid settings. |
+| 3 | P23 · Large listings | Reduce synchronous disk access and preserve the browser cache. |
+| 4 | P24 · Listing serialization | Reduce CPU work while preserving compatibility with existing cached responses. |
+| 5 | Fork guardrails | Extend checks across the build, runtime image and dependency tree. Keep registry-dependent checks separate. |
+| 6 | Remaining dependency modernization | Evaluate SQLite and markercluster upgrades separately, then retire redundant overrides and workarounds with evidence. |
+
+The first and fifth entries are the two fork packs from the audit. P20, P21 and the extension series remain deferred. The audit splits out major library changes so they can be measured and rolled back independently of correctness fixes.
+
 ## 1. Decisions already made
 
 | Topic | Decision | Reason |

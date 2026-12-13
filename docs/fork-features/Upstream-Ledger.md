@@ -3,8 +3,8 @@
 Ever-growing ledger tracking upstream commits and pull requests from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) since the fork's common ancestor (`dc456950`, 2026-08-25). See [Upstream-Porting.md](Upstream-Porting.md) for porting rules, conflict guidelines, and testing requirements.
 
 - **Common ancestor:** `dc456950` (2026-08-25)
-- **Last surveyed upstream commit:** `a84bd377` (2026-12-12)
-- **Last upstream check:** 2026-12-13. Survey of [#1443](https://github.com/bpatrik/pigallery2/pull/1443)–[#1464](https://github.com/bpatrik/pigallery2/pull/1464): the backend fixes are ported in P19; the search bar and query builder (P20) and the grid scroll rail (P21) are described as packs but deferred until the user wants them; the rest of the `#1318` / `#1273` extension series stays deferred, as #1439–#1442 (user decision, 2026-12-13).
+- **Last surveyed upstream commit:** `a7e725aa` (2026-12-13)
+- **Last upstream check:** 2026-12-14. Four first-parent changes since `a84bd377`. Queue the settings save guard from #1465 and the listing improvements from #1466 and #1467. The fork already handles empty log-file settings. P20, P21 and the extension series stay deferred.
 
 Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Before merging a ledger update, run `node scripts/upstream-status.mjs --fetch --check` to verify the watermark, PR entries, direct commit references and individual hashes in the selective PR table.
 
@@ -75,7 +75,13 @@ Run `node scripts/upstream-status.mjs --fetch` to list new upstream commits. Bef
 
 ## Planned (Queued in Priority Order)
 
-No planned items. Assign new upstream changes to a pack during the next survey ([Upstream-Port-Packs.md](Upstream-Port-Packs.md), section 5).
+See [Upstream Port Packs](Upstream-Port-Packs.md) for scope and acceptance tests. These entries are planned work.
+
+| Order | Upstream source | Pack and scope |
+| --- | --- | --- |
+| 1 | [#1465](https://github.com/bpatrik/pigallery2/pull/1465) (`f579ae5e`, settings save only) | P22. Refuse to overwrite a configuration that failed to load completely. |
+| 2 | [#1466](https://github.com/bpatrik/pigallery2/pull/1466) (`aed7f394`, `3f3d77e2`) | P23. Batch thumbnail lookups, preserve the client cache on oversized writes and extend optional server timing. |
+| 3 | [#1467](https://github.com/bpatrik/pigallery2/pull/1467) (`ac6270f0`) | P24. Build compact listing objects directly and preserve compatibility with cached results. |
 
 ---
 
@@ -83,6 +89,7 @@ No planned items. Assign new upstream changes to a pack during the next survey (
 
 | Upstream PR / Commits | Change | Reason |
 | --- | --- | --- |
+| [#1465](https://github.com/bpatrik/pigallery2/pull/1465) (extension portions of `f579ae5e`, `655fb695`) | Reload changed extensions, retain their settings and check installed dependencies. | Keep the path and configuration safeguards with the deferred extension work. P22 can reuse the fork’s strict config reader independently. |
 | [#1439](https://github.com/bpatrik/pigallery2/pull/1439) (`3f5d4e09`, `a098e97d`, `c33b324f`), [#1440](https://github.com/bpatrik/pigallery2/pull/1440) (`8dd233d0`, `ac562e99`), [#1441](https://github.com/bpatrik/pigallery2/pull/1441) (`9ab63eee`, `2858aaef`, `49d1f392`, `d87e1f49`), [#1442](https://github.com/bpatrik/pigallery2/pull/1442) (`48508617`, `569d0d7a`) | Extension API overhaul (`#1318`): object-based REST route callbacks, `extension.gallery` helpers, `extension.ui.addAction()` + form popup, role-filtered UI config, and extension app-version ranges. | Deferred by user decision (2026-12-03): large extension-authoring API surface not needed while this fork does not rely on PiGallery2 3.9+ extensions; revisit if 3.9+ extension compatibility is wanted. The `scriptJson` XSS hardening in `#1441` is already covered by the fork's `inlineJson` helper in `PublicRouter.ts` / `index.html`. |
 | [#1443](https://github.com/bpatrik/pigallery2/pull/1443) (`f7cd3a45`), [#1448](https://github.com/bpatrik/pigallery2/pull/1448) (`61ba1dc4` docs part), [#1451](https://github.com/bpatrik/pigallery2/pull/1451) (`d57b3c88`), [#1452](https://github.com/bpatrik/pigallery2/pull/1452) (`b3aa8475`), [#1453](https://github.com/bpatrik/pigallery2/pull/1453) (`15f6b631`), [#1455](https://github.com/bpatrik/pigallery2/pull/1455) (`d272c28d`), [#1456](https://github.com/bpatrik/pigallery2/pull/1456) (`b9d199bb`, `2a1fda14`, `e15bd9bd`, `d11a0643`), `c3cbbb05`, [#1457](https://github.com/bpatrik/pigallery2/pull/1457) (`9e71e100`, `166c170b`, `07768783`, `ba7d97d5`), [#1459](https://github.com/bpatrik/pigallery2/pull/1459) (`3e3f802e`), [#1460](https://github.com/bpatrik/pigallery2/pull/1460) (extension parts), [#1461](https://github.com/bpatrik/pigallery2/pull/1461) (`0a166ce9`), [#1462](https://github.com/bpatrik/pigallery2/pull/1462) (`a780dce4`), [#1464](https://github.com/bpatrik/pigallery2/pull/1464) (`a721dd65`) | Continuation of the extension API (`#1318` / `#1273`): cleanup registry and `apiVersion`, client modules, asset folders, a shared client context, eager modules, media routes and a system session, the backend extension folder reorganization, lightbox and info panel actions, gallery, media, tile and caption sections, extension media views and extension pages; agent-facing extension docs. | Deferred by user decision (2026-12-13), as #1439–#1442. The series is large (#1457 moves 82 files, #1464 about 12,000 lines), so a later catch-up would be a rewrite, not a port. It also touches the lightbox, info panel and grid templates, so later non-extension ports there need more hand adaptation. |
 | [#1444](https://github.com/bpatrik/pigallery2/pull/1444) (`84257c7e`), [#1445](https://github.com/bpatrik/pigallery2/pull/1445) (`50c19a5b`), [#1447](https://github.com/bpatrik/pigallery2/pull/1447) (`eb2204d4`) | P20 Search bar and query builder: a wider search field while typing, suggestions mid-text and after `(`, Samsung keyboard support, keyboard and dark-mode fixes; per-type value suggestions in query builder rows through a shared autocomplete list; a visual redesign of the query builder. | Deferred by default (2026-12-13): a hand adaptation (the fork's search folder differs from upstream by about 1,000 lines after S4a) with new Vitest and Cypress tests in place of Playwright. Pack described in [Upstream-Port-Packs.md](Upstream-Port-Packs.md); move to **Planned** when the user wants it. |
@@ -106,6 +113,7 @@ Items reviewed and intentionally **not** ported (so future sweeps do not re-eval
 
 | Upstream PR / Commits | Reason Skipped / Obsolete |
 | --- | --- |
+| [`5d1f5ff0`](https://github.com/bpatrik/pigallery2/commit/5d1f5ff0) | Already in the fork via `2311240b`. The log file is optional and `test/common/unit/config/Config.ts` checks visible settings with empty defaults. Preserve the fork’s log path restrictions. |
 | `2f56c5d3` (#1439), `cda87ee1` (#1441) | Upstream version bumps (`3.9.0-edge`, `3.9.1-edge`). |
 | `c5f2d613`, `726d7646`, `d843e0df` (#1451), `c2fb8de7` (#1453), `f420c077`, `74a1b51b` (#1456), `5e475b09`, `1fc15f25` (#1460), `af987b07` (#1461), `a5464081` (#1464) | Upstream version bumps (`3.9.2-edge` to `3.9.10-edge`) and release-note retags. |
 | [#1454](https://github.com/bpatrik/pigallery2/pull/1454) (`0a574036`) | "What's new" popup on edge builds: the fork has no `RELEASE_NOTES.md` or release-notes service (as #1401). |
@@ -140,6 +148,7 @@ The planned queue gives each open item its pack. Update the selective PR rows wh
 
 | PR | Planned or previously decided | Remaining commits |
 | --- | --- | --- |
+| #1465 | **Planned** (P22) settings save guard and tests from `f579ae5e`. | **Deferred** extension reload, installer and docs from `f579ae5e` and the associated checks in `655fb695`. |
 | #1274 | **Ported** (P02) UTF-8 uploads `1e65ca19`, and (P08) search validation `a9066201`. | **Ported** (P12) navbar accessibility `36fc6635` and job completion and progress `9b6911b1`, `5c161414`. |
 | #1390 | **Ported** (P12) manifest, phone icon and theme metadata from `0a1e9664`. | **Skipped** its share-sheet and safe-area layout changes and translation refresh. |
 | #1430 | **Ported** (P12) autofill tokens for Classic, Prism and share login (`64d7d6b5`). | **Skipped** upstream release-note update `f6f41186`. |
