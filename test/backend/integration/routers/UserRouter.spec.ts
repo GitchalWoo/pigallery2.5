@@ -152,6 +152,37 @@ describe('UserRouter', () => {
       cookie.should.match(/;\s*httponly/i);
     });
 
+    it('uses a single signed session cookie and does not rewrite it on immediate follow-up requests', async () => {
+      Config.Users.authenticationRequired = true;
+      const loginRes = await request.execute(server.Server)
+        .post(Config.Server.apiPath + '/user/login')
+        .send({loginCredential: {username: testUser.name, password: testUser.password, rememberMe: true} as LoginCredential});
+      RouteTestingHelper.shouldBeValidUIUser(loginRes, expectedUser);
+
+      const loginCookies = (loginRes.headers['set-cookie'] as unknown as string[]) || [];
+      const sessionCookies = loginCookies.filter(c => c.startsWith(CookieNames.session + '='));
+      const sigCookies = loginCookies.filter(c => c.startsWith(CookieNames.session + '.sig='));
+      sessionCookies.should.have.length(1);
+      sigCookies.should.have.length(0);
+
+      const cookiePair = sessionCookies[0].split(';')[0];
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      const meRes = await request.execute(server.Server)
+        .get(Config.Server.apiPath + '/user/me')
+        .set('Cookie', cookiePair);
+      RouteTestingHelper.shouldBeValidUIUser(meRes, expectedUser);
+      const meCookies = (meRes.headers['set-cookie'] as unknown as string[]) || [];
+      meCookies.filter(c => c.startsWith(CookieNames.session)).should.have.length(0);
+
+      const albumsRes = await request.execute(server.Server)
+        .get(Config.Server.apiPath + '/albums')
+        .set('Cookie', cookiePair);
+      albumsRes.should.have.status(200);
+      const albumsCookies = (albumsRes.headers['set-cookie'] as unknown as string[]) || [];
+      albumsCookies.filter(c => c.startsWith(CookieNames.session)).should.have.length(0);
+    });
+
   });
 
   describe('fresh install', () => {

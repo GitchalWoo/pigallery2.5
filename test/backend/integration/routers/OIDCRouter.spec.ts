@@ -168,7 +168,7 @@ DBTestHelper.describe()('OIDCRouter', (sqlHelper) => {
           rejected.should.have.status(403);
           const logout = await request.execute(server.Server)
             .post(Config.Server.apiPath + '/user/logout')
-            .set('Cookie', meRes.headers['set-cookie'] || updatedCookie)
+            .set('Cookie', updatedCookie)
             .set(CustomHeaders.csrfToken, token);
           logout.should.have.status(200);
           const visitor = await request.execute(server.Server)

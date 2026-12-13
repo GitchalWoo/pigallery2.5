@@ -27,6 +27,13 @@ declare global {
           verifier: string;
         }
       };
+      sessionOptions: {
+        path?: string;
+        httpOnly?: boolean;
+        sameSite?: 'lax' | 'strict' | 'none';
+        secure?: boolean;
+        expires?: Date;
+      };
     }
 
     interface Response {

@@ -21,7 +21,7 @@ import {ServerConfig} from '../common/config/private/PrivateConfig';
 import {HTTPSecurity} from './middlewares/HTTPSecurity';
 import {CSRFProtection} from './middlewares/CSRFProtection';
 
-import session from 'cookie-session';
+import {SignedCookieSession} from './middlewares/SignedCookieSession';
 
 declare const process: NodeJS.Process;
 
@@ -98,7 +98,7 @@ export class Server {
      */
 
     this.app.use(
-      session({
+      SignedCookieSession.middleware({
         name: CookieNames.session,
         keys: Config.Server.sessionSecret,
         httpOnly: true,
