@@ -14,27 +14,49 @@ const logout = () => {
   cy.location('pathname').should('include', '/login');
 };
 
+type ApiCall = (method: string, url: string, body?: Cypress.RequestOptions['body']) => Cypress.Chainable<Cypress.Response<{result: unknown}>>;
+
+/**
+ * Logs in as admin over the API with a session of its own and passes a function that calls the API with it.
+ * Used before the app opens a page and after the test, so no request of the app is in flight: a response of one could
+ * replace the session cookie between the login and the call (the call then answered 401 in CI).
+ */
+const asAdmin = (calls: (api: ApiCall) => void): void => {
+  cy.clearCookies();
+  cy.request({method: 'POST', url: '/pgapi/user/login', body: {loginCredential: {username: 'admin', password: 'admin'}}});
+  cy.getCookie('pigallery2-csrf-token').then((csrf) => {
+    calls((method, url, body) => cy.request<{result: unknown}>({method, url, body, headers: {'X-CSRF-TOKEN': csrf!.value}}));
+  });
+};
+
 describe('Personal access tokens', () => {
   const secondUser = {name: 'pat-e2e-user', password: 'pat-e2e-password', role: 2}; // UserRoles.User
+
+  const deleteSecondUser = (api: ApiCall): void => {
+    api('GET', '/pgapi/user/list').then((listRes) => {
+      const existing = (listRes.body.result as {id: number; name: string}[]).find(u => u.name === secondUser.name);
+      if (existing) {
+        api('DELETE', `/pgapi/user/${existing.id}`);
+      }
+    });
+  };
+
+  // A second non-admin account for the cross-user isolation checks, created before the app opens a page
+  before(() => {
+    asAdmin((api) => {
+      deleteSecondUser(api);
+      api('PUT', '/pgapi/user', {newUser: secondUser});
+    });
+    cy.clearCookies();
+  });
+
+  after(() => {
+    asAdmin(deleteSecondUser);
+  });
 
   it('manages tokens in My profile, isolates users, and allows admin revocation only', () => {
     cy.visit('/login');
     signIn('admin', 'admin');
-
-    // Create a second non-admin account for cross-user isolation checks
-    cy.getCookie('pigallery2-csrf-token').then((csrf) => {
-      cy.request({method: 'GET', url: '/pgapi/user/list'}).then((listRes) => {
-        const existing = (listRes.body.result as {id: number; name: string}[]).find(u => u.name === secondUser.name);
-        if (!existing) {
-          cy.request({
-            method: 'PUT',
-            url: '/pgapi/user',
-            headers: {'PI-GALLERY2-CSRF-TOKEN': csrf!.value},
-            body: {newUser: secondUser},
-          });
-        }
-      });
-    });
 
     // My profile link appears above Logout in the gallery menu
     cy.get('#button-frame-menu').click({scrollBehavior: false});
@@ -112,25 +134,12 @@ describe('Personal access tokens', () => {
       });
     });
 
-    // Clean up admin's own token and the test user
+    // Clean up admin's own token (after() deletes the test user, and its tokens with it)
     cy.visit('/profile');
     cy.contains('tr', 'Admin Curator Token').within(() => {
       cy.get('[data-testid="pat-revoke-btn"]').click();
     });
     cy.get('[data-testid="pat-revoke-confirm"]').click();
     cy.contains('Admin Curator Token').should('not.exist');
-
-    cy.getCookie('pigallery2-csrf-token').then((csrf) => {
-      cy.request({method: 'GET', url: '/pgapi/user/list'}).then((listRes) => {
-        const existing = (listRes.body.result as {id: number; name: string}[]).find(u => u.name === secondUser.name);
-        if (existing) {
-          cy.request({
-            method: 'DELETE',
-            url: `/pgapi/user/${existing.id}`,
-            headers: {'PI-GALLERY2-CSRF-TOKEN': csrf!.value},
-          });
-        }
-      });
-    });
   });
 });
