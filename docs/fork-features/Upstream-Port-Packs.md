@@ -374,7 +374,7 @@ Branch `port/upstream-p17-search-too-large`, [PR #72](https://github.com/Gitchal
 
 ### P19 — Indexing, metadata and backend fixes (S–M, schema)
 
-Branch `port/upstream-p19-backend-fixes`. Survey of 2026-12-13 (watermark `a84bd377`). Section 1, rule 6 reserves schema changes for P03 and P04: the user approved this pack's schema step (2026-12-13).
+Branch `port/upstream-p19-backend-fixes`, [PR #108](https://github.com/GitchalWoo/pigallery2.5/pull/108). Survey of 2026-12-13 (watermark `a84bd377`). Section 1, rule 6 reserves schema changes for P03 and P04: the user approved this pack's schema step (2026-12-13).
 
 | Commit | Change | Notes |
 | --- | --- | --- |
