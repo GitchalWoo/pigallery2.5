@@ -607,6 +607,59 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       expect(r.req.sessionOptions.expires.getTime()).to.equal(r.req.session.expires);
     });
 
+    it('does not rewrite a freshly extended session on immediate reuse', async () => {
+      await createUser('helen');
+      const session = await login('helen', true);
+      const originalExpires = session.expires;
+      const r = await authenticate(session);
+      expect(r.err).to.be.undefined;
+      expect(r.req.session.expires).to.equal(originalExpires);
+      expect(r.req.sessionOptions.expires.getTime()).to.equal(originalExpires);
+    });
+
+    it('extends the session once elapsed time reaches the refresh boundary', async () => {
+      await createUser('heidi');
+      const originalTimeout = Config.Server.sessionTimeout;
+      try {
+        Config.Server.sessionTimeout = 10 * 60 * 1000; // 10 min -> 1 min refresh interval
+        const session = await login('heidi', true);
+        const now = Date.now();
+        // Just below the 1-minute refresh boundary: must not rewrite
+        session.expires = now + Config.Server.sessionTimeout - (59 * 1000);
+        const below = await authenticate(toCookie(session));
+        expect(below.err).to.be.undefined;
+        expect(below.req.session.expires).to.equal(session.expires);
+
+        // Past the 1-minute refresh boundary: must extend
+        session.expires = now + Config.Server.sessionTimeout - (61 * 1000);
+        const past = await authenticate(toCookie(session));
+        expect(past.err).to.be.undefined;
+        expect(past.req.session.expires).to.be.greaterThan(session.expires);
+        expect(past.req.sessionOptions.expires.getTime()).to.equal(past.req.session.expires);
+      } finally {
+        Config.Server.sessionTimeout = originalTimeout;
+      }
+    });
+
+    it('clamps an existing session immediately when sessionTimeout is reduced', async () => {
+      await createUser('hugo');
+      const originalTimeout = Config.Server.sessionTimeout;
+      try {
+        const session = await login('hugo', true);
+        expect(session.expires).to.be.greaterThan(Date.now() + 60 * 1000);
+
+        Config.Server.sessionTimeout = 1500;
+        const before = Date.now();
+        const r = await authenticate(session);
+        const after = Date.now();
+        expect(r.err).to.be.undefined;
+        expect(r.req.session.expires).to.be.within(before + 1500, after + 1500);
+        expect(r.req.sessionOptions.expires.getTime()).to.equal(r.req.session.expires);
+      } finally {
+        Config.Server.sessionTimeout = originalTimeout;
+      }
+    });
+
     it('rejects sessions without stamp', async () => {
       const ivy = await createUser('ivy', UserRoles.Admin);
       await expectEnded({context: {user: {id: ivy.id, name: 'ivy', role: UserRoles.Admin}}, expires: Date.now() + 10000});

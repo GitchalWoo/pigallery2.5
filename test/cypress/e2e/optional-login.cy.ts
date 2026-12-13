@@ -22,19 +22,6 @@ describe('Optional login', () => {
     cy.location('pathname').should('not.include', '/login');
   }
 
-  // Responses still on their way may set the cookie again: clear until it is gone.
-  function endSession(attempt = 0): void {
-    cy.wait(500);
-    cy.clearCookies();
-    cy.getCookie('pigallery2-session').then((cookie) => {
-      if (cookie && attempt < 10) {
-        endSession(attempt + 1);
-      } else {
-        expect(cookie).to.equal(null);
-      }
-    });
-  }
-
   it('browses as a visitor, signs in, opens Users settings, and signs out', function () {
     skipUnlessGuestVisitor(this);
 
@@ -62,7 +49,7 @@ describe('Optional login', () => {
     openMenu().find('a[href="/admin"]').should('exist');
     cy.get('body').type('{esc}');
 
-    endSession();
+    cy.clearCookies();
     // the app's next request names the account: it answers 401 instead of serving the visitor
     cy.intercept('GET', '/pgapi/gallery/content/dupl*').as('content');
     cy.get('app-gallery-directories.directories > app-gallery-directory').contains('dupl').click();

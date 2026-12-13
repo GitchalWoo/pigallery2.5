@@ -15,18 +15,6 @@ const apiAsAdmin = (method: string, url: string, body: Cypress.RequestOptions['b
       headers: {'X-CSRF-TOKEN': csrf!.value}
     }));
 
-const endSession = (attempt = 0): void => {
-  cy.wait(500);
-  cy.clearCookies();
-  cy.getCookie('pigallery2-session').then((cookie) => {
-    if (cookie && attempt < 10) {
-      endSession(attempt + 1);
-    } else {
-      expect(cookie).to.equal(null);
-    }
-  });
-};
-
 describe('Session', () => {
   beforeEach(() => {
     cy.clearCookies();
@@ -89,8 +77,8 @@ describe('Session', () => {
     loginWith('admin', 'admin');
     cy.location('pathname').should('include', '/gallery');
     cy.get('app-gallery-directories.directories > app-gallery-directory').contains('dupl').should('exist');
-    // the session ends (e.g. it expired). Responses still on their way may set the cookie again: clear until it is gone.
-    endSession();
+    // the session ends (e.g. it expired)
+    cy.clearCookies();
     cy.intercept('GET', '/pgapi/gallery/content/dupl*').as('content');
     cy.get('app-gallery-directories.directories > app-gallery-directory').contains('dupl').click();
     cy.wait('@content').its('response.statusCode').should('eq', 401);

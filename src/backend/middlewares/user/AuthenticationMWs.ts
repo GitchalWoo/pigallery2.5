@@ -510,7 +510,7 @@ export class AuthenticationMWs {
     req.session.context = context;
     req.session.stamp = stamp;
     req.session.rememberMe = rememberMe;
-    AuthenticationMWs.extendSession(req);
+    AuthenticationMWs.extendSession(req, true);
     if (req.authContext) {
       RequestSession.setAuthContext(req, {
         method: sessionUser.usedSharingKey ? 'sharing' : 'session',
@@ -547,10 +547,24 @@ export class AuthenticationMWs {
 
   /**
    * Sessions expire after Server.sessionTimeout of inactivity.
+   * Refreshes req.session.expires once at least min(floor(sessionTimeout / 10), 1 hour)
+   * of the lifetime has elapsed (approximate sliding window) so normal requests do not
+   * rewrite the session cookie on every call, while still clamping immediately if
+   * Server.sessionTimeout is reduced.
    */
-  private static extendSession(req: Request): void {
-    req.session.expires = Date.now() + Config.Server.sessionTimeout;
-    if (req.session.rememberMe) {
+  private static extendSession(req: Request, force = false): void {
+    const timeout = Config.Server.sessionTimeout;
+    const targetExpires = Date.now() + timeout;
+    const refreshInterval = Math.min(Math.floor(timeout / 10), 60 * 60 * 1000);
+    if (
+      force ||
+      typeof req.session.expires !== 'number' ||
+      req.session.expires > targetExpires ||
+      targetExpires - req.session.expires >= refreshInterval
+    ) {
+      req.session.expires = targetExpires;
+    }
+    if (req.session.rememberMe && typeof req.session.expires === 'number') {
       req.sessionOptions.expires = new Date(req.session.expires);
     }
   }
