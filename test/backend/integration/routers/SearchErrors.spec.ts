@@ -10,6 +10,7 @@ import {DBTestHelper} from '../../DBTestHelper';
 import {TestHelper} from '../../../TestHelper';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
+import {LocationManager} from '../../../../src/backend/model/database/LocationManager';
 import {ErrorCodes} from '../../../../src/common/entities/Error';
 import {
   ANDSearchQuery,
@@ -41,7 +42,7 @@ describe('Search errors', (sqlHelper: DBTestHelper) => {
 
   const PHOTO = 'abbey.jpg';
   let server: Server;
-  let geocode: (text: string) => Promise<unknown[]>;
+  let geocode: (text: string) => Promise<{lat: number; lon: number}[]>;
 
   before(async () => {
     await sqlHelper.initDB();
@@ -57,8 +58,18 @@ describe('Search errors', (sqlHelper: DBTestHelper) => {
     await server.onStarted.wait();
     await ObjectManagers.getInstance().IndexingManager.indexDirectory('.', true);
 
-    const geocoder = ObjectManagers.getInstance().LocationManager.geocoder as unknown as { geocode: (text: string) => Promise<unknown[]> };
-    geocoder.geocode = (text: string) => geocode(text);
+    ObjectManagers.getInstance().LocationManager = new LocationManager({
+      minIntervalMs: 0,
+      fetchFn: async (url: string) => {
+        const q = new URL(url).searchParams.get('q') ?? '';
+        const entries = await geocode(q);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => entries,
+        };
+      },
+    });
   });
 
   after(async () => {
@@ -111,7 +122,7 @@ describe('Search errors', (sqlHelper: DBTestHelper) => {
 
     it('should search by the place once it is found', async () => {
       // the GPS position of exiftool.jpg
-      geocode = async () => [{latitude: 37.8, longitude: -122.4}];
+      geocode = async () => [{lat: 37.8, lon: -122.4}];
       const res = await get('/search/' + q({...distance('San Francisco ' + Date.now()), distance: 100} as DistanceSearch));
       res.should.have.status(200);
       expect(res.body.error).to.equal(null);

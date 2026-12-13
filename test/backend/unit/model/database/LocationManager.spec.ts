@@ -1,0 +1,247 @@
+import {expect} from 'chai';
+import {
+  DEFAULT_GEOCODER_ENDPOINT,
+  DEFAULT_GEOCODER_USER_AGENT,
+  GeocoderClock,
+  GeocoderFetch,
+  GeocoderResponse,
+  LocationManager,
+} from '../../../../../src/backend/model/database/LocationManager';
+import {LocationLookupException} from '../../../../../src/backend/exceptions/LocationLookupException';
+
+interface ScheduledTask {
+  id: number;
+  at: number;
+  fn: () => void;
+  cancelled: boolean;
+}
+
+class VirtualClock implements GeocoderClock {
+  private currentTime = 1_000_000;
+  private nextId = 1;
+  private tasks: ScheduledTask[] = [];
+
+  now(): number {
+    return this.currentTime;
+  }
+
+  setTimeout(fn: () => void, ms: number): unknown {
+    const task: ScheduledTask = {
+      id: this.nextId++,
+      at: this.currentTime + Math.max(0, ms),
+      fn,
+      cancelled: false,
+    };
+    this.tasks.push(task);
+    return task.id;
+  }
+
+  clearTimeout(id: unknown): void {
+    const task = this.tasks.find(t => t.id === id);
+    if (task) {
+      task.cancelled = true;
+    }
+  }
+
+  async advanceBy(ms: number): Promise<void> {
+    const target = this.currentTime + ms;
+    while (true) {
+      const next = this.tasks
+        .filter(t => !t.cancelled && t.at <= target)
+        .sort((a, b) => a.at - b.at || a.id - b.id)[0];
+      if (!next) {
+        break;
+      }
+      next.cancelled = true;
+      this.currentTime = next.at;
+      next.fn();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    this.currentTime = target;
+    await Promise.resolve();
+  }
+}
+
+const jsonResponse = (body: unknown, status = 200): GeocoderResponse => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => body,
+});
+
+describe('LocationManager', () => {
+  it('uses HTTPS Nominatim endpoint, app User-Agent, encoded query and AbortSignal', async () => {
+    const calls: {url: string; headers: Record<string, string>; signal: AbortSignal}[] = [];
+    const fetchFn: GeocoderFetch = async (url, init) => {
+      calls.push({url, headers: init.headers, signal: init.signal});
+      return jsonResponse([{lat: '47.4979', lon: '19.0402'}]);
+    };
+
+    const manager = new LocationManager({fetchFn, minIntervalMs: 0});
+    const gps = await manager.getGPSData('Budapest, Hungary');
+
+    expect(gps).to.deep.equal({latitude: 47.4979, longitude: 19.0402});
+    expect(calls).to.have.lengthOf(1);
+    const parsed = new URL(calls[0].url);
+    expect(parsed.protocol).to.equal('https:');
+    expect(`${parsed.origin}${parsed.pathname}`).to.equal(DEFAULT_GEOCODER_ENDPOINT);
+    expect(parsed.searchParams.get('format')).to.equal('json');
+    expect(parsed.searchParams.get('limit')).to.equal('1');
+    expect(parsed.searchParams.get('q')).to.equal('Budapest, Hungary');
+    expect(calls[0].headers['User-Agent']).to.equal(DEFAULT_GEOCODER_USER_AGENT);
+    expect(calls[0].headers['Accept']).to.equal('application/json');
+    expect(calls[0].signal).to.be.instanceOf(AbortSignal);
+    expect(calls[0].signal.aborted).to.be.false;
+  });
+
+  it('rejects non-HTTPS or invalid endpoints', () => {
+    expect(() => new LocationManager({endpoint: 'http://nominatim.openstreetmap.org/search'})).to.throw('https:');
+    expect(() => new LocationManager({endpoint: 'not a url'})).to.throw('Invalid geocoder endpoint');
+  });
+
+  it('deduplicates concurrent identical uncached queries and caches the result', async () => {
+    let callCount = 0;
+    let resolveFetch!: (res: GeocoderResponse) => void;
+    const fetchFn: GeocoderFetch = () => {
+      callCount++;
+      return new Promise<GeocoderResponse>((resolve) => {
+        resolveFetch = resolve;
+      });
+    };
+
+    const manager = new LocationManager({fetchFn, minIntervalMs: 0});
+    const p1 = manager.getGPSData('Paris');
+    const p2 = manager.getGPSData('Paris');
+
+    await Promise.resolve();
+    expect(callCount).to.equal(1);
+
+    resolveFetch(jsonResponse([{lat: '48.8566', lon: '2.3522'}]));
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1).to.deep.equal({latitude: 48.8566, longitude: 2.3522});
+    expect(r2).to.deep.equal({latitude: 48.8566, longitude: 2.3522});
+
+    // Cached hit does not call fetch again
+    const r3 = await manager.getGPSData('Paris');
+    expect(r3).to.deep.equal({latitude: 48.8566, longitude: 2.3522});
+    expect(callCount).to.equal(1);
+  });
+
+  it('clears in-flight state on failure so a subsequent retry succeeds', async () => {
+    let attempt = 0;
+    const fetchFn: GeocoderFetch = async () => {
+      attempt++;
+      if (attempt === 1) {
+        throw new Error('temporary network failure');
+      }
+      return jsonResponse([{lat: '52.52', lon: '13.405'}]);
+    };
+
+    const manager = new LocationManager({fetchFn, minIntervalMs: 0});
+    let err: unknown;
+    try {
+      await manager.getGPSData('Berlin');
+    } catch (e) {
+      err = e;
+    }
+    expect(err).to.be.instanceOf(LocationLookupException);
+
+    const retry = await manager.getGPSData('Berlin');
+    expect(retry).to.deep.equal({latitude: 52.52, longitude: 13.405});
+    expect(attempt).to.equal(2);
+  });
+
+  it('enforces the configured minimum interval between distinct requests', async () => {
+    const clock = new VirtualClock();
+    const startedQueries: {q: string; at: number}[] = [];
+    const fetchFn: GeocoderFetch = async (url) => {
+      const q = new URL(url).searchParams.get('q') ?? '';
+      startedQueries.push({q, at: clock.now()});
+      return jsonResponse([{lat: '10', lon: '20'}]);
+    };
+
+    const manager = new LocationManager({fetchFn, clock, minIntervalMs: 1_000});
+    const first = manager.getGPSData('Place A');
+    const second = manager.getGPSData('Place B');
+
+    await clock.advanceBy(0);
+    await first;
+    expect(startedQueries).to.have.lengthOf(1);
+    expect(startedQueries[0].q).to.equal('Place A');
+
+    await clock.advanceBy(999);
+    expect(startedQueries).to.have.lengthOf(1);
+
+    await clock.advanceBy(1);
+    await second;
+    expect(startedQueries).to.have.lengthOf(2);
+    expect(startedQueries[1].q).to.equal('Place B');
+    expect(startedQueries[1].at - startedQueries[0].at).to.equal(1_000);
+  });
+
+  it('aborts the transport on timeout, throws LocationLookupException, and lets the next request run', async () => {
+    const clock = new VirtualClock();
+    let aborted = false;
+    let callCount = 0;
+
+    const fetchFn: GeocoderFetch = (_url, init) => {
+      callCount++;
+      if (callCount === 1) {
+        return new Promise<GeocoderResponse>((_resolve, reject) => {
+          init.signal.addEventListener('abort', () => {
+            aborted = true;
+            reject(init.signal.reason ?? new Error('Aborted'));
+          });
+        });
+      }
+      return Promise.resolve(jsonResponse([{lat: '35.6762', lon: '139.6503'}]));
+    };
+
+    const manager = new LocationManager({fetchFn, clock, timeoutMs: 2_500, minIntervalMs: 1_000});
+    const timedOutPromise = manager.getGPSData('Slow Place');
+
+    // Let the queued task start at t=0 before advancing virtual time
+    await clock.advanceBy(0);
+    await clock.advanceBy(2_499);
+    expect(aborted).to.be.false;
+
+    await clock.advanceBy(1);
+    expect(aborted).to.be.true;
+
+    let err: unknown;
+    try {
+      await timedOutPromise;
+    } catch (e) {
+      err = e;
+    }
+    expect(err).to.be.instanceOf(LocationLookupException);
+
+    // Queue recovers and next request runs immediately because >1000ms already elapsed
+    const next = await manager.getGPSData('Tokyo');
+    expect(next).to.deep.equal({latitude: 35.6762, longitude: 139.6503});
+    expect(callCount).to.equal(2);
+  });
+
+  it('rejects non-2xx responses and malformed or out-of-range coordinates', async () => {
+    const invalidResponses: GeocoderResponse[] = [
+      jsonResponse([], 503),
+      jsonResponse({not: 'an array'}),
+      jsonResponse([]),
+      jsonResponse([{lat: '', lon: ''}]),
+      jsonResponse([{lat: 'NaN', lon: '10'}]),
+      jsonResponse([{lat: '91', lon: '10'}]),
+      jsonResponse([{lat: '10', lon: '-181'}]),
+    ];
+
+    for (const [idx, res] of invalidResponses.entries()) {
+      const manager = new LocationManager({fetchFn: async () => res, minIntervalMs: 0});
+      let err: unknown;
+      try {
+        await manager.getGPSData(`BadPlace-${idx}`);
+      } catch (e) {
+        err = e;
+      }
+      expect(err, `case ${idx}`).to.be.instanceOf(LocationLookupException);
+    }
+  });
+});
