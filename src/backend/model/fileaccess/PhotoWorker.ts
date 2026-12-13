@@ -5,7 +5,7 @@ import {FFmpegCommand, FFmpegFactory} from '../FFmpegFactory';
 import {promises as fsp} from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
-import * as exifr from 'exifr';
+import {ExifrReader} from './ExifrReader';
 import {ExtensionDecorator} from '../extension/ExtensionDecorator';
 
 const RAW_EXTENSIONS = new Set(['.cr2', '.cr3', '.arw', '.nef', '.nrw', '.orf', '.rw2', '.pef', '.raf']);
@@ -307,7 +307,7 @@ export class ImageRendererFactory {
     let parsed: RawExif | null = null;
     let containerOrientation: number | undefined = undefined;
     try {
-      parsed = await exifr.parse(filePath, {tiff: true, mergeOutput: false, translateValues: false}) as RawExif;
+      parsed = (await ExifrReader.parse<RawExif>(filePath, {tiff: true, mergeOutput: false, translateValues: false})) ?? null;
       const rawOri = parsed?.ifd0?.['Orientation'] ?? parsed?.tiff?.['Orientation'];
       if (typeof rawOri === 'number' && Number.isInteger(rawOri) && rawOri >= 1 && rawOri <= 8) {
         containerOrientation = rawOri;
@@ -360,7 +360,7 @@ export class ImageRendererFactory {
 
     // Candidate 3: exifr.thumbnail
     try {
-      const thumb = await exifr.thumbnail(filePath);
+      const thumb = await ExifrReader.thumbnail(filePath);
       if (thumb && thumb.byteLength <= MAX_COMPRESSED_PREVIEW_BYTES) {
         const buf = Buffer.from(thumb);
         const valid = await ImageRendererFactory.validatePreviewCandidate(buf);
