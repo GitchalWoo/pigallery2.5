@@ -9,6 +9,8 @@ import {ExtensionManager} from '../../../../src/backend/model/extension/Extensio
 import {ExtensionObject} from '../../../../src/backend/model/extension/ExtensionObject';
 import {ExtensionPath} from '../../../../src/backend/model/extension/ExtensionPath';
 import {ExtensionConfigTemplateLoader} from '../../../../src/backend/model/extension/ExtensionConfigTemplateLoader';
+import {ExtensionConfigWrapper} from '../../../../src/backend/model/extension/ExtensionConfigWrapper';
+import {ConfigClassBuilder} from 'typeconfig/node';
 import {ServerExtensionsEntryConfig} from '../../../../src/common/config/private/subconfigs/ServerExtensionsConfig';
 
 describe('Extension filesystem containment', () => {
@@ -88,6 +90,45 @@ describe('Extension filesystem containment', () => {
       assert.equal(manager.extObjects['sample'], undefined);
     } finally {
       Config.Extensions.extensions.removeProperty('sample');
+      delete require.cache[serverEntry];
+    }
+  });
+
+  it('does not save a config that it could not read fully when it deletes an extension', async () => {
+    const folder = path.join(ProjectPath.ExtensionFolder, 'to-delete');
+    fs.mkdirSync(folder);
+    const serverEntry = path.join(folder, 'server.js');
+    fs.writeFileSync(serverEntry, `
+      exports.init = () => {};
+      exports.cleanUp = () => require('node:fs').writeFileSync(__dirname + '/cleaned', 'cleaned');
+    `);
+    Config.Extensions.extensions.addProperty('to-delete', {type: ServerExtensionsEntryConfig}, new ServerExtensionsEntryConfig('to-delete'));
+    const config = await ExtensionConfigWrapper.original();
+    const configPath = (ConfigClassBuilder.attachPrivateInterface(config).__options as { configPath: string }).configPath;
+    const file = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null;
+    // everything after the broken value would be saved with its default
+    const broken = JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}});
+    try {
+      await manager.reloadExtension('to-delete');
+      assert.ok(manager.extObjects['to-delete']);
+      fs.writeFileSync(configPath, broken);
+
+      await assert.rejects(manager.deleteExtension('to-delete'), /Can't read the config file/);
+      assert.equal(fs.readFileSync(configPath, 'utf8'), broken);
+      // nothing is changed before the config is known to be readable: the extension still runs, its folder stays
+      assert.ok(manager.extObjects['to-delete']);
+      assert.equal(fs.existsSync(path.join(folder, 'cleaned')), false);
+      assert.ok(fs.existsSync(serverEntry));
+    } finally {
+      if (file === null) {
+        fs.unlinkSync(configPath);
+      } else {
+        fs.writeFileSync(configPath, file);
+      }
+      if (manager.extObjects['to-delete']) {
+        await (manager as unknown as { cleanUpSingleExtension(id: string): Promise<void> }).cleanUpSingleExtension('to-delete');
+      }
+      Config.Extensions.extensions.removeProperty('to-delete');
       delete require.cache[serverEntry];
     }
   });

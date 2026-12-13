@@ -11,6 +11,12 @@ import {PersonalAccessTokenPreset, PersonalAccessTokenScope} from '../../../../.
 import {PasswordHelper} from '../../../../../src/backend/model/PasswordHelper';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {DataStructureVersion} from '../../../../../src/common/DataStructureVersion';
+import {IndexingManager} from '../../../../../src/backend/model/database/IndexingManager';
+import {PhotoEntity} from '../../../../../src/backend/model/database/enitites/PhotoEntity';
+import {VideoEntity} from '../../../../../src/backend/model/database/enitites/VideoEntity';
+import {DirectoryDTOUtils, ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
+import {Utils} from '../../../../../src/common/Utils';
+import {TestHelper} from '../../../../TestHelper';
 import {
   DirectorySearch,
   SearchQueryTypes,
@@ -67,11 +73,27 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
       }
       await runner.query(`DROP TABLE IF EXISTS ${q(conn, 'personal_access_token_entity')}`);
       await runner.query(`UPDATE ${q(conn, 'version_entity')} SET ${q(conn, 'version')} = 44`);
+      await downgradeMediaTo47(conn);
     } finally {
       if (isSQLite(conn)) {
         await runner.query('PRAGMA foreign_keys = ON');
       }
       await runner.release();
+    }
+  };
+
+  const mediaNumberColumns = ['metadataCameraDataFstop', 'metadataCameraDataExposure', 'metadataCameraDataFocallength',
+    'metadataPositionDataGPSDataLatitude', 'metadataPositionDataGPSDataLongitude'];
+
+  /**
+   * Turns the media table back into version 47: no fps column, and FLOAT GPS and camera numbers on MySQL/MariaDB.
+   */
+  const downgradeMediaTo47 = async (conn: DataSource): Promise<void> => {
+    await conn.query(`ALTER TABLE ${q(conn, 'media_entity')} DROP COLUMN ${q(conn, 'metadataFps')}`);
+    if (!isSQLite(conn)) {
+      for (const column of mediaNumberColumns) {
+        await conn.query(`ALTER TABLE ${q(conn, 'media_entity')} MODIFY ${q(conn, column)} float NULL`);
+      }
     }
   };
 
@@ -223,6 +245,54 @@ describe('DatabaseMigrations 44 -> 45', (sqlHelper: DBTestHelper) => {
     // Deleting the owner cascades to its personal access tokens
     await migrated.getRepository(UserEntity).delete({id: user.id});
     expect(await migrated.getRepository(PersonalAccessTokenEntity).countBy({id: savedToken.id})).to.equal(0);
+  });
+
+  it('migrates populated schema 47 to 48: adds the fps column and stores the GPS and camera numbers as double', async () => {
+    const conn = await SQLConnection.getConnection() as DataSource;
+    const {user} = await populate(conn);
+    const parent = TestHelper.getRandomizedDirectoryEntry();
+    const photo = TestHelper.getPhotoEntry(parent);
+    TestHelper.getVideoEntry(parent);
+    DirectoryDTOUtils.removeReferences(parent);
+    await new IndexingManager().saveToDB(Utils.clone(parent) as ParentDirectoryDTO);
+    const before = await conn.getRepository(PhotoEntity).findOneByOrFail({name: photo.name});
+    // MySQL/MariaDB FLOAT keeps the numbers of the media rows, rounded
+    await downgradeMediaTo47(conn);
+    await conn.query(`UPDATE ${q(conn, 'version_entity')} SET ${q(conn, 'version')} = 47`);
+
+    const migrated = await reopen();
+    expect((await migrated.getRepository(VersionEntity).find())[0].version).to.equal(DataStructureVersion);
+    expect((await migrated.getRepository(UserEntity).find()).map(u => u.id)).to.include(user.id);
+    expect(await migrated.getRepository(SharingEntity).count()).to.equal(2);
+
+    const saved = await migrated.getRepository(PhotoEntity).findOneByOrFail({name: photo.name});
+    expect(saved.id).to.equal(before.id);
+    const {GPSData} = before.metadata.positionData;
+    expect(saved.metadata.positionData.GPSData.latitude).to.be.closeTo(GPSData.latitude, 0.001);
+    expect(saved.metadata.positionData.GPSData.longitude).to.be.closeTo(GPSData.longitude, 0.001);
+    expect(saved.metadata.cameraData.fStop).to.be.closeTo(before.metadata.cameraData.fStop, 0.001);
+    expect(saved.metadata.cameraData.model).to.equal(before.metadata.cameraData.model);
+
+    const runner = migrated.createQueryRunner();
+    const table = await runner.getTable('media_entity');
+    await runner.release();
+    expect(table!.findColumnByName('metadataFps')!.isNullable).to.equal(true);
+    if (!isSQLite(migrated)) {
+      expect(mediaNumberColumns.map(c => table!.findColumnByName(c)!.type)).to.deep.equal(mediaNumberColumns.map(() => 'double'));
+    }
+
+    // the new columns take the full values
+    const [video] = await migrated.getRepository(VideoEntity).find();
+    await migrated.getRepository(VideoEntity).update({id: video.id}, {metadata: {fps: 30}} as never);
+    expect((await migrated.getRepository(VideoEntity).findOneByOrFail({id: video.id})).metadata.fps).to.equal(30);
+    await migrated.getRepository(PhotoEntity).update({id: saved.id},
+      {metadata: {positionData: {GPSData: {latitude: 37.871093, longitude: -122.25678}}}} as never);
+    expect((await migrated.getRepository(PhotoEntity).findOneByOrFail({id: saved.id})).metadata.positionData.GPSData)
+      .to.deep.equal({latitude: 37.871093, longitude: -122.25678});
+
+    if (isSQLite(migrated)) {
+      expect(await migrated.query('PRAGMA integrity_check')).to.deep.equal([{integrity_check: 'ok'}]);
+    }
   });
 
   it('keeps the users and the sharings and adds the directory access columns', async () => {
