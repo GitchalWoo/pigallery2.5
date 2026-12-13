@@ -280,7 +280,7 @@ export class DatabaseMigrations {
       const columnName = (propertyPath: string): string => {
         const column = metadata.findColumnWithPropertyPath(propertyPath);
         if (!column) {
-          throw new Error(`Cannot migrate media numbers: missing column metadata.${propertyPath}`);
+          throw new Error(`Cannot migrate media numbers: missing column ${propertyPath}`);
         }
         return column.databaseName;
       };
