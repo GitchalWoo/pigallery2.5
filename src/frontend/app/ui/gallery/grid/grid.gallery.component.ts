@@ -677,7 +677,7 @@ export class GalleryGridComponent
     // the first one that is not scrolled out at the top or hidden behind the navbar; also if it is not rendered
     const navbarBottom = PageHelper.NavbarBottom;
     const before = this.layout();
-    const y = this.scroller.screenTop() + navbarBottom;
+    const y = this.scroller.targetScreenTop() + navbarBottom;
     const media = before?.firstMediaAt(y) ?? null;
     // grey tiles on the top (e.g. the Timeline right after a scrubber jump): the same part of their group stays there
     const group = !media && before ? GalleryGridComponent.groupPartAt(before, y) : null;

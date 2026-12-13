@@ -244,9 +244,11 @@ describe('GridScroller', () => {
       const target = gridHeight * 0.8;
       scroller.scrollToAfterRender(() => target);
       expect(scroller.viewport().top).toBe(target);
+      expect(scroller.targetScreenTop()).toBe(target);
       render();
       expect(scrollY).toBeLessThanOrEqual(GRID_TOP + max);
       expect(scroller.screenTop()).toBeCloseTo(target);
+      expect(scroller.targetScreenTop()).toBeCloseTo(target);
 
       // a scroll of the page itself is not a jump of the window
       scroll(scrollY + 10);
