@@ -10,6 +10,7 @@ export const DEFAULT_GEOCODER_ENDPOINT = 'https://nominatim.openstreetmap.org/se
 export const DEFAULT_GEOCODER_USER_AGENT = 'PiGallery2/4 (+https://github.com/GitchalWoo/pigallery2.5)';
 export const DEFAULT_GEOCODER_TIMEOUT_MS = 10_000;
 export const DEFAULT_GEOCODER_MIN_INTERVAL_MS = 1_000;
+export const DEFAULT_GEOCODER_MAX_PENDING = 20;
 
 export interface GeocoderClock {
   now(): number;
@@ -25,7 +26,7 @@ export interface GeocoderResponse {
 
 export type GeocoderFetch = (
   url: string,
-  init: {headers: Record<string, string>; signal: AbortSignal}
+  init: {headers: Record<string, string>; signal: AbortSignal; redirect: 'error'}
 ) => Promise<GeocoderResponse>;
 
 export interface LocationManagerOptions {
@@ -33,6 +34,7 @@ export interface LocationManagerOptions {
   userAgent?: string;
   timeoutMs?: number;
   minIntervalMs?: number;
+  maxPending?: number;
   fetchFn?: GeocoderFetch;
   clock?: GeocoderClock;
 }
@@ -73,6 +75,7 @@ export class LocationManager implements IObjectManager {
   private readonly userAgent: string;
   private readonly timeoutMs: number;
   private readonly minIntervalMs: number;
+  private readonly maxPending: number;
   private readonly fetchFn: GeocoderFetch;
   private readonly clock: GeocoderClock;
 
@@ -85,6 +88,7 @@ export class LocationManager implements IObjectManager {
     this.userAgent = options.userAgent ?? DEFAULT_GEOCODER_USER_AGENT;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_GEOCODER_TIMEOUT_MS;
     this.minIntervalMs = options.minIntervalMs ?? DEFAULT_GEOCODER_MIN_INTERVAL_MS;
+    this.maxPending = options.maxPending ?? DEFAULT_GEOCODER_MAX_PENDING;
     this.fetchFn = options.fetchFn ?? defaultFetch;
     this.clock = options.clock ?? SYSTEM_CLOCK;
   }
@@ -100,6 +104,11 @@ export class LocationManager implements IObjectManager {
       return pending;
     }
 
+    if (this.inFlight.size >= this.maxPending) {
+      Logger.warn(LOG_TAG, `Geocoder queue is full (${this.maxPending} pending requests), rejecting lookup for: ${text}`);
+      throw new LocationLookupException('Cannot find location:' + text, text);
+    }
+
     const request = this.enqueueLookup(text).finally(() => {
       this.inFlight.delete(text);
     });
@@ -108,40 +117,82 @@ export class LocationManager implements IObjectManager {
   }
 
   private enqueueLookup(text: string): Promise<GPSMetadata> {
+    const deadlineAt = this.clock.now() + this.timeoutMs;
+    const controller = new AbortController();
+    let timedOut = false;
+
+    const remainingBeforeRun = (): number => deadlineAt - this.clock.now();
+
+    const deadlinePromise = new Promise<never>((_resolve, reject) => {
+      const timer = this.clock.setTimeout(() => {
+        timedOut = true;
+        const err = new Error(`Geocoder request timed out after ${this.timeoutMs}ms`);
+        controller.abort(err);
+        Logger.warn(LOG_TAG, 'Geocoding failed for: ' + text, err);
+        reject(new LocationLookupException('Cannot find location:' + text, text));
+      }, this.timeoutMs);
+
+      controller.signal.addEventListener('abort', () => {
+        this.clock.clearTimeout(timer);
+      }, {once: true});
+    });
+    // Prevent unhandled rejection if the lookup finishes or fails before the deadline timer.
+    deadlinePromise.catch(() => undefined);
+
     const run = async (): Promise<GPSMetadata> => {
+      if (timedOut || remainingBeforeRun() <= 0) {
+        throw new LocationLookupException('Cannot find location:' + text, text);
+      }
+
       if (this.lastRequestAt !== null && this.minIntervalMs > 0) {
         const elapsed = this.clock.now() - this.lastRequestAt;
         const waitMs = this.minIntervalMs - elapsed;
         if (waitMs > 0) {
+          if (waitMs >= remainingBeforeRun()) {
+            throw new LocationLookupException('Cannot find location:' + text, text);
+          }
           await new Promise<void>((resolve) => {
-            this.clock.setTimeout(resolve, waitMs);
+            let done = false;
+            const finish = (): void => {
+              if (!done) {
+                done = true;
+                resolve();
+              }
+            };
+            const waitTimer = this.clock.setTimeout(finish, waitMs);
+            controller.signal.addEventListener('abort', () => {
+              this.clock.clearTimeout(waitTimer);
+              finish();
+            }, {once: true});
           });
+          if (timedOut || remainingBeforeRun() <= 0) {
+            throw new LocationLookupException('Cannot find location:' + text, text);
+          }
         }
       }
+
       this.lastRequestAt = this.clock.now();
-      return this.fetchLocation(text);
+      return this.fetchLocation(text, controller.signal, () => timedOut);
     };
 
-    const resultPromise = this.queueTail.then(run, run);
-    this.queueTail = resultPromise.then(
+    const queuedPromise = this.queueTail.then(run, run);
+    this.queueTail = queuedPromise.then(
       () => undefined,
       () => undefined
     );
-    return resultPromise;
+
+    return Promise.race([queuedPromise, deadlinePromise]).finally(() => {
+      if (!controller.signal.aborted) {
+        controller.abort();
+      }
+    });
   }
 
-  private async fetchLocation(text: string): Promise<GPSMetadata> {
+  private async fetchLocation(text: string, signal: AbortSignal, isTimedOut: () => boolean): Promise<GPSMetadata> {
     const url = new URL(this.endpoint);
     url.searchParams.set('format', 'json');
     url.searchParams.set('limit', '1');
     url.searchParams.set('q', text);
-
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = this.clock.setTimeout(() => {
-      timedOut = true;
-      controller.abort(new Error(`Geocoder request timed out after ${this.timeoutMs}ms`));
-    }, this.timeoutMs);
 
     let entries: unknown;
     try {
@@ -150,19 +201,19 @@ export class LocationManager implements IObjectManager {
           'Accept': 'application/json',
           'User-Agent': this.userAgent,
         },
-        signal: controller.signal,
+        signal,
+        redirect: 'error',
       });
       if (!response.ok) {
         throw new Error(`Geocoder returned HTTP ${response.status}`);
       }
       entries = await response.json();
     } catch (e) {
-      // e.g. no network, timeout, or the service is down: for the user it is the same as a place that is not found (#1309)
-      const reason = timedOut ? new Error(`Geocoder request timed out after ${this.timeoutMs}ms`) : e;
-      Logger.warn(LOG_TAG, 'Geocoding failed for: ' + text, reason);
+      // e.g. no network, timeout, redirect error, or the service is down: same user-facing error (#1309)
+      if (!isTimedOut()) {
+        Logger.warn(LOG_TAG, 'Geocoding failed for: ' + text, e);
+      }
       throw new LocationLookupException('Cannot find location:' + text, text);
-    } finally {
-      this.clock.clearTimeout(timer);
     }
 
     if (!Array.isArray(entries) || entries.length < 1) {

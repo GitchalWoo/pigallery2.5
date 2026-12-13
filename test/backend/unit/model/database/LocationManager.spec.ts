@@ -70,10 +70,25 @@ const jsonResponse = (body: unknown, status = 200): GeocoderResponse => ({
 });
 
 describe('LocationManager', () => {
-  it('uses HTTPS Nominatim endpoint, app User-Agent, encoded query and AbortSignal', async () => {
-    const calls: {url: string; headers: Record<string, string>; signal: AbortSignal}[] = [];
+  let savedGeocoderUrl: string | undefined;
+
+  beforeEach(() => {
+    savedGeocoderUrl = process.env['PIGALLERY_GEOCODER_URL'];
+    delete process.env['PIGALLERY_GEOCODER_URL'];
+  });
+
+  afterEach(() => {
+    if (savedGeocoderUrl === undefined) {
+      delete process.env['PIGALLERY_GEOCODER_URL'];
+    } else {
+      process.env['PIGALLERY_GEOCODER_URL'] = savedGeocoderUrl;
+    }
+  });
+
+  it('uses HTTPS Nominatim endpoint, app User-Agent, redirect: error, encoded query and AbortSignal', async () => {
+    const calls: {url: string; headers: Record<string, string>; signal: AbortSignal; redirect: 'error'}[] = [];
     const fetchFn: GeocoderFetch = async (url, init) => {
-      calls.push({url, headers: init.headers, signal: init.signal});
+      calls.push({url, headers: init.headers, signal: init.signal, redirect: init.redirect});
       return jsonResponse([{lat: '47.4979', lon: '19.0402'}]);
     };
 
@@ -90,13 +105,44 @@ describe('LocationManager', () => {
     expect(parsed.searchParams.get('q')).to.equal('Budapest, Hungary');
     expect(calls[0].headers['User-Agent']).to.equal(DEFAULT_GEOCODER_USER_AGENT);
     expect(calls[0].headers['Accept']).to.equal('application/json');
+    expect(calls[0].redirect).to.equal('error');
     expect(calls[0].signal).to.be.instanceOf(AbortSignal);
-    expect(calls[0].signal.aborted).to.be.false;
   });
 
-  it('rejects non-HTTPS or invalid endpoints', () => {
+  it('honors PIGALLERY_GEOCODER_URL override and rejects non-HTTPS or invalid endpoints', async () => {
+    process.env['PIGALLERY_GEOCODER_URL'] = 'https://geocoder.internal.example/search';
+    const seenUrls: string[] = [];
+    const manager = new LocationManager({
+      minIntervalMs: 0,
+      fetchFn: async (url) => {
+        seenUrls.push(url);
+        return jsonResponse([{lat: '50.0', lon: '14.4'}]);
+      },
+    });
+    const gps = await manager.getGPSData('Prague');
+    expect(gps).to.deep.equal({latitude: 50.0, longitude: 14.4});
+    expect(seenUrls[0]).to.match(/^https:\/\/geocoder\.internal\.example\/search\?/);
+
+    process.env['PIGALLERY_GEOCODER_URL'] = 'http://geocoder.internal.example/search';
+    expect(() => new LocationManager()).to.throw('https:');
     expect(() => new LocationManager({endpoint: 'http://nominatim.openstreetmap.org/search'})).to.throw('https:');
     expect(() => new LocationManager({endpoint: 'not a url'})).to.throw('Invalid geocoder endpoint');
+  });
+
+  it('rejects redirects with LocationLookupException when fetch enforces redirect: error', async () => {
+    const fetchFn: GeocoderFetch = async (_url, init) => {
+      expect(init.redirect).to.equal('error');
+      throw new TypeError('fetch failed: unexpected redirect');
+    };
+
+    const manager = new LocationManager({fetchFn, minIntervalMs: 0});
+    let err: unknown;
+    try {
+      await manager.getGPSData('Redirected Place');
+    } catch (e) {
+      err = e;
+    }
+    expect(err).to.be.instanceOf(LocationLookupException);
   });
 
   it('deduplicates concurrent identical uncached queries and caches the result', async () => {
@@ -220,6 +266,75 @@ describe('LocationManager', () => {
     const next = await manager.getGPSData('Tokyo');
     expect(next).to.deep.equal({latitude: 35.6762, longitude: 139.6503});
     expect(callCount).to.equal(2);
+  });
+
+  it('includes queue waiting time in the overall deadline', async () => {
+    const clock = new VirtualClock();
+    const fetched: string[] = [];
+    let resolveFirst!: (res: GeocoderResponse) => void;
+
+    const fetchFn: GeocoderFetch = (url) => {
+      const q = new URL(url).searchParams.get('q') ?? '';
+      fetched.push(q);
+      if (q === 'First') {
+        return new Promise<GeocoderResponse>((resolve) => {
+          resolveFirst = resolve;
+        });
+      }
+      return Promise.resolve(jsonResponse([{lat: '1', lon: '2'}]));
+    };
+
+    const manager = new LocationManager({fetchFn, clock, timeoutMs: 800, minIntervalMs: 1_000});
+    const first = manager.getGPSData('First');
+    const second = manager.getGPSData('Second');
+
+    await clock.advanceBy(0);
+    await clock.advanceBy(600);
+    resolveFirst(jsonResponse([{lat: '10', lon: '20'}]));
+    expect(await first).to.deep.equal({latitude: 10, longitude: 20});
+
+    // Second would have to wait 400ms more for minIntervalMs (reaching t=1000), exceeding its 800ms deadline
+    let err: unknown;
+    try {
+      await second;
+    } catch (e) {
+      err = e;
+    }
+    expect(err).to.be.instanceOf(LocationLookupException);
+    expect(fetched).to.deep.equal(['First']);
+  });
+
+  it('bounds pending distinct requests while still deduplicating identical queries', async () => {
+    const clock = new VirtualClock();
+    const resolvers = new Map<string, (res: GeocoderResponse) => void>();
+
+    const fetchFn: GeocoderFetch = (url) => {
+      const q = new URL(url).searchParams.get('q') ?? '';
+      return new Promise<GeocoderResponse>((resolve) => {
+        resolvers.set(q, resolve);
+      });
+    };
+
+    const manager = new LocationManager({fetchFn, clock, maxPending: 2, minIntervalMs: 0, timeoutMs: 10_000});
+    const p1 = manager.getGPSData('One');
+    const p2 = manager.getGPSData('Two');
+    // Duplicate of an already-pending query does not consume an extra slot
+    const p1Dup = manager.getGPSData('One');
+
+    let overflowErr: unknown;
+    try {
+      await manager.getGPSData('Three');
+    } catch (e) {
+      overflowErr = e;
+    }
+    expect(overflowErr).to.be.instanceOf(LocationLookupException);
+
+    await clock.advanceBy(0);
+    resolvers.get('One')!(jsonResponse([{lat: '1', lon: '1'}]));
+    await Promise.all([p1, p1Dup]);
+    await clock.advanceBy(0);
+    resolvers.get('Two')!(jsonResponse([{lat: '2', lon: '2'}]));
+    expect(await p2).to.deep.equal({latitude: 2, longitude: 2});
   });
 
   it('rejects non-2xx responses and malformed or out-of-range coordinates', async () => {

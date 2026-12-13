@@ -31,6 +31,16 @@ Sharing stays disabled in optional-login mode. On a server where sharing is enab
 request with an invalid, expired or password-protected share key that lacks a valid
 session receives HTTP 401. The visitor role applies to ordinary gallery requests.
 
+## Distance search geocoder (`PIGALLERY_GEOCODER_URL`)
+
+Distance searches by place name query a Nominatim-compatible HTTPS endpoint:
+
+- **Default:** `https://nominatim.openstreetmap.org/search`
+- **Override:** set the `PIGALLERY_GEOCODER_URL` environment variable to another `https://` endpoint URL (non-HTTPS URLs are rejected and HTTP redirects are disabled).
+- **Request format:** `GET <endpoint>?format=json&limit=1&q=<place>` with `Accept: application/json` and an application `User-Agent`.
+- **Expected response:** HTTP 2xx with a JSON array whose first object provides finite `lat` (`-90..90`) and `lon` (`-180..180`) values (strings or numbers).
+- **Limits:** 10 s overall deadline (including queue wait), at most 1 outgoing request per second across users (Nominatim usage policy), in-flight deduplication, a 100-entry LRU cache, and a 20-request pending queue cap.
+
 ## Configuration reference
 
 `npm start -- --help` prints the following:

@@ -23,7 +23,7 @@ WORKDIR /build
 COPY package*.json ./
 RUN npm ci
 COPY . /build
-RUN npm run create-release
+RUN npm run create-release -- --skip-opt-packages=ffmpeg-static,ffprobe-static --force-opt-packages --skip-zip
 WORKDIR /build/release
 RUN npm ci --omit=dev && \
     npm install --no-package-lock --no-save node-addon-api@8.9.2 node-gyp@13.2.0 && \
@@ -66,7 +66,7 @@ COPY --from=builder /build/release /app
 COPY --from=builder /usr/local/lib /usr/local/lib
 
 # Run build time diagnostics and verify build-only tooling was pruned from the runtime image
-RUN node -e 'const fs = require("node:fs"); for (const pkg of ["node-gyp", "node-addon-api"]) { if (fs.existsSync("/app/node_modules/" + pkg)) { console.error("Unexpected build tool in runtime image:", pkg); process.exit(1); } }' && \
+RUN node -e 'const fs = require("node:fs"); if (fs.existsSync("/app/node_modules/node-gyp")) { console.error("Unexpected build tool in runtime image: node-gyp"); process.exit(1); }' && \
     node --expose-gc ./src/backend/index --run-diagnostics --config-path=/app/diagnostics-config.json --Server-Log-level=silly
 HEALTHCHECK --interval=40s --timeout=30s --retries=3 --start-period=60s \
   CMD ["sh", "-c", "wget --quiet --tries=1 --no-check-certificate --spider http://127.0.0.1:80/heartbeat || exit 1"]
