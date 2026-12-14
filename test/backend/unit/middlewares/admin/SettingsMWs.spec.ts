@@ -182,17 +182,63 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
     });
 
-    it('should not save over a config.json that is malformed JSON', async () => {
-      const malformed = '{"Map": {';
+    it('should not save over a config.json with an out-of-range numeric value', async () => {
+      const broken = JSON.stringify({Server: {port: 65536}, Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, broken);
+
+      const err = await saveMap(33);
+
+      expect(err).to.be.instanceOf(ErrorDTO);
+      expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+      expect(err!.message).to.contain('out of the allowed range').and.to.contain('by hand');
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
+      expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
+    });
+
+    it('should not save over a config.json that is malformed JSON and should not leak secrets or paths', async () => {
+      const malformed = '{"Server": {"sessionSecret": ["super-secret-token-123"]}, "Map": {';
       fs.writeFileSync(configPath, malformed);
 
       const err = await saveMap(33);
 
       expect(err).to.be.instanceOf(ErrorDTO);
       expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
-      expect(err!.message).to.contain('by hand');
+      expect(err!.message).to.contain('invalid JSON syntax').and.to.contain('by hand');
+      expect(err!.message).to.not.contain('super-secret-token-123');
+      expect(err!.message).to.not.contain(path.dirname(configPath));
       expect(fs.readFileSync(configPath, 'utf8')).to.equal(malformed);
       expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
+    });
+
+    it('should not overwrite malformed JSON before validation when --config-rewrite-cli=true is set', async () => {
+      const malformed = '{"Map": {';
+      fs.writeFileSync(configPath, malformed);
+      const savedArgv = [...process.argv];
+      process.argv.push('--config-rewrite-cli=true', '--Server-port=4321');
+      try {
+        const err = await saveMap(33);
+
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+        expect(fs.readFileSync(configPath, 'utf8')).to.equal(malformed);
+      } finally {
+        process.argv.splice(0, process.argv.length, ...savedArgv);
+      }
+    });
+
+    it('should sanitize filesystem errors without exposing configPath', async () => {
+      fs.rmSync(configPath, {force: true});
+      fs.mkdirSync(configPath);
+      try {
+        const err = await saveMap(33);
+
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+        expect(err!.message).to.contain('file could not be read').and.to.contain('by hand');
+        expect(err!.message).to.not.contain(path.dirname(configPath));
+      } finally {
+        fs.rmSync(configPath, {recursive: true, force: true});
+      }
     });
 
     it('should save settings on a first start without an existing config.json', async () => {
@@ -203,6 +249,21 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       expect(err).to.be.undefined;
       expect(JSON.parse(fs.readFileSync(configPath, 'utf8')).Map.maxPreviewMarkers).to.equal(33);
       expect(Config.Map.maxPreviewMarkers).to.equal(33);
+    });
+
+    it('should allow explicit saves when --config-save-if-not-exist=false and no config.json exists', async () => {
+      fs.rmSync(configPath, {force: true});
+      const savedArgv = [...process.argv];
+      process.argv.push('--config-save-if-not-exist=false');
+      try {
+        const err = await saveMap(33);
+
+        expect(err).to.be.undefined;
+        expect(JSON.parse(fs.readFileSync(configPath, 'utf8')).Map.maxPreviewMarkers).to.equal(33);
+        expect(Config.Map.maxPreviewMarkers).to.equal(33);
+      } finally {
+        process.argv.splice(0, process.argv.length, ...savedArgv);
+      }
     });
 
     it('should save settings normally and preserve unrelated sections in a valid config.json', async () => {
