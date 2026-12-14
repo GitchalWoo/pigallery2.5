@@ -10,6 +10,13 @@ import * as fs from 'node:fs';
 
 const LOG_TAG = '[ExtensionConfigWrapper]';
 
+class InternalConfigLoaderError extends Error {
+  constructor(missingMethod: string) {
+    super(`Unsupported typeconfig internals: missing ${missingMethod}()`);
+    this.name = 'InternalConfigLoaderError';
+  }
+}
+
 /**
  * Wraps to the original config and makes sure all extension-related configs are loaded
  */
@@ -74,6 +81,19 @@ export class ExtensionConfigWrapper {
     // Consume the exact validated file contents once on `pc` so every validation error
     // (including range Errors and ConstraintErrors, which typeconfig 2.5.0's load() swallows)
     // propagates, and no second filesystem read or incidental save can occur.
+    const requiredMethods = [
+      '__loadDefaultsFromFileContent',
+      '__loadCLIENVDefaults',
+      '__loadConfigFromFileContent',
+      '__processRewritableInputs',
+      '__finishLoading',
+    ] as const;
+    const rawLoader = pc as unknown as Record<string, unknown>;
+    for (const method of requiredMethods) {
+      if (typeof rawLoader[method] !== 'function') {
+        throw new InternalConfigLoaderError(method);
+      }
+    }
     const loader = pc as unknown as {
       __loadDefaultsFromFileContent(content: string): void;
       __loadCLIENVDefaults(): void;
@@ -94,14 +114,11 @@ export class ExtensionConfigWrapper {
   }
 
   /**
-   * Creates an in-memory copy of an already loaded config with extension templates attached,
-   * without reading from disk again.
+   * Creates an exact in-memory copy of an already loaded config (preserving volatile values,
+   * CLI/ENV read-only flags, and extension templates) without reading from disk again.
    */
   static clone(source: PrivateConfigClass & IConfigClass): PrivateConfigClass & IConfigClass {
-    const copy = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
-    ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(copy);
-    (copy as unknown as {__loadJSONObject(json: unknown): void}).__loadJSONObject(source.toJSON());
-    return copy;
+    return (source as unknown as {clone(): PrivateConfigClass & IConfigClass}).clone();
   }
 
   /**
@@ -133,12 +150,18 @@ export class ExtensionConfigWrapper {
 
       // TODO make sure that all extensions are present even after loading them from file
     } catch (e) {
+      if (e instanceof InternalConfigLoaderError) {
+        console.error(LOG_TAG, e.message);
+        throw e;
+      }
       if (throwOnError) {
         const reason = ExtensionConfigWrapper.sanitizeReadError(e);
-        const errCode = e && typeof e === 'object' && 'code' in e && typeof (e as NodeJS.ErrnoException).code === 'string'
-          ? ` (${(e as NodeJS.ErrnoException).code})`
-          : '';
-        console.error(LOG_TAG, `Can't read the config file ${configPath}: ${reason}${errCode}`);
+        if (e instanceof SyntaxError) {
+          const pos = /(at position \d+(?: \(line \d+ column \d+\))?)/.exec(e.message)?.[1];
+          console.error(LOG_TAG, `Can't read the config file ${configPath}: invalid JSON syntax${pos ? ' ' + pos : ''}`);
+        } else {
+          console.error(LOG_TAG, `Can't read the config file ${configPath}:`, e);
+        }
         throw new Error(`Can't read the config file (${reason}). ` +
           'Nothing was saved, so none of its settings is lost. Fix the file by hand, then restart the app.', {cause: e});
       }
