@@ -38,8 +38,13 @@ export class ExtensionConfigWrapper {
     return 'invalid configuration value';
   }
 
-  private static async validateConfigFile(configPath: string): Promise<void> {
+  private static async loadStrictlyFromFile(
+    pc: PrivateConfigClass & IConfigClass,
+    opts: ConfigClassOptions<ServerConfig>
+  ): Promise<void> {
+    const configPath = opts.configPath ?? '';
     if (!configPath) {
+      await pc.load({preventSaving: true});
       return;
     }
     let raw: string;
@@ -47,7 +52,9 @@ export class ExtensionConfigWrapper {
       raw = await fs.promises.readFile(configPath, 'utf8');
     } catch (e) {
       if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') {
-        return; // Genuinely missing config file (e.g. first start with --config-save-if-not-exist=false)
+        // Genuinely missing config file (e.g. first start with --config-save-if-not-exist=false)
+        await pc.load({preventSaving: true});
+        return;
       }
       throw e;
     }
@@ -55,37 +62,49 @@ export class ExtensionConfigWrapper {
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       throw new SyntaxError('Configuration root must be a JSON object');
     }
-    // Validate directly on a fresh instance so every validation error (including range Errors
-    // and ConstraintErrors, which typeconfig 2.5.0's load() swallows) propagates.
-    const probe = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
-    ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(probe);
-    const loader = probe as unknown as {
+    // Consume the exact validated file contents once on `pc` so every validation error
+    // (including range Errors and ConstraintErrors, which typeconfig 2.5.0's load() swallows)
+    // propagates, and no second filesystem read or incidental save can occur.
+    const loader = pc as unknown as {
       __loadDefaultsFromFileContent(content: string): void;
+      __loadCLIENVDefaults(): void;
       __loadConfigFromFileContent(content: string): void;
+      __processRewritableInputs(): {shouldSave: boolean; cliParsed: boolean; envParsed: boolean};
+      __finishLoading(parsedInputs: {shouldSave: boolean; cliParsed: boolean; envParsed: boolean}): void;
     };
     loader.__loadDefaultsFromFileContent(raw);
+    loader.__loadCLIENVDefaults();
     loader.__loadConfigFromFileContent(raw);
+    const parsedInputs = loader.__processRewritableInputs();
+    loader.__finishLoading(parsedInputs);
+    if (opts.onLoaded) {
+      await opts.onLoaded(pc);
+    } else if (opts.onLoadedSync) {
+      opts.onLoadedSync(pc);
+    }
   }
 
   /**
    * The saved config, with the env and CLI settings on top.
+   * Never writes back to disk, so reading settings cannot overwrite a broken config.json.
    * @param throwOnError - throw if the file can't be fully read. Otherwise the rest of it is at its defaults, so saving it would lose settings.
    */
   static async original(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
     const pc = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
     ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(pc);
-    const configPath = (pc.__options as ConfigClassOptions<ServerConfig>).configPath ?? '';
+    const opts = pc.__options as ConfigClassOptions<ServerConfig>;
+    const configPath = opts.configPath ?? '';
     try {
       if (throwOnError) {
-        await ExtensionConfigWrapper.validateConfigFile(configPath);
-        await pc.load({preventSaving: true});
-      } else {
+        await ExtensionConfigWrapper.loadStrictlyFromFile(pc, opts);
+      } else if (configPath && !fs.existsSync(configPath)) {
         // make sure the config file exists by the time we load it.
         // TODO: remove this once typeconfig is fixed and can properly load defaults in arrays
-        if (!fs.existsSync(configPath)) {
-          await pc.load();
-        }
-        await pc.load(); // loading the basic configs, but we do not know the extension config hierarchy yet
+        await pc.load();
+        await pc.load({preventSaving: true});
+      } else {
+        // Never write back over an existing config.json during a permissive read (e.g. GET /settings with --config-rewrite-cli=true).
+        await pc.load({preventSaving: true});
       }
 
       // TODO make sure that all extensions are present even after loading them from file

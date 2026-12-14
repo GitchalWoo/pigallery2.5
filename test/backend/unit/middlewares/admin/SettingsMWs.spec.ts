@@ -5,7 +5,9 @@ import {type Request} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../../../src/common/entities/Error';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {SettingsMWs} from '../../../../../src/backend/middlewares/admin/SettingsMWs';
-import {ServerUserConfig} from '../../../../../src/common/config/private/PrivateConfig';
+import {RenderingMWs} from '../../../../../src/backend/middlewares/RenderingMWs';
+import {ServerConfig, ServerUserConfig} from '../../../../../src/common/config/private/PrivateConfig';
+import {ConfigClassOptions} from 'typeconfig/src/decorators/class/IConfigClass';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
@@ -153,6 +155,7 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
     beforeEach(async () => {
       originalMaxPreviewMarkers = Config.Map.maxPreviewMarkers;
       configPath = (ConfigClassBuilder.attachPrivateInterface(await ExtensionConfigWrapper.original()).__options as { configPath: string }).configPath;
+      fs.mkdirSync(path.dirname(configPath), {recursive: true});
       savedFile = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null;
     });
 
@@ -162,7 +165,8 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       } else {
         fs.writeFileSync(configPath, savedFile);
       }
-      Config.loadSync();
+      Config.resetToDefaults();
+      Config.loadSync({preventSaving: true});
       Config.Map.maxPreviewMarkers = originalMaxPreviewMarkers;
       SupportedFormats.init();
     });
@@ -213,8 +217,11 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
     it('should not overwrite malformed JSON before validation when --config-rewrite-cli=true is set', async () => {
       const malformed = '{"Map": {';
       fs.writeFileSync(configPath, malformed);
+      const configOptions = ConfigClassBuilder.attachPrivateInterface(Config).__options as ConfigClassOptions<ServerConfig>;
+      const savedRewriteCli = configOptions.rewriteCLIConfig;
       const savedArgv = [...process.argv];
-      process.argv.push('--config-rewrite-cli=true', '--Server-port=4321');
+      configOptions.rewriteCLIConfig = true;
+      process.argv.push('--Server-port=4321');
       try {
         const err = await saveMap(33);
 
@@ -222,7 +229,57 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
         expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
         expect(fs.readFileSync(configPath, 'utf8')).to.equal(malformed);
       } finally {
+        configOptions.rewriteCLIConfig = savedRewriteCli;
         process.argv.splice(0, process.argv.length, ...savedArgv);
+      }
+    });
+
+    it('should not overwrite malformed JSON when opening Admin settings (GET) with --config-rewrite-cli=true', async () => {
+      const malformed = '{"Map": {';
+      fs.writeFileSync(configPath, malformed);
+      const configOptions = ConfigClassBuilder.attachPrivateInterface(Config).__options as ConfigClassOptions<ServerConfig>;
+      const savedRewriteCli = configOptions.rewriteCLIConfig;
+      const savedArgv = [...process.argv];
+      configOptions.rewriteCLIConfig = true;
+      process.argv.push('--Server-port=4321');
+      try {
+        const headers: Record<string, string> = {};
+        let rendered: unknown = null;
+        const res: any = {
+          setHeader: (k: string, v: string) => {headers[k] = v;},
+          json: (body: unknown) => {rendered = body;},
+        };
+        await RenderingMWs.renderConfig({} as Request, res);
+
+        expect(rendered).to.not.be.null;
+        expect(fs.readFileSync(configPath, 'utf8')).to.equal(malformed);
+      } finally {
+        configOptions.rewriteCLIConfig = savedRewriteCli;
+        process.argv.splice(0, process.argv.length, ...savedArgv);
+      }
+    });
+
+    it('should read config.json only once during strict loading so a transient second read cannot lose settings', async () => {
+      const valid = JSON.stringify({Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, valid);
+      const origReadFile = fs.promises.readFile;
+      let reads = 0;
+      (fs.promises as any).readFile = async (...args: Parameters<typeof origReadFile>) => {
+        if (typeof args[0] === 'string' && path.resolve(args[0]) === path.resolve(configPath)) {
+          reads++;
+          if (reads > 1) {
+            const err = Object.assign(new Error('transient read error'), {code: 'EIO'});
+            throw err;
+          }
+        }
+        return origReadFile.apply(fs.promises, args);
+      };
+      try {
+        const cfg = await ExtensionConfigWrapper.original(false, true);
+        expect(reads).to.equal(1);
+        expect(cfg.Jobs.maxSavedProgress).to.equal(77);
+      } finally {
+        fs.promises.readFile = origReadFile;
       }
     });
 
@@ -253,8 +310,9 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
 
     it('should allow explicit saves when --config-save-if-not-exist=false and no config.json exists', async () => {
       fs.rmSync(configPath, {force: true});
-      const savedArgv = [...process.argv];
-      process.argv.push('--config-save-if-not-exist=false');
+      const configOptions = ConfigClassBuilder.attachPrivateInterface(Config).__options as ConfigClassOptions<ServerConfig>;
+      const savedSaveIfNotExist = configOptions.saveIfNotExist;
+      configOptions.saveIfNotExist = false;
       try {
         const err = await saveMap(33);
 
@@ -262,7 +320,7 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
         expect(JSON.parse(fs.readFileSync(configPath, 'utf8')).Map.maxPreviewMarkers).to.equal(33);
         expect(Config.Map.maxPreviewMarkers).to.equal(33);
       } finally {
-        process.argv.splice(0, process.argv.length, ...savedArgv);
+        configOptions.saveIfNotExist = savedSaveIfNotExist;
       }
     });
 
