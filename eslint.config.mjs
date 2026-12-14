@@ -45,6 +45,39 @@ const bearerAuthSelectors = [
   },
 ];
 
+const configSafetySelectors = [
+  {
+    selector: 'CallExpression[callee.object.name="ExtensionConfigWrapper"][callee.property.name="originalSync"]',
+    message: 'ExtensionConfigWrapper.originalSync() is for startup Config initialization only; use original(), withStrictConfig(), or withStrictPair().',
+  },
+  {
+    selector: 'CallExpression[callee.object.name="Config"][callee.property.name=/^(save|saveSync|load|loadSync)$/]',
+    message: 'Do not load or save global Config directly; use ExtensionConfigWrapper.withStrictPair() / withStrictConfig() so config.json is validated and serialized.',
+  },
+  {
+    selector: 'CallExpression[callee.object.name=/^(Config|original|transformer)$/][callee.property.name="clone"]',
+    message: 'Do not call typeconfig .clone() on PrivateConfigClass (it overflows on typed extension configs); use ExtensionConfigWrapper.withStrictPair().',
+  },
+];
+
+const extensionConfigWrapperSelectors = [
+  {
+    selector: 'NewExpression[callee.name="Error"][arguments.length>1]',
+    message: 'Do not attach raw error causes in ExtensionConfigWrapper; Node util.inspect logs [cause] and can expose config secrets or paths.',
+  },
+];
+
+const outboundFetchSelectors = [
+  {
+    selector: 'CallExpression[callee.name="fetch"][arguments.length<2]',
+    message: 'Outbound fetch() calls must pass an options object with an AbortSignal (signal) for timeouts.',
+  },
+  {
+    selector: 'CallExpression[callee.name="fetch"][arguments.length>=2] > ObjectExpression.arguments:nth-child(2):not(:has(Property[key.name="signal"]))',
+    message: 'Outbound fetch() options must include a `signal` property for request/idle timeouts.',
+  },
+];
+
 export default tseslint.config(
   {
     // a check may be switched off only with a reason, for one rule, and only while it still reports something
@@ -214,23 +247,34 @@ export default tseslint.config(
       }],
     },
   },
+  {
+    files: ["src/backend/**/*.ts", "src/common/**/*.ts"],
+    ignores: [
+      "**/*.spec.ts",
+      "src/backend/model/fileaccess/ExifrReader.ts",
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        paths: [
+          ...nodeBuiltinImports,
+          {name: 'exifr', message: 'Use ExifrReader instead of importing exifr directly (guarantees FileHandle cleanup and Node 26 stat compatibility).'},
+        ],
+      }],
+    },
+  },
   // Flat config replaces (does not merge) `no-restricted-syntax` in later matching blocks.
-  // Any future backend `no-restricted-syntax` block must spread `...sqlLowerSelectors` and
-  // `...bearerAuthSelectors` (except `BearerAuth.ts` itself) so those checks are not dropped.
+  // Keep backend `no-restricted-syntax` blocks mutually exclusive via `ignores` and spread every
+  // shared selector array so no check is silently dropped.
   {
     files: ["src/backend/middlewares/user/BearerAuth.ts"],
     rules: {
-      'no-restricted-syntax': ['error', ...sqlLowerSelectors],
+      'no-restricted-syntax': ['error', ...sqlLowerSelectors, ...configSafetySelectors, ...outboundFetchSelectors],
     },
   },
   {
-    files: ["src/backend/**/*.ts"],
-    ignores: [
-      "**/*.spec.ts",
-      "src/backend/middlewares/user/BearerAuth.ts",
-    ],
+    files: ["src/backend/model/extension/ExtensionConfigWrapper.ts"],
     rules: {
-      'no-restricted-syntax': ['error', ...sqlLowerSelectors, ...bearerAuthSelectors],
+      'no-restricted-syntax': ['error', ...sqlLowerSelectors, ...bearerAuthSelectors, ...outboundFetchSelectors, ...extensionConfigWrapperSelectors],
     },
   },
   {
@@ -240,6 +284,8 @@ export default tseslint.config(
         'error',
         ...sqlLowerSelectors,
         ...bearerAuthSelectors,
+        ...configSafetySelectors,
+        ...outboundFetchSelectors,
         {
           selector: 'Literal[value=/^\\/(pgapi|api|user|token|auth)\\b/i]',
           message: 'Do not hardcode endpoint paths in CSRFProtection.ts; enforce auth/CSRF boundaries in routers and middlewares.',
@@ -249,6 +295,18 @@ export default tseslint.config(
           message: 'Do not match endpoint paths in CSRFProtection.ts; enforce auth/CSRF boundaries in routers and middlewares.',
         },
       ],
+    },
+  },
+  {
+    files: ["src/backend/**/*.ts"],
+    ignores: [
+      "**/*.spec.ts",
+      "src/backend/middlewares/user/BearerAuth.ts",
+      "src/backend/model/extension/ExtensionConfigWrapper.ts",
+      "src/backend/middlewares/CSRFProtection.ts",
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', ...sqlLowerSelectors, ...bearerAuthSelectors, ...configSafetySelectors, ...outboundFetchSelectors],
     },
   },
   {

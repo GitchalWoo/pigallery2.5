@@ -40,10 +40,9 @@ export class SettingsMWs {
       if (!Number.isInteger(ownRole)) {
         throw new Error('A valid user role is required to update settings.');
       }
-      await ExtensionConfigWrapper.withConfigLock(async () => {
-        // Validate and load the saved config strictly once before any transformation or save,
-        // and prevent incidental writes during settings preparation (e.g. --config-rewrite-cli).
-        const [original, transformer] = await ExtensionConfigWrapper.originalPair();
+      // Validate and load the saved config strictly once inside the config lock before any
+      // transformation or save, preventing concurrent overwrites and incidental writes.
+      await ExtensionConfigWrapper.withStrictPair(async (original, transformer) => {
         // the settings path is one of the top level configs, sent by the settings page
         (transformer as unknown as Record<string, unknown>)[settingsPath] = initialSettings;
         const settings: unknown = ConfigClassBuilder.attachPrivateInterface((transformer as unknown as Record<string, object>)[settingsPath]).toJSON({

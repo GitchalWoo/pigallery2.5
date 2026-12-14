@@ -22,6 +22,18 @@ export function runTool(binary, args) {
   return run(process.execPath, [path.join(root, 'node_modules', binary), ...args]);
 }
 
+export function npmInvocation(args, env = process.env, platform = process.platform, execPath = process.execPath) {
+  if (env.npm_execpath && path.extname(env.npm_execpath).toLowerCase() === '.js') {
+    return {command: execPath, args: [env.npm_execpath, ...args], options: {shell: false}};
+  }
+  return {command: 'npm', args, options: {shell: platform === 'win32'}};
+}
+
+export function runNpm(args, options = {}) {
+  const spec = npmInvocation(args);
+  return run(spec.command, spec.args, {...spec.options, ...options});
+}
+
 function rewriteBundleImports(content, names) {
   const source = ts.createSourceFile('bundle.js', content, ts.ScriptTarget.Latest);
   const edits = [];

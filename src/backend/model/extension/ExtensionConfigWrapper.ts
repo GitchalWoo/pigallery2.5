@@ -19,8 +19,8 @@ class InternalConfigLoaderError extends Error {
 }
 
 class CliEnvConfigError extends Error {
-  constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : String(cause), {cause});
+  constructor(readonly inner: unknown) {
+    super(inner instanceof Error ? inner.message : String(inner));
     this.name = 'CliEnvConfigError';
   }
 }
@@ -38,7 +38,7 @@ export class ExtensionConfigWrapper {
    * Serializes read-modify-save operations on config.json so concurrent settings saves,
    * extension deletions, and settings reads cannot overwrite each other or observe half-written files.
    */
-  static async withConfigLock<T>(fn: () => Promise<T>): Promise<T> {
+  private static async withConfigLock<T>(fn: () => Promise<T>): Promise<T> {
     const previous = ExtensionConfigWrapper.saveQueue;
     let release!: () => void;
     ExtensionConfigWrapper.saveQueue = new Promise<void>((resolve) => {
@@ -209,7 +209,7 @@ export class ExtensionConfigWrapper {
       throw e;
     }
     if (e instanceof CliEnvConfigError) {
-      const inner = e.cause ?? e;
+      const inner = e.inner;
       const reason = ExtensionConfigWrapper.sanitizeReadError(inner);
       console.error(LOG_TAG, `Can't apply CLI/ENV config: ${ExtensionConfigWrapper.sanitizeLogError(inner)}`);
       throw new Error(`Can't apply command-line or environment configuration (${reason}). ` +
@@ -225,7 +225,7 @@ export class ExtensionConfigWrapper {
    * Reads config.json once strictly and builds two independent instances with extension
    * templates attached (e.g. `original` and `transformer` for settings saves).
    */
-  static async originalPair(): Promise<[PrivateConfigClass & IConfigClass, PrivateConfigClass & IConfigClass]> {
+  private static async loadOriginalPair(): Promise<[PrivateConfigClass & IConfigClass, PrivateConfigClass & IConfigClass]> {
     const first = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
     const second = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
     ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(first);
@@ -244,12 +244,7 @@ export class ExtensionConfigWrapper {
     }
   }
 
-  /**
-   * The saved config, with the env and CLI settings on top.
-   * Never writes back to disk over an existing config.json, so reading settings cannot overwrite a broken file.
-   * @param throwOnError - throw if the file can't be fully read. Otherwise the rest of it is at its defaults, so saving it would lose settings.
-   */
-  static async original(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
+  private static async loadOriginal(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
     const pc = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
     ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(pc);
     const opts = pc.__options as ConfigClassOptions<ServerConfig>;
@@ -285,6 +280,41 @@ export class ExtensionConfigWrapper {
       }
     }
     return pc;
+  }
+
+  /**
+   * Serializes a strict single-read config transaction with two independent hydrated instances
+   * (`original` and `transformer`), preventing concurrent overwrites and partial-read data loss.
+   */
+  static withStrictPair<T>(
+    fn: (original: PrivateConfigClass & IConfigClass, transformer: PrivateConfigClass & IConfigClass) => Promise<T>
+  ): Promise<T> {
+    return ExtensionConfigWrapper.withConfigLock(async () => {
+      const [original, transformer] = await ExtensionConfigWrapper.loadOriginalPair();
+      return await fn(original, transformer);
+    });
+  }
+
+  /**
+   * Serializes a strict single-read config transaction with one hydrated instance
+   * (e.g. removing an extension from config.json).
+   */
+  static withStrictConfig<T>(
+    fn: (original: PrivateConfigClass & IConfigClass) => Promise<T>
+  ): Promise<T> {
+    return ExtensionConfigWrapper.withConfigLock(async () => {
+      const original = await ExtensionConfigWrapper.loadOriginal(false, true);
+      return await fn(original);
+    });
+  }
+
+  /**
+   * The saved config, with the env and CLI settings on top.
+   * Serialized with config writes and never writes back to disk over an existing config.json.
+   * @param throwOnError - throw if the file can't be fully read. Otherwise the rest of it is at its defaults, so saving it would lose settings.
+   */
+  static original(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
+    return ExtensionConfigWrapper.withConfigLock(() => ExtensionConfigWrapper.loadOriginal(showDetailedError, throwOnError));
   }
 
 

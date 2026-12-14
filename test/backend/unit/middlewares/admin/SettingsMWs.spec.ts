@@ -8,7 +8,10 @@ import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {SettingsMWs} from '../../../../../src/backend/middlewares/admin/SettingsMWs';
 import {RenderingMWs} from '../../../../../src/backend/middlewares/RenderingMWs';
 import {ServerConfig, ServerUserConfig} from '../../../../../src/common/config/private/PrivateConfig';
+import {PrivateConfigClass} from '../../../../../src/common/config/private/PrivateConfigClass';
+import {SortByTypes} from '../../../../../src/common/entities/SortingMethods';
 import {ConfigClassOptions} from 'typeconfig/src/decorators/class/IConfigClass';
+import {ConfigLoader} from 'typeconfig/src/ConfigLoader';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
@@ -658,6 +661,146 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
         expect(err!.message, tc.content).to.contain(tc.expectedReason).and.to.contain('Fix the file by hand');
         expect(err!.message, tc.content).to.not.contain('command-line or environment configuration');
         expect(fs.readFileSync(configPath, 'utf8')).to.equal(tc.content);
+      }
+    });
+
+    it('should satisfy the typeconfig internal contract required for single-read strict loading', () => {
+      const pc = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass()) as unknown as Record<string, unknown>;
+      for (const method of [
+        '__loadDefaultsFromFileContent',
+        '__loadCLIENVDefaults',
+        '__loadConfigFromFileContent',
+        '__processRewritableInputs',
+        '__processOptions',
+        '__getENVAliases',
+      ]) {
+        expect(pc[method], `PrivateConfigClass.${method}`).to.be.a('function');
+      }
+      const rootConfig = pc['__rootConfig'] as Record<string, unknown> | undefined;
+      expect(rootConfig?.['__inheritDefaultsFromParent'], '__rootConfig.__inheritDefaultsFromParent').to.be.a('function');
+      expect(ConfigLoader.getCLIArgsAsObject, 'ConfigLoader.getCLIArgsAsObject').to.be.a('function');
+      expect(ConfigLoader.getENVArgsAsObject, 'ConfigLoader.getENVArgsAsObject').to.be.a('function');
+    });
+
+    it('should never expose canary secret values across every typeconfig validation error class', async () => {
+      enum CanaryEnum { Alpha = 1, Beta = 2 }
+
+      @SubConfigClass({softReadonly: true})
+      class AllTypesExtConfig {
+        @ConfigProperty({type: 'boolean'})
+        flag = true;
+
+        @ConfigProperty({type: 'array', arrayType: String})
+        items: string[] = [];
+
+        @ConfigProperty({type: 'integer'})
+        intVal = 1;
+
+        @ConfigProperty({type: 'unsignedInt', min: 10, max: 20})
+        rangedVal = 15;
+
+        @ConfigProperty({type: 'ratio'})
+        ratioVal = 0.5;
+
+        @ConfigProperty({type: 'positiveFloat'})
+        posFloat = 1.5;
+
+        @ConfigProperty({type: CanaryEnum})
+        mode: CanaryEnum = CanaryEnum.Alpha;
+
+        @ConfigProperty({type: Date})
+        when: Date = new Date('2026-01-01T00:00:00Z');
+      }
+
+      const extDir = path.join(TestHelper.TMP_DIR, 'ext-canary-types-test');
+      const extFolder = path.join(extDir, 'canary-ext');
+      const prevExtFolder = ProjectPath.ExtensionFolder;
+      fs.mkdirSync(extFolder, {recursive: true});
+      fs.writeFileSync(path.join(extFolder, 'server.js'), 'exports.init = () => {};\n');
+      (global as Record<string, unknown>)['__testCanaryExtConfig'] = AllTypesExtConfig;
+      fs.writeFileSync(
+        path.join(extFolder, 'config.js'),
+        'exports.initConfig = (ext) => { ext.setConfigTemplate(global.__testCanaryExtConfig); };\n'
+      );
+      ProjectPath.ExtensionFolder = extDir;
+      try {
+        const CANARY = 'CANARY_SECRET_9f8e7d';
+        const extPayload = (configs: Record<string, unknown>) =>
+          JSON.stringify({Extensions: {extensions: {'canary-ext': {configs}}}, Jobs: {maxSavedProgress: 77}});
+
+        const cases: {name: string; content: string; secret: string}[] = [
+          {name: 'boolean', content: extPayload({flag: CANARY}), secret: CANARY},
+          {name: 'array', content: extPayload({items: CANARY}), secret: CANARY},
+          {name: 'integer', content: extPayload({intVal: CANARY}), secret: CANARY},
+          {name: 'range max', content: extPayload({rangedVal: 987654}), secret: '987654'},
+          {name: 'range min', content: extPayload({rangedVal: -424242}), secret: '-424242'},
+          {name: 'ratio', content: extPayload({ratioVal: 7.77777}), secret: '7.77777'},
+          {name: 'positiveFloat', content: extPayload({posFloat: -3.33333}), secret: '-3.33333'},
+          {name: 'enum', content: extPayload({mode: CANARY}), secret: CANARY},
+          {name: 'Date', content: extPayload({when: CANARY}), secret: CANARY},
+          {name: 'Server.sessionSecret array', content: JSON.stringify({Server: {sessionSecret: CANARY}}), secret: CANARY},
+          {
+            name: 'ConstraintError',
+            content: JSON.stringify({
+              Server: {sessionSecret: [CANARY]},
+              AlbumCover: {Sorting: [{method: SortByTypes.Random, ascending: true}, {method: SortByTypes.Name, ascending: true}]},
+            }),
+            secret: CANARY,
+          },
+          {name: 'non-object __defaults', content: JSON.stringify({__defaults: CANARY}), secret: CANARY},
+          {name: 'malformed JSON', content: `{"Server":{"sessionSecret":["${CANARY}"]},"Map":{`, secret: CANARY},
+        ];
+
+        for (const tc of cases) {
+          fs.writeFileSync(configPath, tc.content);
+          const logged: string[] = [];
+          const origConsoleError = console.error;
+          console.error = (...args: unknown[]) => {
+            logged.push(util.format(...args));
+          };
+          try {
+            const err = await saveMap(33);
+            expect(err, tc.name).to.be.instanceOf(ErrorDTO);
+            expect(err!.code, tc.name).to.equal(ErrorCodes.SETTINGS_ERROR);
+            expect((err!.details as Error)?.cause, `${tc.name}: no cause`).to.be.undefined;
+            expect(util.inspect(err), `${tc.name}: util.inspect`).to.not.contain(tc.secret);
+
+            let rendered: unknown = null;
+            const req: any = {
+              method: 'PUT',
+              originalUrl: '/pgapi/settings',
+              session: {context: {user: {role: UserRoles.Developer}}},
+            };
+            const res: any = {
+              headersSent: false,
+              statusCode: 200,
+              status(code: number) {
+                this.statusCode = code;
+                return this;
+              },
+              json(body: unknown) {
+                rendered = body;
+                return this;
+              },
+            };
+            RenderingMWs.renderError(err as unknown as Error, req, res, () => undefined);
+
+            const renderedText = JSON.stringify(rendered);
+            const allLogs = logged.join('\n');
+            expect(renderedText, `${tc.name}: Developer HTTP JSON`).to.not.contain(tc.secret);
+            expect(renderedText, `${tc.name}: Developer HTTP path`).to.not.contain(path.dirname(configPath));
+            expect(allLogs, `${tc.name}: server logs`).to.not.contain(tc.secret);
+            expect(fs.readFileSync(configPath, 'utf8'), `${tc.name}: file untouched`).to.equal(tc.content);
+          } finally {
+            console.error = origConsoleError;
+          }
+        }
+      } finally {
+        delete (global as Record<string, unknown>)['__testCanaryExtConfig'];
+        ExtensionConfigTemplateLoader.Instance.forgetExtension('canary-ext');
+        ProjectPath.ExtensionFolder = prevExtFolder;
+        ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(Config);
+        fs.rmSync(extDir, {recursive: true, force: true});
       }
     });
   });

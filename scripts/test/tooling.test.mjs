@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
-import {localizeBundles, root} from '../tooling.mjs';
+import {localizeBundles, npmInvocation, root} from '../tooling.mjs';
 import {releasePackage} from '../release.mjs';
 
 test('localized bundles match each index and repeat safely without touching assets', async t => {
@@ -180,4 +180,106 @@ test('.dockerignore keeps src/frontend/browser-compatibility.js in the Docker bu
   const includeIdx = lines.indexOf('!src/frontend/browser-compatibility.js');
   assert.ok(excludeIdx >= 0, 'expected src/**/*.js exclusion in .dockerignore');
   assert.ok(includeIdx > excludeIdx, 'expected !src/frontend/browser-compatibility.js after src/**/*.js in .dockerignore');
+});
+
+test('npmInvocation follows cross-platform Node child_process rules and no script invokes npm.cmd directly', async () => {
+  const viaExecPath = npmInvocation(['install', '--package-lock-only'], {npm_execpath: '/usr/lib/node_modules/npm/bin/npm-cli.js'}, 'win32', 'C:\\Program Files\\nodejs\\node.exe');
+  assert.equal(viaExecPath.command, 'C:\\Program Files\\nodejs\\node.exe');
+  assert.deepEqual(viaExecPath.args, ['/usr/lib/node_modules/npm/bin/npm-cli.js', 'install', '--package-lock-only']);
+  assert.equal(viaExecPath.options.shell, false);
+
+  const winFallback = npmInvocation(['install'], {}, 'win32');
+  assert.equal(winFallback.command, 'npm');
+  assert.equal(winFallback.options.shell, true);
+
+  const posixFallback = npmInvocation(['install'], {}, 'linux');
+  assert.equal(posixFallback.command, 'npm');
+  assert.equal(posixFallback.options.shell, false);
+
+  const entries = (await readdir(path.join(root, 'scripts'))).filter(name => name.endsWith('.mjs'));
+  assert.ok(entries.length > 0);
+  for (const file of entries) {
+    const src = await readFile(path.join(root, 'scripts', file), 'utf8');
+    assert.doesNotMatch(src, /['"`]npm\.cmd['"`]/, `${file} must not invoke npm.cmd directly; use runNpm() from scripts/tooling.mjs`);
+  }
+});
+
+test('production Dockerfiles align release flags, prune build tools, and verify runtime assets', async () => {
+  const dockerfiles = [
+    'docker/alpine/Dockerfile.build',
+    'docker/debian-trixie/Dockerfile.build',
+    'docker/debian-trixie/selfcontained/Dockerfile',
+  ];
+  for (const rel of dockerfiles) {
+    const content = await readFile(path.join(root, rel), 'utf8');
+    assert.match(content, /npm ci --omit=dev/, `${rel}: expected npm ci --omit=dev`);
+    assert.match(content, /npm prune --omit=dev/, `${rel}: expected npm prune --omit=dev`);
+    assert.match(content, /\/app\/node_modules\/node-gyp/, `${rel}: expected runtime check asserting node-gyp is pruned`);
+    assert.doesNotMatch(content, /\/app\/node_modules\/node-addon-api/, `${rel}: must not reject node-addon-api (legitimate transitive runtime dep of bcrypt)`);
+    assert.match(content, /\/app\/dist\/en\/browser-compatibility\.js/, `${rel}: expected runtime check for browser-compatibility.js`);
+    if (/create-release/.test(content) && /\bffmpeg\b/.test(content)) {
+      assert.match(content, /--skip-opt-packages=ffmpeg-static,ffprobe-static/, `${rel}: Dockerfile with system ffmpeg must skip bundled ffmpeg-static/ffprobe-static`);
+      assert.match(content, /--force-opt-packages/, `${rel}: Dockerfile running create-release must pass --force-opt-packages`);
+    }
+  }
+});
+
+test('upstream ledger, port packs, and AGENTS.md agree on ported vs queued packs', async () => {
+  const ledger = await readFile(path.join(root, 'docs/fork-features/Upstream-Ledger.md'), 'utf8');
+  const packsDoc = await readFile(path.join(root, 'docs/fork-features/Upstream-Port-Packs.md'), 'utf8');
+  const agents = await readFile(path.join(root, 'AGENTS.md'), 'utf8');
+
+  const section = (doc, heading) => {
+    const start = doc.indexOf(heading);
+    assert.ok(start >= 0, `missing heading ${heading}`);
+    const rest = doc.slice(start + heading.length);
+    const next = rest.search(/\n## /);
+    return next >= 0 ? rest.slice(0, next) : rest;
+  };
+
+  const expandPackIds = (text) => {
+    const ids = new Set();
+    for (const m of text.matchAll(/\bP(\d+)[–-]P(\d+)\b/g)) {
+      for (let n = Number(m[1]); n <= Number(m[2]); n++) ids.add(`P${n}`);
+    }
+    for (const m of text.matchAll(/\b(P\d+[ab]?)\b/g)) ids.add(m[1]);
+    return ids;
+  };
+
+  const extractTablePacks = (sec) => {
+    const ids = new Set();
+    for (const line of sec.split('\n')) {
+      if (!line.startsWith('|')) continue;
+      const cells = line.split('|').map(c => c.trim());
+      // Summary / scope column: Ported uses cell[2], Planned uses cell[3]
+      const candidate = /^\d+$/.test(cells[1]) ? cells[3] : cells[2];
+      const match = /^(P\d+[ab]?)\b/.exec(candidate || '');
+      if (match) ids.add(match[1]);
+    }
+    return ids;
+  };
+
+  const ported = extractTablePacks(section(ledger, '## Ported'));
+  const planned = extractTablePacks(section(ledger, '## Planned'));
+  assert.ok(ported.size > 0, 'expected ported packs in Upstream-Ledger.md');
+
+  for (const id of planned) {
+    assert.ok(!ported.has(id), `${id} appears in both Ported and Planned in Upstream-Ledger.md`);
+    assert.match(packsDoc, new RegExp(`^### ${id}\\b`, 'm'), `Planned pack ${id} missing section in Upstream-Port-Packs.md`);
+  }
+
+  const finishing = section(packsDoc, '## 5. Finishing');
+  const queuedMatches = [...finishing.matchAll(/(P\d+(?:[–-]P\d+|,\s*P\d+)*)\s+(?:are|is)\s+queued\b/g)];
+  for (const m of queuedMatches) {
+    for (const queuedId of expandPackIds(m[1])) {
+      assert.ok(!ported.has(queuedId), `${queuedId} is Ported in Upstream-Ledger.md but still listed as queued in Upstream-Port-Packs.md §5`);
+    }
+  }
+
+  const agentsQueued = [...agents.matchAll(/(P\d+(?:[–-]P\d+|,\s*P\d+)*)\s+(?:are|is)\s+queued\b/g)];
+  for (const m of agentsQueued) {
+    for (const queuedId of expandPackIds(m[1])) {
+      assert.ok(!ported.has(queuedId), `${queuedId} is Ported in Upstream-Ledger.md but still listed as queued in AGENTS.md`);
+    }
+  }
 });

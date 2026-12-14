@@ -7,6 +7,7 @@ import {run} from './tooling.mjs';
 export const steps = [
   {name: 'lint', command: 'npm', args: ['run', 'lint']},
   {name: 'frontend spec types', command: 'npx', args: ['tsc', '-p', 'src/frontend/tsconfig.spec.json', '--noEmit']},
+  {name: 'release backend types', command: 'npx', args: ['tsc', '-p', 'tsconfig.release.json', '--noEmit']},
   {name: 'unused code and dependencies (knip)', command: 'npm', args: ['run', 'knip']},
   {name: 'install scripts (allowScripts)', command: 'npm', args: ['run', 'check-install-scripts']},
   {name: 'translation regressions', command: 'npm', args: ['run', 'check-translations']},

@@ -236,10 +236,10 @@ export class ExtensionManager implements IObjectManager {
     const extPath = ExtensionPath.folder(configKey);
     Logger.debug(LOG_TAG, `Deleting extension with config key: ${configKey}`);
 
-    await ExtensionConfigWrapper.withConfigLock(async () => {
-      // Read the config before changing anything (the running extension, its folder, the config): if the file can't be
-      // read fully, saving it would replace the unread settings with their defaults
-      const original = await ExtensionConfigWrapper.original(false, true);
+    // Read the config strictly inside the config lock before changing anything (the running
+    // extension, its folder, the config): if the file can't be read fully, saving it would
+    // replace unread settings with their defaults.
+    await ExtensionConfigWrapper.withStrictConfig(async (original) => {
 
       // Find the unique extension ID by matching the folder name
       let uniqueExtensionId: string | null = null;

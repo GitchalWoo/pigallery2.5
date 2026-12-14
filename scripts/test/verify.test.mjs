@@ -47,6 +47,7 @@ test('verify runs every step in order and the backend suite without MySQL', asyn
     calls.push({command, args, mysql: options.env?.TEST_MYSQL});
   }, () => undefined);
   assert.deepEqual(calls.map(c => [c.command, ...c.args].join(' ')), steps.map(s => [s.command, ...s.args].join(' ')));
+  assert.ok(calls.some(c => c.args.includes('tsconfig.release.json')), 'expected release backend typecheck in verify steps');
   assert.equal(calls.at(-1).args.at(-1), 'test-backend');
   assert.equal(calls.at(-1).mysql, 'false');
 });
