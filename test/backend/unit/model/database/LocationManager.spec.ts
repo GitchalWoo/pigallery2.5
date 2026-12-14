@@ -5,6 +5,7 @@ import {
   GeocoderClock,
   GeocoderFetch,
   GeocoderResponse,
+  isDefaultGeocoderEndpoint,
   LocationManager,
 } from '../../../../../src/backend/model/database/LocationManager';
 import {LocationLookupException} from '../../../../../src/backend/exceptions/LocationLookupException';
@@ -127,6 +128,16 @@ describe('LocationManager', () => {
     expect(() => new LocationManager()).to.throw('https:');
     expect(() => new LocationManager({endpoint: 'http://nominatim.openstreetmap.org/search'})).to.throw('https:');
     expect(() => new LocationManager({endpoint: 'not a url'})).to.throw('Invalid geocoder endpoint');
+  });
+
+  it('detects whether the default OpenStreetMap Nominatim endpoint is active', () => {
+    expect(isDefaultGeocoderEndpoint()).to.be.true;
+    expect(isDefaultGeocoderEndpoint(DEFAULT_GEOCODER_ENDPOINT)).to.be.true;
+    process.env['PIGALLERY_GEOCODER_URL'] = 'https://geocoder.internal.example/search';
+    expect(isDefaultGeocoderEndpoint()).to.be.false;
+    process.env['PIGALLERY_GEOCODER_URL'] = 'https://nominatim.openstreetmap.org/search';
+    expect(isDefaultGeocoderEndpoint()).to.be.true;
+    expect(isDefaultGeocoderEndpoint('not a url')).to.be.false;
   });
 
   it('rejects redirects with LocationLookupException when fetch enforces redirect: error', async () => {
@@ -266,6 +277,57 @@ describe('LocationManager', () => {
     const next = await manager.getGPSData('Tokyo');
     expect(next).to.deep.equal({latitude: 35.6762, longitude: 139.6503});
     expect(callCount).to.equal(2);
+  });
+
+  it('unblocks queued lookups and skips caching if a stalled response ignores abort', async () => {
+    const clock = new VirtualClock();
+    let resolveStalledJson!: (value: unknown) => void;
+    const fetched: string[] = [];
+
+    const fetchFn: GeocoderFetch = async (url) => {
+      const q = new URL(url).searchParams.get('q') ?? '';
+      fetched.push(q);
+      if (q === 'Stalled Place') {
+        return {
+          ok: true,
+          status: 200,
+          // Intentionally ignore AbortSignal to simulate a hung body read
+          json: () => new Promise<unknown>((resolve) => {
+            resolveStalledJson = resolve;
+          }),
+        };
+      }
+      return jsonResponse([{lat: '51.5074', lon: '-0.1278'}]);
+    };
+
+    const manager = new LocationManager({fetchFn, clock, timeoutMs: 2_000, minIntervalMs: 1_000});
+    const stalledPromise = manager.getGPSData('Stalled Place');
+
+    // Start the stalled request at t=0, then enqueue a second request at t=500
+    await clock.advanceBy(0);
+    await clock.advanceBy(500);
+    const secondPromise = manager.getGPSData('London');
+
+    // At t=2000, the first request hits its deadline; queueTail must advance so London starts immediately
+    await clock.advanceBy(1_500);
+
+    let err: unknown;
+    try {
+      await stalledPromise;
+    } catch (e) {
+      err = e;
+    }
+    expect(err).to.be.instanceOf(LocationLookupException);
+
+    const london = await secondPromise;
+    expect(london).to.deep.equal({latitude: 51.5074, longitude: -0.1278});
+    expect(fetched).to.deep.equal(['Stalled Place', 'London']);
+
+    // Even if the stalled json() eventually resolves with valid coordinates, it must not populate the cache
+    resolveStalledJson([{lat: '40.7128', lon: '-74.0060'}]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(manager.cache.get('Stalled Place')).to.be.undefined;
   });
 
   it('includes queue waiting time in the overall deadline', async () => {

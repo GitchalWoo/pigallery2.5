@@ -6,6 +6,7 @@ import {Config} from '../../../../../../common/config/public/Config';
 import {type ControlValueAccessor, FormsModule, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, type Validator} from '@angular/forms';
 import {AutoCompleteRenderItem} from '../AutoCompleteRenderItem';
 import {NgIconComponent} from '@ng-icons/core';
+import {isDefaultOsmGeocoder} from '../geocoder-attribution';
 
 // the navbar and the search modal can show a search field at the same time
 let nextAutoCompleteListId = 0;
@@ -46,6 +47,10 @@ export class GallerySearchFieldBaseComponent
 
   // the suggestions arrive after a request, so the field's state is signals
   readonly autoCompleteRenders = signal<AutoCompleteRenderItem[]>([]);
+  readonly showOsmGeocoderAttribution = computed((): boolean =>
+    isDefaultOsmGeocoder() &&
+    this.autoCompleteRenders().some(item => item.type === SearchQueryTypes.distance)
+  );
   public readonly rawSearchText = signal('');
   readonly mouseOverAutoComplete = signal(false);
   readonly SearchQueryTypes: typeof SearchQueryTypes;

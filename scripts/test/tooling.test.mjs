@@ -160,3 +160,24 @@ test('browser-compatibility.js handles actual localized bundle names from locali
     }
   }
 });
+
+test('localizeBundles fails when index.html references a missing browser-compatibility.js', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pg-missing-compat-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  const localeDir = path.join(dir, 'en');
+  await mkdir(localeDir);
+  await writeFile(path.join(localeDir, 'index.html'), '<script src="browser-compatibility.js"></script><script src="main-ABC.js" type="module"></script>');
+  await writeFile(path.join(localeDir, 'main-ABC.js'), 'export const x = 1;');
+
+  await assert.rejects(() => localizeBundles(dir), /Missing browser-compatibility\.js/);
+});
+
+test('.dockerignore keeps src/frontend/browser-compatibility.js in the Docker build context', async () => {
+  const lines = (await readFile(path.join(root, '.dockerignore'), 'utf8'))
+    .split(/\r?\n/)
+    .map(line => line.trim());
+  const excludeIdx = lines.indexOf('src/**/*.js');
+  const includeIdx = lines.indexOf('!src/frontend/browser-compatibility.js');
+  assert.ok(excludeIdx >= 0, 'expected src/**/*.js exclusion in .dockerignore');
+  assert.ok(includeIdx > excludeIdx, 'expected !src/frontend/browser-compatibility.js after src/**/*.js in .dockerignore');
+});

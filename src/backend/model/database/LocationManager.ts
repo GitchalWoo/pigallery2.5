@@ -52,6 +52,19 @@ interface NominatimEntry {
   lon?: unknown;
 }
 
+export function isDefaultGeocoderEndpoint(configured?: string): boolean {
+  const raw = configured ?? process.env['PIGALLERY_GEOCODER_URL'];
+  if (!raw) {
+    return true;
+  }
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' && parsed.hostname.toLowerCase() === 'nominatim.openstreetmap.org';
+  } catch {
+    return false;
+  }
+}
+
 function resolveEndpoint(configured?: string): string {
   const raw = configured ?? process.env['PIGALLERY_GEOCODER_URL'] ?? DEFAULT_GEOCODER_ENDPOINT;
   let parsed: URL;
@@ -176,16 +189,21 @@ export class LocationManager implements IObjectManager {
     };
 
     const queuedPromise = this.queueTail.then(run, run);
-    this.queueTail = queuedPromise.then(
-      () => undefined,
-      () => undefined
-    );
+    // Avoid unhandled rejection if the underlying operation settles after the deadline already rejected.
+    queuedPromise.catch(() => undefined);
 
-    return Promise.race([queuedPromise, deadlinePromise]).finally(() => {
+    const resultPromise = Promise.race([queuedPromise, deadlinePromise]).finally(() => {
       if (!controller.signal.aborted) {
         controller.abort();
       }
     });
+
+    this.queueTail = resultPromise.then(
+      () => undefined,
+      () => undefined
+    );
+
+    return resultPromise;
   }
 
   private async fetchLocation(text: string, signal: AbortSignal, isTimedOut: () => boolean): Promise<GPSMetadata> {
@@ -213,6 +231,10 @@ export class LocationManager implements IObjectManager {
       if (!isTimedOut()) {
         Logger.warn(LOG_TAG, 'Geocoding failed for: ' + text, e);
       }
+      throw new LocationLookupException('Cannot find location:' + text, text);
+    }
+
+    if (isTimedOut() || signal.aborted) {
       throw new LocationLookupException('Cannot find location:' + text, text);
     }
 

@@ -29,6 +29,7 @@ import {
 import { DatePipe } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {StringifySearchType} from '../../../../pipes/StringifySearchType';
+import {isDefaultOsmGeocoder} from '../geocoder-attribution';
 
 @Component({
   selector: 'app-gallery-search-query-entry',
@@ -72,6 +73,10 @@ export class GallerySearchQueryEntryComponent
     this.SearchQueryTypesEnum = this.SearchQueryTypesEnum.filter(
       (e): boolean => e.key !== SearchQueryTypes.UNKNOWN_RELATION
     );
+  }
+
+  get showOsmGeocoderAttribution(): boolean {
+    return isDefaultOsmGeocoder();
   }
 
   get IsTextQuery(): boolean {
