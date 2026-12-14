@@ -12,7 +12,10 @@ import {Config} from '../../../../../src/common/config/private/Config';
 import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {ExtensionConfigWrapper} from '../../../../../src/backend/model/extension/ExtensionConfigWrapper';
+import {ExtensionConfigTemplateLoader} from '../../../../../src/backend/model/extension/ExtensionConfigTemplateLoader';
+import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import {ConfigClassBuilder} from 'typeconfig/node';
+import {ConfigProperty, SubConfigClass} from 'typeconfig/common';
 import {DBTestHelper} from '../../../DBTestHelper';
 import {TestHelper} from '../../../../TestHelper';
 
@@ -389,6 +392,75 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       expect(persisted.Map.maxPreviewMarkers).to.equal(44);
       expect(persisted.Jobs.maxSavedProgress).to.equal(77);
       expect(Config.Map.maxPreviewMarkers).to.equal(44);
+    });
+
+    it('should report CLI/ENV advice instead of file advice when a CLI flag is invalid', async () => {
+      fs.writeFileSync(configPath, JSON.stringify({Jobs: {maxSavedProgress: 77}}));
+      const savedArgv = [...process.argv];
+      process.argv.push('--Server-port=70000');
+      try {
+        const err = await saveMap(33);
+
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+        expect(err!.message).to.contain('command-line or environment configuration');
+        expect(err!.message).to.not.contain('Fix the file by hand');
+      } finally {
+        process.argv.splice(0, process.argv.length, ...savedArgv);
+      }
+    });
+
+    it('should preserve typed extension config and strip secret fields when saving Extensions settings', async () => {
+      @SubConfigClass({softReadonly: true})
+      class TypedExtConfig {
+        @ConfigProperty({type: String, tags: {secret: true}})
+        apiToken = 'initial-secret';
+
+        @ConfigProperty({type: String})
+        label = 'initial-label';
+      }
+
+      const extDir = path.join(TestHelper.TMP_DIR, 'ext-settings-save-test');
+      const extFolder = path.join(extDir, 'typed-ext');
+      const prevExtFolder = ProjectPath.ExtensionFolder;
+      fs.mkdirSync(extFolder, {recursive: true});
+      fs.writeFileSync(path.join(extFolder, 'server.js'), 'exports.init = () => {};\n');
+      (global as Record<string, unknown>)['__testTypedExtConfig'] = TypedExtConfig;
+      fs.writeFileSync(
+        path.join(extFolder, 'config.js'),
+        'exports.initConfig = (ext) => { ext.setConfigTemplate(global.__testTypedExtConfig); };\n'
+      );
+      ProjectPath.ExtensionFolder = extDir;
+      try {
+        fs.writeFileSync(configPath, JSON.stringify({Jobs: {maxSavedProgress: 77}}));
+        ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(Config);
+
+        const extJson = ConfigClassBuilder.attachPrivateInterface(Config.Extensions).toJSON({skipTags: {secret: true}}) as Record<string, any>;
+        extJson['extensions']['typed-ext'].configs = {label: 'updated-label', apiToken: 'should-be-stripped'};
+        const req: any = {
+          session: {context: {user: {role: UserRoles.Admin}}},
+          sessionOptions: {},
+          query: {},
+          params: {},
+          body: {settingsPath: 'Extensions', settings: extJson},
+        };
+        const err = await new Promise<ErrorDTO | undefined>((resolve) => {
+          SettingsMWs.updateSettings(req, null!, resolve as any).catch(resolve);
+        });
+
+        expect(err).to.be.undefined;
+        const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        expect(persisted.Jobs.maxSavedProgress).to.equal(77);
+        expect(persisted.Extensions.extensions['typed-ext'].configs.label).to.equal('updated-label');
+        // Secret field in incoming payload is stripped by transformer, preserving the saved secret
+        expect(persisted.Extensions.extensions['typed-ext'].configs.apiToken).to.equal('initial-secret');
+      } finally {
+        delete (global as Record<string, unknown>)['__testTypedExtConfig'];
+        ExtensionConfigTemplateLoader.Instance.forgetExtension('typed-ext');
+        ProjectPath.ExtensionFolder = prevExtFolder;
+        ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(Config);
+        fs.rmSync(extDir, {recursive: true, force: true});
+      }
     });
   });
 });

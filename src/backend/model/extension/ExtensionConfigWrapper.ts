@@ -17,6 +17,13 @@ class InternalConfigLoaderError extends Error {
   }
 }
 
+class CliEnvConfigError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), {cause});
+    this.name = 'CliEnvConfigError';
+  }
+}
+
 /**
  * Wraps to the original config and makes sure all extension-related configs are loaded
  */
@@ -54,33 +61,36 @@ export class ExtensionConfigWrapper {
     return 'invalid configuration value';
   }
 
-  private static async loadStrictlyFromFile(
-    pc: PrivateConfigClass & IConfigClass,
-    opts: ConfigClassOptions<ServerConfig>
-  ): Promise<void> {
-    const configPath = opts.configPath ?? '';
-    if (!configPath) {
-      await pc.load({preventSaving: true});
-      return;
+  private static sanitizeLogError(e: unknown): string {
+    if (e instanceof SyntaxError) {
+      const pos = /(at position \d+(?: \(line \d+ column \d+\))?)/.exec(e.message)?.[1];
+      return `invalid JSON syntax${pos ? ' ' + pos : ''}`;
     }
-    let raw: string;
+    if (e instanceof Error) {
+      return `${e.name}: ${e.message.replace(/,\s*got:[\s\S]*$/, '')}`;
+    }
+    return ExtensionConfigWrapper.sanitizeReadError(e);
+  }
+
+  private static async readConfigFileOnce(configPath: string): Promise<string | null> {
+    if (!configPath) {
+      return null;
+    }
     try {
-      raw = await fs.promises.readFile(configPath, 'utf8');
+      return await fs.promises.readFile(configPath, 'utf8');
     } catch (e) {
       if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') {
-        // Genuinely missing config file (e.g. first start with --config-save-if-not-exist=false)
-        await pc.load({preventSaving: true});
-        return;
+        return null;
       }
       throw e;
     }
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new Error(ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR);
-    }
-    // Consume the exact validated file contents once on `pc` so every validation error
-    // (including range Errors and ConstraintErrors, which typeconfig 2.5.0's load() swallows)
-    // propagates, and no second filesystem read or incidental save can occur.
+  }
+
+  private static async applyStrictlyFromContent(
+    pc: PrivateConfigClass & IConfigClass,
+    raw: string | null,
+    opts: ConfigClassOptions<ServerConfig>
+  ): Promise<void> {
     const requiredMethods = [
       '__loadDefaultsFromFileContent',
       '__loadCLIENVDefaults',
@@ -101,11 +111,33 @@ export class ExtensionConfigWrapper {
       __processRewritableInputs(): {shouldSave: boolean; cliParsed: boolean; envParsed: boolean};
       __finishLoading(parsedInputs: {shouldSave: boolean; cliParsed: boolean; envParsed: boolean}): void;
     };
-    loader.__loadDefaultsFromFileContent(raw);
-    loader.__loadCLIENVDefaults();
-    loader.__loadConfigFromFileContent(raw);
-    const parsedInputs = loader.__processRewritableInputs();
-    loader.__finishLoading(parsedInputs);
+
+    if (raw !== null) {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        throw new Error(ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR);
+      }
+      loader.__loadDefaultsFromFileContent(raw);
+    }
+
+    try {
+      loader.__loadCLIENVDefaults();
+    } catch (e) {
+      throw new CliEnvConfigError(e);
+    }
+
+    if (raw !== null) {
+      loader.__loadConfigFromFileContent(raw);
+    }
+
+    let parsedInputs: {shouldSave: boolean; cliParsed: boolean; envParsed: boolean};
+    try {
+      parsedInputs = loader.__processRewritableInputs();
+      loader.__finishLoading(parsedInputs);
+    } catch (e) {
+      throw new CliEnvConfigError(e);
+    }
+
     if (opts.onLoaded) {
       await opts.onLoaded(pc);
     } else if (opts.onLoadedSync) {
@@ -113,12 +145,45 @@ export class ExtensionConfigWrapper {
     }
   }
 
+  private static handleStrictLoadError(e: unknown, configPath: string): never {
+    if (e instanceof InternalConfigLoaderError) {
+      console.error(LOG_TAG, e.message);
+      throw e;
+    }
+    if (e instanceof CliEnvConfigError) {
+      const inner = e.cause ?? e;
+      const reason = ExtensionConfigWrapper.sanitizeReadError(inner);
+      console.error(LOG_TAG, `Can't apply CLI/ENV config: ${ExtensionConfigWrapper.sanitizeLogError(inner)}`);
+      throw new Error(`Can't apply command-line or environment configuration (${reason}). ` +
+        'Nothing was saved, so none of its settings is lost. Fix the command-line flags or environment variables, then restart the app.', {cause: inner});
+    }
+    const reason = ExtensionConfigWrapper.sanitizeReadError(e);
+    console.error(LOG_TAG, `Can't read the config file ${configPath}: ${ExtensionConfigWrapper.sanitizeLogError(e)}`);
+    throw new Error(`Can't read the config file (${reason}). ` +
+      'Nothing was saved, so none of its settings is lost. Fix the file by hand, then restart the app.', {cause: e});
+  }
+
   /**
-   * Creates an exact in-memory copy of an already loaded config (preserving volatile values,
-   * CLI/ENV read-only flags, and extension templates) without reading from disk again.
+   * Reads config.json once strictly and builds two independent instances with extension
+   * templates attached (e.g. `original` and `transformer` for settings saves).
    */
-  static clone(source: PrivateConfigClass & IConfigClass): PrivateConfigClass & IConfigClass {
-    return (source as unknown as {clone(): PrivateConfigClass & IConfigClass}).clone();
+  static async originalPair(): Promise<[PrivateConfigClass & IConfigClass, PrivateConfigClass & IConfigClass]> {
+    const first = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
+    const second = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
+    ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(first);
+    ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(second);
+    PrivateConfigClass.markReadOnlyLoad(first);
+    PrivateConfigClass.markReadOnlyLoad(second);
+    const opts = first.__options as ConfigClassOptions<ServerConfig>;
+    const configPath = opts.configPath ?? '';
+    try {
+      const raw = await ExtensionConfigWrapper.readConfigFileOnce(configPath);
+      await ExtensionConfigWrapper.applyStrictlyFromContent(first, raw, opts);
+      await ExtensionConfigWrapper.applyStrictlyFromContent(second, raw, opts);
+      return [first, second];
+    } catch (e) {
+      ExtensionConfigWrapper.handleStrictLoadError(e, configPath);
+    }
   }
 
   /**
@@ -134,7 +199,8 @@ export class ExtensionConfigWrapper {
     try {
       if (throwOnError) {
         PrivateConfigClass.markReadOnlyLoad(pc);
-        await ExtensionConfigWrapper.loadStrictlyFromFile(pc, opts);
+        const raw = await ExtensionConfigWrapper.readConfigFileOnce(configPath);
+        await ExtensionConfigWrapper.applyStrictlyFromContent(pc, raw, opts);
       } else if (configPath && !fs.existsSync(configPath)) {
         // make sure the config file exists by the time we load it.
         // TODO: remove this once typeconfig is fixed and can properly load defaults in arrays
@@ -150,20 +216,8 @@ export class ExtensionConfigWrapper {
 
       // TODO make sure that all extensions are present even after loading them from file
     } catch (e) {
-      if (e instanceof InternalConfigLoaderError) {
-        console.error(LOG_TAG, e.message);
-        throw e;
-      }
       if (throwOnError) {
-        const reason = ExtensionConfigWrapper.sanitizeReadError(e);
-        if (e instanceof SyntaxError) {
-          const pos = /(at position \d+(?: \(line \d+ column \d+\))?)/.exec(e.message)?.[1];
-          console.error(LOG_TAG, `Can't read the config file ${configPath}: invalid JSON syntax${pos ? ' ' + pos : ''}`);
-        } else {
-          console.error(LOG_TAG, `Can't read the config file ${configPath}:`, e);
-        }
-        throw new Error(`Can't read the config file (${reason}). ` +
-          'Nothing was saved, so none of its settings is lost. Fix the file by hand, then restart the app.', {cause: e});
+        ExtensionConfigWrapper.handleStrictLoadError(e, configPath);
       }
       console.error(LOG_TAG, 'Error during loading config. Reverting to defaults.');
       console.error(e);

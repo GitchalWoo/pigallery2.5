@@ -38,8 +38,7 @@ export class SettingsMWs {
       const settingsPath: string = body.settingsPath; // Name of the top level settings
       // Validate and load the saved config strictly once before any transformation or save,
       // and prevent incidental writes during settings preparation (e.g. --config-rewrite-cli).
-      const original = await ExtensionConfigWrapper.original(false, true);
-      const transformer = ExtensionConfigWrapper.clone(original);
+      const [original, transformer] = await ExtensionConfigWrapper.originalPair();
       // the settings path is one of the top level configs, sent by the settings page
       (transformer as unknown as Record<string, unknown>)[settingsPath] = settings;
       settings = ConfigClassBuilder.attachPrivateInterface((transformer as unknown as Record<string, object>)[settingsPath]).toJSON({
