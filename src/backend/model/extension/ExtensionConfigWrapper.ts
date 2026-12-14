@@ -116,14 +116,18 @@ export class ExtensionConfigWrapper {
     const configPath = opts.configPath ?? '';
     try {
       if (throwOnError) {
+        PrivateConfigClass.markReadOnlyLoad(pc);
         await ExtensionConfigWrapper.loadStrictlyFromFile(pc, opts);
       } else if (configPath && !fs.existsSync(configPath)) {
         // make sure the config file exists by the time we load it.
         // TODO: remove this once typeconfig is fixed and can properly load defaults in arrays
         await pc.load();
+        PrivateConfigClass.markReadOnlyLoad(pc);
         await pc.load({preventSaving: true});
       } else {
-        // Never write back over an existing config.json during a permissive read (e.g. GET /settings with --config-rewrite-cli=true).
+        // Never write back over an existing config.json during a permissive read
+        // (e.g. GET /settings with --config-rewrite-cli=true or plaintext password migration).
+        PrivateConfigClass.markReadOnlyLoad(pc);
         await pc.load({preventSaving: true});
       }
 

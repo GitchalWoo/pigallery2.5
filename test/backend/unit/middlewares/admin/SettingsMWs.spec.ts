@@ -259,6 +259,28 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       }
     });
 
+    it('should not overwrite partially loaded config.json via password migration when opening Admin settings (GET)', async () => {
+      const broken = JSON.stringify({
+        Users: {enforcedUsers: [{name: 'PlainAdmin', password: 'plaintext-password', role: UserRoles.Admin}]},
+        Server: {port: 65536},
+        Jobs: {maxSavedProgress: 77},
+      });
+      fs.writeFileSync(configPath, broken);
+
+      const headers: Record<string, string> = {};
+      let rendered: {result?: {Users?: {enforcedUsers?: {name: string; password: string; encrypted: boolean}[]}}} | null = null;
+      const res: any = {
+        setHeader: (k: string, v: string) => {headers[k] = v;},
+        json: (body: any) => {rendered = body;},
+      };
+      await RenderingMWs.renderConfig({} as Request, res);
+
+      expect(rendered).to.not.be.null;
+      expect(rendered!.result?.Users?.enforcedUsers?.[0]?.password).to.equal('');
+      expect(rendered!.result?.Users?.enforcedUsers?.[0]?.encrypted).to.equal(true);
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
+    });
+
     it('should report a dedicated message for a non-object JSON root and sanitized messages for enum/integer errors', async () => {
       for (const root of ['[]', 'null']) {
         fs.writeFileSync(configPath, root);

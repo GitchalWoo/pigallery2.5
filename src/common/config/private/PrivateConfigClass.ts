@@ -39,11 +39,29 @@ if (isTesting) {
     },
   },
   onLoadedSync: (config) => {
+    const changed = PrivateConfigClass.normalizeEnforcedUsers(config);
+    if (changed && !PrivateConfigClass.isReadOnlyLoad(config)) {
+      config.saveSync();
+    }
+  }
+})
+export class PrivateConfigClass extends ServerConfig {
+  private static readonly readOnlyLoadInstances = new WeakSet<object>();
+
+  public static markReadOnlyLoad(config: object): void {
+    PrivateConfigClass.readOnlyLoadInstances.add(config);
+  }
+
+  public static isReadOnlyLoad(config: object): boolean {
+    return PrivateConfigClass.readOnlyLoadInstances.has(config);
+  }
+
+  public static normalizeEnforcedUsers(config: ServerConfig): boolean {
     let changed = false;
     for (let i = 0; i < config.Users.enforcedUsers.length; ++i) {
       const uc = config.Users.enforcedUsers[i];
 
-      // encrypt password and save back to the config
+      // encrypt password in memory; callers decide whether to persist
       if (uc.password) {
         if (!uc.encryptedPassword) {
           uc.encryptedPassword = PasswordHelper.cryptPassword(uc.password);
@@ -59,12 +77,8 @@ if (isTesting) {
         throw new Error('Password error for enforced user: ' + uc.name);
       }
     }
-    if (changed) {
-      config.saveSync();
-    }
+    return changed;
   }
-})
-export class PrivateConfigClass extends ServerConfig {
 
   constructor() {
     super();
