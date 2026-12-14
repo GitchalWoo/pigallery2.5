@@ -34,39 +34,41 @@ export class SettingsMWs {
     }
 
     try {
-      let settings: unknown = body.settings; // Top level settings JSON
+      const initialSettings: unknown = body.settings; // Top level settings JSON
       const settingsPath: string = body.settingsPath; // Name of the top level settings
-      // Validate and load the saved config strictly once before any transformation or save,
-      // and prevent incidental writes during settings preparation (e.g. --config-rewrite-cli).
-      const [original, transformer] = await ExtensionConfigWrapper.originalPair();
-      // the settings path is one of the top level configs, sent by the settings page
-      (transformer as unknown as Record<string, unknown>)[settingsPath] = settings;
-      settings = ConfigClassBuilder.attachPrivateInterface((transformer as unknown as Record<string, object>)[settingsPath]).toJSON({
-        skipTags: {secret: true}
-      });
       const ownRole = RequestSession.getContext(req).user.role;
       if (!Number.isInteger(ownRole)) {
         throw new Error('A valid user role is required to update settings.');
       }
-      SettingsMWs.checkGrantedRoles(original, transformer, settingsPath, ownRole);
-      if (settingsPath === 'Users') {
-        // Array counts alone cannot distinguish replacing an enforced Developer with another account.
-        const protectedAccounts = (users: typeof original.Users.enforcedUsers) =>
-          users.filter(user => user.role > ownRole)
-            .map(user => ConfigClassBuilder.attachPrivateInterface(user).toJSON())
-            .sort((a, b) => String(a['name']).localeCompare(String(b['name'])));
-        if (!isDeepStrictEqual(protectedAccounts(original.Users.enforcedUsers), protectedAccounts(transformer.Users.enforcedUsers))) {
-          throw new Error('Cannot change enforced users above your own role.');
+      await ExtensionConfigWrapper.withConfigLock(async () => {
+        // Validate and load the saved config strictly once before any transformation or save,
+        // and prevent incidental writes during settings preparation (e.g. --config-rewrite-cli).
+        const [original, transformer] = await ExtensionConfigWrapper.originalPair();
+        // the settings path is one of the top level configs, sent by the settings page
+        (transformer as unknown as Record<string, unknown>)[settingsPath] = initialSettings;
+        const settings: unknown = ConfigClassBuilder.attachPrivateInterface((transformer as unknown as Record<string, object>)[settingsPath]).toJSON({
+          skipTags: {secret: true}
+        });
+        SettingsMWs.checkGrantedRoles(original, transformer, settingsPath, ownRole);
+        if (settingsPath === 'Users') {
+          // Array counts alone cannot distinguish replacing an enforced Developer with another account.
+          const protectedAccounts = (users: typeof original.Users.enforcedUsers) =>
+            users.filter(user => user.role > ownRole)
+              .map(user => ConfigClassBuilder.attachPrivateInterface(user).toJSON())
+              .sort((a, b) => String(a['name']).localeCompare(String(b['name'])));
+          if (!isDeepStrictEqual(protectedAccounts(original.Users.enforcedUsers), protectedAccounts(transformer.Users.enforcedUsers))) {
+            throw new Error('Cannot change enforced users above your own role.');
+          }
         }
-      }
-      // only updating explicitly set config (not saving config set by the diagnostics)
-      (original as unknown as Record<string, unknown>)[settingsPath] = settings;
-      await ConfigDiagnostics.testConfig(original);
-      (Config as unknown as Record<string, unknown>)[settingsPath] = settings;
-      await original.save();
-      await ConfigDiagnostics.runDiagnostics();
-      // restart all schedule timers. In case they have changed
-      ObjectManagers.getInstance().JobManager.runSchedules();
+        // only updating explicitly set config (not saving config set by the diagnostics)
+        (original as unknown as Record<string, unknown>)[settingsPath] = settings;
+        await ConfigDiagnostics.testConfig(original);
+        (Config as unknown as Record<string, unknown>)[settingsPath] = settings;
+        await original.save();
+        await ConfigDiagnostics.runDiagnostics();
+        // restart all schedule timers. In case they have changed
+        ObjectManagers.getInstance().JobManager.runSchedules();
+      });
     //  Logger.info(LOG_TAG, 'new config:');
     //  Logger.info(LOG_TAG, JSON.stringify(Config.toJSON({attachDescription: false}), null, '\t'));
       return next();

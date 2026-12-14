@@ -5,6 +5,7 @@ import {ExtensionConfigTemplateLoader} from './ExtensionConfigTemplateLoader';
 import {NotificationManager} from '../NotifocationManager';
 import {ServerConfig} from '../../../common/config/private/PrivateConfig';
 import {ConfigClassOptions} from 'typeconfig/src/decorators/class/IConfigClass';
+import {ConfigLoader} from 'typeconfig/src/ConfigLoader';
 import * as fs from 'node:fs';
 
 
@@ -30,10 +31,33 @@ class CliEnvConfigError extends Error {
 export class ExtensionConfigWrapper {
 
   private static readonly NON_OBJECT_ROOT_ERROR = 'configuration root must be a JSON object';
+  private static readonly NON_OBJECT_DEFAULTS_ERROR = '__defaults must be a JSON object';
+  private static saveQueue: Promise<void> = Promise.resolve();
+
+  /**
+   * Serializes read-modify-save operations on config.json so concurrent settings saves,
+   * extension deletions, and settings reads cannot overwrite each other or observe half-written files.
+   */
+  static async withConfigLock<T>(fn: () => Promise<T>): Promise<T> {
+    const previous = ExtensionConfigWrapper.saveQueue;
+    let release!: () => void;
+    ExtensionConfigWrapper.saveQueue = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
 
   private static sanitizeReadError(e: unknown): string {
-    if (e instanceof Error && e.message === ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR) {
-      return ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR;
+    if (e instanceof Error && (
+      e.message === ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR ||
+      e.message === ExtensionConfigWrapper.NON_OBJECT_DEFAULTS_ERROR
+    )) {
+      return e.message;
     }
     if (e instanceof SyntaxError) {
       return 'invalid JSON syntax';
@@ -42,15 +66,15 @@ export class ExtensionConfigWrapper {
       return 'file could not be read';
     }
     if (e instanceof Error) {
-      const enumMatch = /^([A-Za-z0-9_.[\]]+ should be an Enum) from values:/.exec(e.message);
+      const enumMatch = /^([A-Za-z0-9_.[\]-]+ should be an Enum) from values:/.exec(e.message);
       if (enumMatch) {
         return enumMatch[1];
       }
-      const typeMatch = /^([A-Za-z0-9_.[\]]+ should be (?:an? )?[A-Za-z ]+)$/.exec(e.message);
+      const typeMatch = /^([A-Za-z0-9_.[\]-]+ should be (?:an? )?[A-Za-z ]+)$/.exec(e.message);
       if (typeMatch) {
         return typeMatch[1];
       }
-      const gotMatch = /^([A-Za-z0-9_.[\]]+ should be (?:an? )?[A-Za-z ]+), got:/.exec(e.message);
+      const gotMatch = /^([A-Za-z0-9_.[\]-]+ should be (?:an? )?[A-Za-z ]+),\s*got:/.exec(e.message);
       if (gotMatch) {
         return gotMatch[1];
       }
@@ -66,8 +90,14 @@ export class ExtensionConfigWrapper {
       const pos = /(at position \d+(?: \(line \d+ column \d+\))?)/.exec(e.message)?.[1];
       return `invalid JSON syntax${pos ? ' ' + pos : ''}`;
     }
+    if (e && typeof e === 'object' && 'code' in e && typeof (e as NodeJS.ErrnoException).code === 'string') {
+      return `${e instanceof Error ? e.name : 'Error'}: ${(e as NodeJS.ErrnoException).code}`;
+    }
     if (e instanceof Error) {
-      return `${e.name}: ${e.message.replace(/,\s*got:[\s\S]*$/, '')}`;
+      const cleaned = e.message
+        .replace(/,\s*got:[\s\S]*$/, '')
+        .replace(/^[\s\S]*?\b(should be (?:greater|less) than [^\r\n]+)$/i, 'Value $1');
+      return `${e.name}: ${cleaned}`;
     }
     return ExtensionConfigWrapper.sanitizeReadError(e);
   }
@@ -77,7 +107,10 @@ export class ExtensionConfigWrapper {
       return null;
     }
     try {
-      return await fs.promises.readFile(configPath, 'utf8');
+      const content = await fs.promises.readFile(configPath, 'utf8');
+      // An empty or whitespace-only config.json (e.g. `touch config.json` for a bind mount)
+      // has no saved settings to lose; treat it like a fresh start rather than blocking saves.
+      return content.trim().length === 0 ? null : content;
     } catch (e) {
       if ((e as NodeJS.ErrnoException)?.code === 'ENOENT') {
         return null;
@@ -96,7 +129,8 @@ export class ExtensionConfigWrapper {
       '__loadCLIENVDefaults',
       '__loadConfigFromFileContent',
       '__processRewritableInputs',
-      '__finishLoading',
+      '__processOptions',
+      '__getENVAliases',
     ] as const;
     const rawLoader = pc as unknown as Record<string, unknown>;
     for (const method of requiredMethods) {
@@ -104,18 +138,36 @@ export class ExtensionConfigWrapper {
         throw new InternalConfigLoaderError(method);
       }
     }
+    const rootConfig = rawLoader['__rootConfig'] as Record<string, unknown> | undefined;
+    if (!rootConfig || typeof rootConfig['__inheritDefaultsFromParent'] !== 'function') {
+      throw new InternalConfigLoaderError('__rootConfig.__inheritDefaultsFromParent');
+    }
+    if (typeof ConfigLoader.getCLIArgsAsObject !== 'function' || typeof ConfigLoader.getENVArgsAsObject !== 'function') {
+      throw new InternalConfigLoaderError('ConfigLoader.getCLIArgsAsObject/getENVArgsAsObject');
+    }
     const loader = pc as unknown as {
       __loadDefaultsFromFileContent(content: string): void;
       __loadCLIENVDefaults(): void;
       __loadConfigFromFileContent(content: string): void;
       __processRewritableInputs(): {shouldSave: boolean; cliParsed: boolean; envParsed: boolean};
-      __finishLoading(parsedInputs: {shouldSave: boolean; cliParsed: boolean; envParsed: boolean}): void;
+      __processOptions(config: Record<string, unknown>): boolean;
+      __getENVAliases(): {key: string; alias: string}[];
+      __rootConfig: {
+        __defaults: Record<string, unknown>;
+        __inheritDefaultsFromParent(defaults: Record<string, unknown>): void;
+      };
     };
 
     if (raw !== null) {
       const parsed: unknown = JSON.parse(raw);
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
         throw new Error(ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR);
+      }
+      if ('__defaults' in parsed) {
+        const defaults = (parsed as Record<string, unknown>)['__defaults'];
+        if (typeof defaults !== 'object' || defaults === null || Array.isArray(defaults)) {
+          throw new Error(ExtensionConfigWrapper.NON_OBJECT_DEFAULTS_ERROR);
+        }
       }
       loader.__loadDefaultsFromFileContent(raw);
     }
@@ -130,13 +182,19 @@ export class ExtensionConfigWrapper {
       loader.__loadConfigFromFileContent(raw);
     }
 
-    let parsedInputs: {shouldSave: boolean; cliParsed: boolean; envParsed: boolean};
     try {
-      parsedInputs = loader.__processRewritableInputs();
-      loader.__finishLoading(parsedInputs);
+      const parsedInputs = loader.__processRewritableInputs();
+      if (!parsedInputs.cliParsed) {
+        loader.__processOptions(ConfigLoader.getCLIArgsAsObject());
+      }
+      if (!parsedInputs.envParsed) {
+        loader.__processOptions(ConfigLoader.getENVArgsAsObject(loader.__getENVAliases()));
+      }
     } catch (e) {
       throw new CliEnvConfigError(e);
     }
+
+    loader.__rootConfig.__inheritDefaultsFromParent(loader.__rootConfig.__defaults);
 
     if (opts.onLoaded) {
       await opts.onLoaded(pc);
@@ -155,12 +213,12 @@ export class ExtensionConfigWrapper {
       const reason = ExtensionConfigWrapper.sanitizeReadError(inner);
       console.error(LOG_TAG, `Can't apply CLI/ENV config: ${ExtensionConfigWrapper.sanitizeLogError(inner)}`);
       throw new Error(`Can't apply command-line or environment configuration (${reason}). ` +
-        'Nothing was saved, so none of its settings is lost. Fix the command-line flags or environment variables, then restart the app.', {cause: inner});
+        'Nothing was saved, so none of its settings is lost. Fix the command-line flags or environment variables, then restart the app.');
     }
     const reason = ExtensionConfigWrapper.sanitizeReadError(e);
     console.error(LOG_TAG, `Can't read the config file ${configPath}: ${ExtensionConfigWrapper.sanitizeLogError(e)}`);
     throw new Error(`Can't read the config file (${reason}). ` +
-      'Nothing was saved, so none of its settings is lost. Fix the file by hand, then restart the app.', {cause: e});
+      'Nothing was saved, so none of its settings is lost. Fix the file by hand, then restart the app.');
   }
 
   /**

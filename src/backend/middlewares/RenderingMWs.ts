@@ -142,7 +142,7 @@ export class RenderingMWs {
   ): Promise<void> {
     // Sensitive configuration responses must never be stored in intermediate caches
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    const originalConf = await ExtensionConfigWrapper.original();
+    const originalConf = await ExtensionConfigWrapper.withConfigLock(() => ExtensionConfigWrapper.original());
     // These are sensitive information, do not send to the client side
     originalConf.Server.sessionSecret = [];
     const originalConfJSON = JSON.parse(JSON.stringify(originalConf.toJSON({

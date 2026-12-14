@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as util from 'node:util';
 import {type Request} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../../../src/common/entities/Error';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
@@ -140,6 +141,7 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
     let configPath: string;
     let savedFile: string | null;
     let originalMaxPreviewMarkers: number;
+    let originalMaxSavedProgress: number;
 
     const saveMap = async (maxPreviewMarkers = 33): Promise<ErrorDTO | undefined> => {
       const map = ConfigClassBuilder.attachPrivateInterface(Config.Map).toJSON({skipTags: {secret: true}}) as Record<string, unknown>;
@@ -155,8 +157,23 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       });
     };
 
+    const saveJobs = async (maxSavedProgress = 88): Promise<ErrorDTO | undefined> => {
+      const jobs = ConfigClassBuilder.attachPrivateInterface(Config.Jobs).toJSON({skipTags: {secret: true}}) as Record<string, unknown>;
+      const req: any = {
+        session: {context: {user: {role: UserRoles.Admin}}},
+        sessionOptions: {},
+        query: {},
+        params: {},
+        body: {settingsPath: 'Jobs', settings: {...jobs, maxSavedProgress}},
+      };
+      return new Promise<ErrorDTO | undefined>((resolve) => {
+        SettingsMWs.updateSettings(req, null!, resolve as any).catch(resolve);
+      });
+    };
+
     beforeEach(async () => {
       originalMaxPreviewMarkers = Config.Map.maxPreviewMarkers;
+      originalMaxSavedProgress = Config.Jobs.maxSavedProgress;
       configPath = (ConfigClassBuilder.attachPrivateInterface(await ExtensionConfigWrapper.original()).__options as { configPath: string }).configPath;
       fs.mkdirSync(path.dirname(configPath), {recursive: true});
       savedFile = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null;
@@ -171,6 +188,7 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       Config.resetToDefaults();
       Config.loadSync({preventSaving: true});
       Config.Map.maxPreviewMarkers = originalMaxPreviewMarkers;
+      Config.Jobs.maxSavedProgress = originalMaxSavedProgress;
       SupportedFormats.init();
     });
 
@@ -460,6 +478,186 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
         ProjectPath.ExtensionFolder = prevExtFolder;
         ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(Config);
         fs.rmSync(extDir, {recursive: true, force: true});
+      }
+    });
+
+    it('should not leak secret or raw config values via error causes, server logs, or rendered error responses', async () => {
+      const cases = [
+        {
+          name: 'malformed JSON with secret',
+          content: '{"Server": {"sessionSecret": ["super-secret-token-123"]}, "Map": {',
+          secret: 'super-secret-token-123',
+          expectedLogFragment: 'invalid JSON syntax',
+        },
+        {
+          name: 'out-of-range numeric value',
+          content: JSON.stringify({Server: {port: 987654}, Jobs: {maxSavedProgress: 77}}),
+          secret: '987654',
+          expectedLogFragment: 'Value should be less than 65535',
+        },
+        {
+          name: 'invalid enum value',
+          content: JSON.stringify({Map: {mapProvider: 'secret-enum-val'}, Jobs: {maxSavedProgress: 77}}),
+          secret: 'secret-enum-val',
+          expectedLogFragment: 'Map.mapProvider should be an Enum',
+        },
+      ];
+
+      for (const tc of cases) {
+        fs.writeFileSync(configPath, tc.content);
+        const logged: string[] = [];
+        const origConsoleError = console.error;
+        console.error = (...args: unknown[]) => {
+          logged.push(util.format(...args));
+        };
+        try {
+          const err = await saveMap(33);
+          expect(err, tc.name).to.be.instanceOf(ErrorDTO);
+          expect((err!.details as Error)?.cause, `${tc.name}: no raw cause`).to.be.undefined;
+          expect(util.inspect(err), `${tc.name}: util.inspect`).to.not.contain(tc.secret);
+          expect(err!.message, `${tc.name}: message`).to.not.contain(tc.secret);
+          expect(err!.detailsStr, `${tc.name}: detailsStr`).to.not.contain(tc.secret);
+
+          // Simulate the real Express error handler for a Developer user (keeps detailsStr and logs err)
+          let rendered: unknown = null;
+          const req: any = {
+            method: 'PUT',
+            originalUrl: '/pgapi/settings',
+            session: {context: {user: {role: UserRoles.Developer}}},
+          };
+          const res: any = {
+            headersSent: false,
+            statusCode: 200,
+            status(code: number) {
+              this.statusCode = code;
+              return this;
+            },
+            json(body: unknown) {
+              rendered = body;
+              return this;
+            },
+          };
+          RenderingMWs.renderError(err as unknown as Error, req, res, () => undefined);
+
+          const renderedText = JSON.stringify(rendered);
+          const allLogs = logged.join('\n');
+          expect(renderedText, `${tc.name}: HTTP response`).to.not.contain(tc.secret);
+          expect(renderedText, `${tc.name}: HTTP response path`).to.not.contain(path.dirname(configPath));
+          expect(allLogs, `${tc.name}: server logs`).to.not.contain(tc.secret);
+          expect(allLogs, `${tc.name}: expected log context`).to.contain(tc.expectedLogFragment);
+        } finally {
+          console.error = origConsoleError;
+        }
+      }
+    });
+
+    it('should serialize concurrent settings saves so neither overwrites the other and recover after a failure', async () => {
+      fs.writeFileSync(configPath, JSON.stringify({Map: {maxPreviewMarkers: 50}, Jobs: {maxSavedProgress: 20}}));
+
+      const [mapErr, jobsErr] = await Promise.all([saveMap(44), saveJobs(88)]);
+
+      expect(mapErr).to.be.undefined;
+      expect(jobsErr).to.be.undefined;
+      const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      expect(persisted.Map.maxPreviewMarkers).to.equal(44);
+      expect(persisted.Jobs.maxSavedProgress).to.equal(88);
+      expect(Config.Map.maxPreviewMarkers).to.equal(44);
+      expect(Config.Jobs.maxSavedProgress).to.equal(88);
+
+      // A failing save must release the lock so subsequent queued saves still succeed
+      const media = ConfigClassBuilder.attachPrivateInterface(Config.Media).toJSON({skipTags: {secret: true}});
+      const badReq = {
+        session: {context: {user: {role: UserRoles.Admin}}},
+        body: {settingsPath: 'Media', settings: {...media, folder: path.join(TestHelper.TMP_DIR, 'missing-media-folder')}},
+      } as Request;
+      const failingSave = new Promise<ErrorDTO | undefined>((resolve) => {
+        SettingsMWs.updateSettings(badReq, null!, resolve as any).catch(resolve);
+      });
+      const [badErr, followUpErr] = await Promise.all([failingSave, saveMap(55)]);
+
+      expect(badErr).to.be.instanceOf(ErrorDTO).and.have.property('code', ErrorCodes.SETTINGS_ERROR);
+      expect(followUpErr).to.be.undefined;
+      const afterRecovery = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      expect(afterRecovery.Map.maxPreviewMarkers).to.equal(55);
+      expect(afterRecovery.Jobs.maxSavedProgress).to.equal(88);
+    });
+
+    it('should treat an empty or whitespace-only config.json as a fresh start and preserve array defaults', async () => {
+      for (const empty of ['', '   \n\t  ']) {
+        fs.writeFileSync(configPath, empty);
+
+        const err = await saveMap(33);
+
+        expect(err).to.be.undefined;
+        const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        expect(persisted.Map.maxPreviewMarkers).to.equal(33);
+        expect(persisted.Users.enforcedUsers).to.deep.equal([]);
+        expect(persisted.AlbumCover.Sorting).to.be.an('array').and.not.be.empty;
+      }
+    });
+
+    it('should preserve hyphenated setting paths in sanitized error messages', async () => {
+      const extDir = path.join(TestHelper.TMP_DIR, 'ext-hyphen-error-test');
+      const extFolder = path.join(extDir, 'typed-ext');
+      const prevExtFolder = ProjectPath.ExtensionFolder;
+      fs.mkdirSync(extFolder, {recursive: true});
+      fs.writeFileSync(path.join(extFolder, 'server.js'), 'exports.init = () => {};\n');
+      ProjectPath.ExtensionFolder = extDir;
+      try {
+        const broken = JSON.stringify({
+          Extensions: {extensions: {'typed-ext': {enabled: 'not-a-boolean'}}},
+          Jobs: {maxSavedProgress: 77},
+        });
+        fs.writeFileSync(configPath, broken);
+
+        const err = await saveMap(33);
+
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+        expect(err!.message).to.contain('Extensions.extensions.typed-ext.enabled should be a boolean');
+        expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
+      } finally {
+        ExtensionConfigTemplateLoader.Instance.forgetExtension('typed-ext');
+        ProjectPath.ExtensionFolder = prevExtFolder;
+        ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(Config);
+        fs.rmSync(extDir, {recursive: true, force: true});
+      }
+    });
+
+    it('should report errors in the file __defaults block as config file errors rather than CLI/ENV errors', async () => {
+      const cases = [
+        {
+          content: JSON.stringify({__defaults: 'bad', Jobs: {maxSavedProgress: 77}}),
+          expectedReason: '__defaults must be a JSON object',
+        },
+        {
+          content: JSON.stringify({__defaults: [], Jobs: {maxSavedProgress: 77}}),
+          expectedReason: '__defaults must be a JSON object',
+        },
+        {
+          content: JSON.stringify({__defaults: null, Jobs: {maxSavedProgress: 77}}),
+          expectedReason: '__defaults must be a JSON object',
+        },
+        {
+          content: JSON.stringify({__defaults: {Server: {port: 65536}}, Jobs: {maxSavedProgress: 77}}),
+          expectedReason: 'out of the allowed range',
+        },
+        {
+          content: JSON.stringify({__defaults: {Server: {Log: null}}, Jobs: {maxSavedProgress: 77}}),
+          expectedReason: 'invalid configuration value',
+        },
+      ];
+
+      for (const tc of cases) {
+        fs.writeFileSync(configPath, tc.content);
+
+        const err = await saveMap(33);
+
+        expect(err, tc.content).to.be.instanceOf(ErrorDTO);
+        expect(err!.code, tc.content).to.equal(ErrorCodes.SETTINGS_ERROR);
+        expect(err!.message, tc.content).to.contain(tc.expectedReason).and.to.contain('Fix the file by hand');
+        expect(err!.message, tc.content).to.not.contain('command-line or environment configuration');
+        expect(fs.readFileSync(configPath, 'utf8')).to.equal(tc.content);
       }
     });
   });
