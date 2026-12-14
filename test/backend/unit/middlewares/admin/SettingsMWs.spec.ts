@@ -259,7 +259,33 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       }
     });
 
-    it('should read config.json only once during strict loading so a transient second read cannot lose settings', async () => {
+    it('should report a dedicated message for a non-object JSON root and sanitized messages for enum/integer errors', async () => {
+      for (const root of ['[]', 'null']) {
+        fs.writeFileSync(configPath, root);
+        const err = await saveMap(33);
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect(err!.message).to.contain('configuration root must be a JSON object');
+        expect(fs.readFileSync(configPath, 'utf8')).to.equal(root);
+      }
+
+      const badEnum = JSON.stringify({Map: {mapProvider: 'invalid-provider'}, Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, badEnum);
+      const enumErr = await saveMap(33);
+      expect(enumErr).to.be.instanceOf(ErrorDTO);
+      expect(enumErr!.message).to.contain('Map.mapProvider should be an Enum');
+      expect(enumErr!.message).to.not.contain('invalid-provider');
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(badEnum);
+
+      const badInt = JSON.stringify({Map: {maxPreviewMarkers: 'not-a-number'}, Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, badInt);
+      const intErr = await saveMap(33);
+      expect(intErr).to.be.instanceOf(ErrorDTO);
+      expect(intErr!.message).to.contain('should be an unsigned integer');
+      expect(intErr!.message).to.not.contain('not-a-number');
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(badInt);
+    });
+
+    it('should read config.json only once across an entire settings save so a transient second read cannot lose settings', async () => {
       const valid = JSON.stringify({Jobs: {maxSavedProgress: 77}});
       fs.writeFileSync(configPath, valid);
       const origReadFile = fs.promises.readFile;
@@ -275,9 +301,12 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
         return origReadFile.apply(fs.promises, args);
       };
       try {
-        const cfg = await ExtensionConfigWrapper.original(false, true);
+        const err = await saveMap(44);
+        expect(err).to.be.undefined;
         expect(reads).to.equal(1);
-        expect(cfg.Jobs.maxSavedProgress).to.equal(77);
+        const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        expect(persisted.Map.maxPreviewMarkers).to.equal(44);
+        expect(persisted.Jobs.maxSavedProgress).to.equal(77);
       } finally {
         fs.promises.readFile = origReadFile;
       }
@@ -298,13 +327,16 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
       }
     });
 
-    it('should save settings on a first start without an existing config.json', async () => {
+    it('should save settings on a first start without an existing config.json and preserve array defaults', async () => {
       fs.rmSync(configPath, {force: true});
 
       const err = await saveMap(33);
 
       expect(err).to.be.undefined;
-      expect(JSON.parse(fs.readFileSync(configPath, 'utf8')).Map.maxPreviewMarkers).to.equal(33);
+      const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      expect(persisted.Map.maxPreviewMarkers).to.equal(33);
+      expect(persisted.Users.enforcedUsers).to.deep.equal([]);
+      expect(persisted.AlbumCover.Sorting).to.be.an('array').and.not.be.empty;
       expect(Config.Map.maxPreviewMarkers).to.equal(33);
     });
 

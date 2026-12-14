@@ -15,7 +15,12 @@ const LOG_TAG = '[ExtensionConfigWrapper]';
  */
 export class ExtensionConfigWrapper {
 
+  private static readonly NON_OBJECT_ROOT_ERROR = 'configuration root must be a JSON object';
+
   private static sanitizeReadError(e: unknown): string {
+    if (e instanceof Error && e.message === ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR) {
+      return ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR;
+    }
     if (e instanceof SyntaxError) {
       return 'invalid JSON syntax';
     }
@@ -23,11 +28,15 @@ export class ExtensionConfigWrapper {
       return 'file could not be read';
     }
     if (e instanceof Error) {
-      const typeMatch = /^([A-Za-z0-9_.[\]]+ should be [A-Za-z ]+)$/.exec(e.message);
+      const enumMatch = /^([A-Za-z0-9_.[\]]+ should be an Enum) from values:/.exec(e.message);
+      if (enumMatch) {
+        return enumMatch[1];
+      }
+      const typeMatch = /^([A-Za-z0-9_.[\]]+ should be (?:an? )?[A-Za-z ]+)$/.exec(e.message);
       if (typeMatch) {
         return typeMatch[1];
       }
-      const gotMatch = /^([A-Za-z0-9_.[\]]+ should be (?:a )?[A-Za-z]+), got:/.exec(e.message);
+      const gotMatch = /^([A-Za-z0-9_.[\]]+ should be (?:an? )?[A-Za-z ]+), got:/.exec(e.message);
       if (gotMatch) {
         return gotMatch[1];
       }
@@ -60,7 +69,7 @@ export class ExtensionConfigWrapper {
     }
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new SyntaxError('Configuration root must be a JSON object');
+      throw new Error(ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR);
     }
     // Consume the exact validated file contents once on `pc` so every validation error
     // (including range Errors and ConstraintErrors, which typeconfig 2.5.0's load() swallows)
@@ -85,8 +94,19 @@ export class ExtensionConfigWrapper {
   }
 
   /**
+   * Creates an in-memory copy of an already loaded config with extension templates attached,
+   * without reading from disk again.
+   */
+  static clone(source: PrivateConfigClass & IConfigClass): PrivateConfigClass & IConfigClass {
+    const copy = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
+    ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(copy);
+    (copy as unknown as {__loadJSONObject(json: unknown): void}).__loadJSONObject(source.toJSON());
+    return copy;
+  }
+
+  /**
    * The saved config, with the env and CLI settings on top.
-   * Never writes back to disk, so reading settings cannot overwrite a broken config.json.
+   * Never writes back to disk over an existing config.json, so reading settings cannot overwrite a broken file.
    * @param throwOnError - throw if the file can't be fully read. Otherwise the rest of it is at its defaults, so saving it would lose settings.
    */
   static async original(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
@@ -110,8 +130,11 @@ export class ExtensionConfigWrapper {
       // TODO make sure that all extensions are present even after loading them from file
     } catch (e) {
       if (throwOnError) {
-        console.error(LOG_TAG, `Can't read the config file ${configPath}:`, e);
         const reason = ExtensionConfigWrapper.sanitizeReadError(e);
+        const errCode = e && typeof e === 'object' && 'code' in e && typeof (e as NodeJS.ErrnoException).code === 'string'
+          ? ` (${(e as NodeJS.ErrnoException).code})`
+          : '';
+        console.error(LOG_TAG, `Can't read the config file ${configPath}: ${reason}${errCode}`);
         throw new Error(`Can't read the config file (${reason}). ` +
           'Nothing was saved, so none of its settings is lost. Fix the file by hand, then restart the app.', {cause: e});
       }

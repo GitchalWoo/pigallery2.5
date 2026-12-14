@@ -106,19 +106,24 @@ describe('Extension filesystem containment', () => {
     const config = await ExtensionConfigWrapper.original();
     const configPath = (ConfigClassBuilder.attachPrivateInterface(config).__options as { configPath: string }).configPath;
     const file = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null;
-    // everything after the broken value would be saved with its default
-    const broken = JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}});
+    // everything after the broken value would be saved with its default (both type errors and range errors)
+    const brokenCases = [
+      JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}}),
+      JSON.stringify({Server: {port: 65536}, Jobs: {maxSavedProgress: 77}}),
+    ];
     try {
       await manager.reloadExtension('to-delete');
       assert.ok(manager.extObjects['to-delete']);
-      fs.writeFileSync(configPath, broken);
+      for (const broken of brokenCases) {
+        fs.writeFileSync(configPath, broken);
 
-      await assert.rejects(manager.deleteExtension('to-delete'), /Can't read the config file/);
-      assert.equal(fs.readFileSync(configPath, 'utf8'), broken);
-      // nothing is changed before the config is known to be readable: the extension still runs, its folder stays
-      assert.ok(manager.extObjects['to-delete']);
-      assert.equal(fs.existsSync(path.join(folder, 'cleaned')), false);
-      assert.ok(fs.existsSync(serverEntry));
+        await assert.rejects(manager.deleteExtension('to-delete'), /Can't read the config file/);
+        assert.equal(fs.readFileSync(configPath, 'utf8'), broken);
+        // nothing is changed before the config is known to be readable: the extension still runs, its folder stays
+        assert.ok(manager.extObjects['to-delete']);
+        assert.equal(fs.existsSync(path.join(folder, 'cleaned')), false);
+        assert.ok(fs.existsSync(serverEntry));
+      }
     } finally {
       if (file === null) {
         fs.unlinkSync(configPath);
