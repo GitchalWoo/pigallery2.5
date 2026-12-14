@@ -359,6 +359,37 @@ describe('GalleryGridComponent', () => {
       expect(renderedMedia()).toContain(firstVisible);
     });
 
+    it('should keep the target group visible when browser scrollTo quantizes fractional pixels', async () => {
+      const days: MediaGroup[] = Array.from({length: 8}, (_, i) => ({
+        name: 'day ' + i,
+        key: String(i),
+        media: [],
+        placeholderCount: 5,
+      }));
+      fixture.componentRef.setInput('mediaGroups', days);
+      component.ngOnChanges();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Make gridTop + groupTop land on a fractional pixel < 0.5, where Math.round() would drop above the group boundary.
+      const targetGroup = layout().groupByKey('5')!;
+      const groupTop = layout().groupTop(targetGroup)!;
+      const frac = groupTop - Math.floor(groupTop);
+      const gridTop = 100 + (frac >= 0.4 ? 1.25 - frac : 0.25 - frac);
+      vi.spyOn(component.gridContainer().nativeElement, 'getBoundingClientRect').mockImplementation(() => ({
+        top: gridTop - scrollY,
+      } as DOMRect));
+      vi.spyOn(window, 'scrollTo').mockImplementation((options) => {
+        scrollY = Math.round((options as ScrollToOptions).top!);
+      });
+
+      component.scrollToGroup('5');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.firstVisibleGroup()?.key).toBe('5');
+    });
+
     // e.g. 200k photos: a page can't be that high, it holds a window of the grid, see GridScrollWindow
     describe('of a grid higher than a page can be', () => {
       const originalMax = GridScrollWindow.MAX_HEIGHT;
