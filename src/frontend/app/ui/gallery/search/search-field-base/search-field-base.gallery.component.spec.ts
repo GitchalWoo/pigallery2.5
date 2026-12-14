@@ -264,6 +264,22 @@ describe('GallerySearchFieldBaseComponent - OpenStreetMap geocoder attribution',
 
     const el = await rendered(fixture);
     expect(el.querySelector('[role="listbox"]')).toBeNull();
+    expect(el.querySelector('.geocoder-attribution')).not.toBeNull();
+    expect(el.querySelector('.geocoder-attribution-floating')).toBeNull();
+    expect(osmLink(el)).not.toBeNull();
+  });
+
+  it('uses floating attribution only when floatingAttribution is enabled (navbar)', async () => {
+    autoComplete.mockReturnValue({items: [], more: null});
+    const fixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    fixture.componentRef.setInput('floatingAttribution', true);
+    await rendered(fixture);
+    fixture.componentInstance.rawSearchText.set('10-km-from:Budapest');
+    fixture.componentInstance.onSearchChange();
+
+    const el = await rendered(fixture);
+    expect(el.querySelector('.geocoder-attribution-floating')).not.toBeNull();
+    expect(el.querySelector('.geocoder-attribution')).toBeNull();
     expect(osmLink(el)).not.toBeNull();
   });
 

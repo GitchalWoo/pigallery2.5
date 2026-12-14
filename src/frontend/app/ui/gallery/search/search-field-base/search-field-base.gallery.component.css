@@ -13,7 +13,7 @@
   z-index: 7;
 }
 
-.geocoder-attribution {
+.geocoder-attribution-floating {
   position: absolute;
   left: 0;
   top: 34px;

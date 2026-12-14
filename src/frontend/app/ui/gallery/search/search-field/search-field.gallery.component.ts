@@ -9,6 +9,7 @@ import {Utils} from '../../../../../../common/Utils';
 import {GallerySearchFieldBaseComponent} from '../search-field-base/search-field-base.gallery.component';
 import {NgIconComponent} from '@ng-icons/core';
 import {GallerySearchQueryBuilderComponent} from '../query-builder/query-bulder.gallery.component';
+import {hasDistanceSearchText, isDefaultOsmGeocoder} from '../geocoder-attribution';
 
 @Component({
   selector: 'app-gallery-search-field',
@@ -43,6 +44,10 @@ export class GallerySearchFieldComponent
   public rawSearchText = '';
   public searchQueryDTO!: SearchQueryDTO; // set by writeValue()
   private searchModalRef: BsModalRef | null = null;
+
+  get showOsmGeocoderAttribution(): boolean {
+    return isDefaultOsmGeocoder() && hasDistanceSearchText(this.rawSearchText);
+  }
 
   constructor(
     private autoCompleteService: AutoCompleteService,

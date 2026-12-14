@@ -85,13 +85,19 @@
         </div>
       }
     </div>
-  } @else if (showOsmGeocoderAttribution()) {
-    <div class="geocoder-attribution px-2 py-1 text-end small text-muted">
+  } @else if (floatingAttribution() && showOsmGeocoderAttribution()) {
+    <div class="geocoder-attribution-floating px-2 py-1 text-end small text-muted">
       Nominatim &copy;
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
     </div>
   }
 
 </div>
+@if (!floatingAttribution() && showPersistentAttribution() && autoCompleteRenders().length === 0 && showOsmGeocoderAttribution()) {
+  <div class="form-text text-end small mt-1 geocoder-attribution">
+    Nominatim &copy;
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
+  </div>
+}
 
 

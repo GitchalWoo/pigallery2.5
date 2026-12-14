@@ -39,6 +39,10 @@ export class GallerySearchFieldBaseComponent
   readonly placeholder = input($localize`Search`);
   // the label of the Enter key of phone keyboards; only fields where Enter searches set it to 'search'
   readonly enterKeyHint = input<'search' | undefined>(undefined);
+  // overlay below the input in fixed-height toolbars (navbar); settings forms keep normal document flow
+  readonly floatingAttribution = input(false);
+  // allows a wrapper (e.g. search-field input-group) to render the persistent attribution outside its flex row
+  readonly showPersistentAttribution = input(true);
   // not 'search': that is also a native DOM event of the host element
   readonly searchSubmit = output<void>();
 
