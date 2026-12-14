@@ -17,6 +17,7 @@ import {ObjectManagers} from '../model/ObjectManagers';
 import {CSRFProtection} from '../middlewares/CSRFProtection';
 import {SafePath} from '../model/fileaccess/SafePath';
 import {HTTPSecurity} from '../middlewares/HTTPSecurity';
+import {isDefaultGeocoderEndpoint} from '../model/database/LocationManager';
 
 const localizedBundleName = /^([a-z0-9-]+)\.(?:main|chunk|polyfills)-[a-f0-9]{32}\.js$/;
 const hashedStylesheetName = /^styles-[A-Z0-9]{8}\.css$/;
@@ -135,6 +136,7 @@ export class PublicRouter {
       res.tpl['usedTheme'] = Config.Gallery.Themes.enabled ? selectedTheme : '';
 
       res.tpl['UIExtensionConfigs'] = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
+      res.tpl['GeocoderDefaultOSM'] = isDefaultGeocoderEndpoint();
 
       return CSRFProtection.issueToken(req, res, next);
     };

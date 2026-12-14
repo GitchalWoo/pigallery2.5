@@ -23,10 +23,13 @@ WORKDIR /build
 COPY package*.json ./
 RUN npm ci
 COPY . /build
-RUN npm run create-release
+RUN npm run create-release -- --skip-opt-packages=ffmpeg-static,ffprobe-static --force-opt-packages --skip-zip
 WORKDIR /build/release
-RUN npm install --no-package-lock node-addon-api@8.9.2 node-gyp@13.1.0 && \
+RUN npm ci --omit=dev && \
+    npm install --no-package-lock --no-save node-addon-api@8.9.2 node-gyp@13.2.0 && \
     npm run build --prefix node_modules/sharp && \
+    npm prune --omit=dev && \
+    npm cache clean --force && \
     mkdir -p /build/release/data/config \
              /build/release/data/db \
              /build/release/data/images \
@@ -62,8 +65,9 @@ RUN apt-get update \
 COPY --from=builder /build/release /app
 COPY --from=builder /usr/local/lib /usr/local/lib
 
-# Run build time diagnostics to make sure the app would work after build is finished
-RUN ["node", "--expose-gc", "./src/backend/index", "--run-diagnostics", "--config-path=/app/diagnostics-config.json", "--Server-Log-level=silly"]
+# Run build time diagnostics and verify build-only tooling was pruned from the runtime image
+RUN node -e 'const fs = require("node:fs"); if (fs.existsSync("/app/node_modules/node-gyp")) { console.error("Unexpected build tool in runtime image: node-gyp"); process.exit(1); } if (!fs.existsSync("/app/dist/en/browser-compatibility.js")) { console.error("Missing browser-compatibility.js in runtime image"); process.exit(1); }' && \
+    node --expose-gc ./src/backend/index --run-diagnostics --config-path=/app/diagnostics-config.json --Server-Log-level=silly
 HEALTHCHECK --interval=40s --timeout=30s --retries=3 --start-period=60s \
   CMD ["sh", "-c", "wget --quiet --tries=1 --no-check-certificate --spider http://127.0.0.1:80/heartbeat || exit 1"]
 

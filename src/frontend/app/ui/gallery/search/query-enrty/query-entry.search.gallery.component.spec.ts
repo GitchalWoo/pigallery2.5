@@ -5,6 +5,7 @@ import {ionAddOutline, ionTrashOutline} from '@ng-icons/ionicons';
 import {GallerySearchQueryEntryComponent} from './query-entry.search.gallery.component';
 import {
   type ANDSearchQuery,
+  type DistanceSearch,
   type RangeSearch,
   type SearchQueryDTO,
   SearchQueryTypes,
@@ -70,5 +71,48 @@ describe('GallerySearchQueryEntryComponent Add button', () => {
       .map(d => (d.componentInstance as NgIconComponent).name());
     expect(iconNames).toContain('ionAddOutline');
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('No icon named'));
+  });
+});
+
+describe('GallerySearchQueryEntryComponent geocoder attribution', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows OpenStreetMap attribution on distance search when using the default Nominatim provider', async () => {
+    vi.stubGlobal('ServerInject', {GeocoderDefaultOSM: true});
+    TestBed.configureTestingModule({
+      imports: [GallerySearchQueryEntryComponent, NgIconsModule.withIcons({ionAddOutline, ionTrashOutline})],
+    });
+    const fixture = TestBed.createComponent(GallerySearchQueryEntryComponent);
+    fixture.componentInstance.writeValue({
+      type: SearchQueryTypes.distance,
+      distance: 10,
+      from: {value: 'Budapest'},
+    } as DistanceSearch);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="https://www.openstreetmap.org/copyright"]');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('OpenStreetMap');
+  });
+
+  it('hides OpenStreetMap attribution when a custom geocoder provider is configured', async () => {
+    vi.stubGlobal('ServerInject', {GeocoderDefaultOSM: false});
+    TestBed.configureTestingModule({
+      imports: [GallerySearchQueryEntryComponent, NgIconsModule.withIcons({ionAddOutline, ionTrashOutline})],
+    });
+    const fixture = TestBed.createComponent(GallerySearchQueryEntryComponent);
+    fixture.componentInstance.writeValue({
+      type: SearchQueryTypes.distance,
+      distance: 10,
+      from: {value: 'Budapest'},
+    } as DistanceSearch);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="https://www.openstreetmap.org/copyright"]');
+    expect(link).toBeNull();
   });
 });

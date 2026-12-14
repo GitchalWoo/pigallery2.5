@@ -216,3 +216,97 @@ describe('GallerySearchFieldBaseComponent - autocomplete results', () => {
     expect(fixture.componentInstance.SearchHint()).toBe('person:al');
   });
 });
+
+describe('GallerySearchFieldBaseComponent - OpenStreetMap geocoder attribution', () => {
+  const oldEnabled = Config.Search.AutoComplete.enabled;
+  let autoComplete: ReturnType<typeof vi.fn<(text: {current: string}) => AutoCompleteResult>>;
+
+  beforeEach(() => {
+    Config.Search.AutoComplete.enabled = true;
+    vi.stubGlobal('ServerInject', {GeocoderDefaultOSM: true});
+    autoComplete = vi.fn().mockReturnValue({items: [], more: null});
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideZonelessTesting()]
+    });
+    TestBed.overrideComponent(GallerySearchFieldBaseComponent, {
+      set: {providers: [{provide: AutoCompleteService, useValue: {autoComplete, getPrefixLessSearchText: (t: string) => t}}]}
+    });
+  });
+
+  afterEach(() => {
+    Config.Search.AutoComplete.enabled = oldEnabled;
+    vi.unstubAllGlobals();
+  });
+
+  const osmLink = (el: HTMLElement) =>
+    el.querySelector('a[href="https://www.openstreetmap.org/copyright"]');
+
+  it('shows attribution when a distance autocomplete suggestion is visible', async () => {
+    autoComplete.mockReturnValue({
+      items: [{value: 'Budapest', type: SearchQueryTypes.distance, queryHint: '10-km-from:Budapest'}],
+      more: null,
+    });
+    const fixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    await rendered(fixture);
+    fixture.componentInstance.rawSearchText.set('10-km-from:Budapest');
+    fixture.componentInstance.onSearchChange();
+
+    const el = await rendered(fixture);
+    expect(osmLink(el)).not.toBeNull();
+  });
+
+  it('shows attribution for a distance query even when autocomplete has no matching suggestions', async () => {
+    autoComplete.mockReturnValue({items: [], more: null});
+    const fixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    await rendered(fixture);
+    fixture.componentInstance.rawSearchText.set('10-km-from:Budapest');
+    fixture.componentInstance.onSearchChange();
+
+    const el = await rendered(fixture);
+    expect(el.querySelector('[role="listbox"]')).toBeNull();
+    expect(el.querySelector('.geocoder-attribution')).not.toBeNull();
+    expect(el.querySelector('.geocoder-attribution-floating')).toBeNull();
+    expect(osmLink(el)).not.toBeNull();
+  });
+
+  it('uses floating attribution only when floatingAttribution is enabled (navbar)', async () => {
+    autoComplete.mockReturnValue({items: [], more: null});
+    const fixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    fixture.componentRef.setInput('floatingAttribution', true);
+    await rendered(fixture);
+    fixture.componentInstance.rawSearchText.set('10-km-from:Budapest');
+    fixture.componentInstance.onSearchChange();
+
+    const el = await rendered(fixture);
+    expect(el.querySelector('.geocoder-attribution-floating')).not.toBeNull();
+    expect(el.querySelector('.geocoder-attribution')).toBeNull();
+    expect(osmLink(el)).not.toBeNull();
+  });
+
+  it('shows attribution for a distance query when autocomplete is disabled', async () => {
+    Config.Search.AutoComplete.enabled = false;
+    const fixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    await rendered(fixture);
+    fixture.componentInstance.rawSearchText.set('10-km-from:Budapest');
+    fixture.componentInstance.onSearchChange();
+
+    const el = await rendered(fixture);
+    expect(autoComplete).not.toHaveBeenCalled();
+    expect(osmLink(el)).not.toBeNull();
+  });
+
+  it('hides attribution for non-distance queries or when a custom geocoder is configured', async () => {
+    const fixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    await rendered(fixture);
+    fixture.componentInstance.rawSearchText.set('person:Alice');
+    fixture.componentInstance.onSearchChange();
+    expect(osmLink(await rendered(fixture))).toBeNull();
+
+    vi.stubGlobal('ServerInject', {GeocoderDefaultOSM: false});
+    const customFixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    await rendered(customFixture);
+    customFixture.componentInstance.rawSearchText.set('10-km-from:Budapest');
+    customFixture.componentInstance.onSearchChange();
+    expect(osmLink(await rendered(customFixture))).toBeNull();
+  });
+});

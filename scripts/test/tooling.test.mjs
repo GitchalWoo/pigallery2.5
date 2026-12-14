@@ -3,7 +3,8 @@ import {mkdtemp, mkdir, readFile, readdir, rm, writeFile} from 'node:fs/promises
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {localizeBundles} from '../tooling.mjs';
+import vm from 'node:vm';
+import {localizeBundles, root} from '../tooling.mjs';
 import {releasePackage} from '../release.mjs';
 
 test('localized bundles match each index and repeat safely without touching assets', async t => {
@@ -93,4 +94,90 @@ test('ordinary releases preserve optional dependencies', () => {
 test('release skip flags accept space-separated package patterns', () => {
   const pkg = releasePackage(source, {skipOptional: 'ffmpeg ffprobe'});
   assert.deepEqual(pkg.optionalDependencies, {mysql2: '3.24.5'});
+});
+
+test('browser-compatibility.js handles actual localized bundle names from localizeBundles', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pg-compat-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+
+  for (const locale of ['en', 'pt-br']) {
+    const localeDir = path.join(dir, locale);
+    await mkdir(localeDir);
+    await writeFile(path.join(localeDir, 'index.html'), '<script src="main-ABC.js" type="module"></script><script src="polyfills-ABC.js" type="module"></script><link rel="modulepreload" href="./chunk-A_B-c.js">');
+    await writeFile(path.join(localeDir, 'main-ABC.js'), 'export const x = 1;');
+    await writeFile(path.join(localeDir, 'polyfills-ABC.js'), 'export {};');
+    await writeFile(path.join(localeDir, 'chunk-A_B-c.js'), 'export const y = 2;');
+  }
+  await localizeBundles(dir);
+
+  const compatScript = await readFile(path.join(root, 'src/frontend/browser-compatibility.js'), 'utf8');
+  const runCompatEvent = ({baseURI, filename, error}) => {
+    const loading = {textContent: 'Loading...'};
+    const listeners = [];
+    const context = {
+      document: {
+        baseURI,
+        getElementById: (id) => (id === 'app-loading-text' ? loading : null),
+      },
+      window: {
+        addEventListener: (type, fn) => {
+          if (type === 'error') listeners.push(fn);
+        },
+      },
+    };
+    vm.runInNewContext(compatScript, context);
+    for (const listener of listeners) {
+      listener({filename, error, message: String(error)});
+    }
+    return loading.textContent;
+  };
+
+  const baseURI = 'https://gallery.example/photos/';
+  for (const locale of ['en', 'pt-br']) {
+    const files = (await readdir(path.join(dir, locale))).filter(name => name.endsWith('.js'));
+    assert.equal(files.length, 3);
+    for (const file of files) {
+      const notice = runCompatEvent({
+        baseURI,
+        filename: `${baseURI}${file}?cache=1`,
+        error: new SyntaxError('Unexpected token'),
+      });
+      assert.match(notice, /This browser is too old/, `expected notice for ${file}`);
+
+      const nonSyntax = runCompatEvent({
+        baseURI,
+        filename: `${baseURI}${file}`,
+        error: new TypeError('Failed to fetch'),
+      });
+      assert.equal(nonSyntax, 'Loading...');
+
+      const otherOrigin = runCompatEvent({
+        baseURI,
+        filename: `https://cdn.other.example/photos/${file}`,
+        error: new SyntaxError('Unexpected token'),
+      });
+      assert.equal(otherOrigin, 'Loading...');
+    }
+  }
+});
+
+test('localizeBundles fails when index.html references a missing browser-compatibility.js', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'pg-missing-compat-'));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  const localeDir = path.join(dir, 'en');
+  await mkdir(localeDir);
+  await writeFile(path.join(localeDir, 'index.html'), '<script src="browser-compatibility.js"></script><script src="main-ABC.js" type="module"></script>');
+  await writeFile(path.join(localeDir, 'main-ABC.js'), 'export const x = 1;');
+
+  await assert.rejects(() => localizeBundles(dir), /Missing browser-compatibility\.js/);
+});
+
+test('.dockerignore keeps src/frontend/browser-compatibility.js in the Docker build context', async () => {
+  const lines = (await readFile(path.join(root, '.dockerignore'), 'utf8'))
+    .split(/\r?\n/)
+    .map(line => line.trim());
+  const excludeIdx = lines.indexOf('src/**/*.js');
+  const includeIdx = lines.indexOf('!src/frontend/browser-compatibility.js');
+  assert.ok(excludeIdx >= 0, 'expected src/**/*.js exclusion in .dockerignore');
+  assert.ok(includeIdx > excludeIdx, 'expected !src/frontend/browser-compatibility.js after src/**/*.js in .dockerignore');
 });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {parseArgs} from 'node:util';
 import {ZipArchive} from 'archiver';
-import {buildFrontend, root, runTool} from './tooling.mjs';
+import {buildFrontend, root, run, runTool} from './tooling.mjs';
 import {createBuildInfo} from './build-info.mjs';
 
 export function releasePackage(source, {skipOptional = '', forceOptional = false, buildTime, buildCommitHash, appVersion, appVersionUrl} = {}) {
@@ -41,6 +41,12 @@ export async function createRelease(options = {}) {
   }
   const source = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   await writeFile(path.join(releaseDir, 'package.json'), JSON.stringify(releasePackage(source, {...options, ...buildInfo}), null, 2) + '\n');
+  const lockArgs = ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'];
+  if (process.env.npm_execpath && path.extname(process.env.npm_execpath).toLowerCase() === '.js') {
+    await run(process.execPath, [process.env.npm_execpath, ...lockArgs], {cwd: releaseDir});
+  } else {
+    await run('npm', lockArgs, {cwd: releaseDir, shell: process.platform === 'win32'});
+  }
   if (options.skipZip) {
     console.log('Release ready: release/');
     return;

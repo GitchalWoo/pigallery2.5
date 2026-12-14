@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {readFile, readdir, rename, writeFile} from 'node:fs/promises';
+import {access, readFile, readdir, rename, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
@@ -57,6 +57,14 @@ export async function localizeBundles(outputPath) {
     } catch (error) {
       if (error.code === 'ENOENT') continue;
       throw error;
+    }
+    if (/\bsrc=["'](?:\.\/)?browser-compatibility\.js["']/.test(html)) {
+      const compatPath = path.join(dir, 'browser-compatibility.js');
+      try {
+        await access(compatPath);
+      } catch {
+        throw new Error(`Missing browser-compatibility.js referenced by ${indexPath}`);
+      }
     }
     const originalHtml = html;
     // Angular 22.3's parse5 HTML rewriter escapes `<` and `>` inside attribute values

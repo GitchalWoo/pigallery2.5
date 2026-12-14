@@ -3,6 +3,7 @@
   <app-gallery-search-field-base [(ngModel)]="rawSearchText"
                                  (ngModelChange)="validateRawSearchText()"
                                  class="search-field col p-0 rounded-start-2"
+                                 [showPersistentAttribution]="false"
                                  (searchSubmit)="searchSubmit.emit()"
                                  [placeholder]="placeholder()"
                                  name="search-field">
@@ -13,6 +14,12 @@
     <ng-icon name="ionChevronDownOutline"></ng-icon>
   </button>
 </div>
+@if (showOsmGeocoderAttribution) {
+  <div class="form-text text-end small mt-1 geocoder-attribution">
+    Nominatim &copy;
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>
+  </div>
+}
 
 
 <ng-template #searchModal>

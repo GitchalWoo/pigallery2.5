@@ -9,6 +9,7 @@ import {
   PhotoWorker,
   ThumbnailSourceType,
 } from '../../../../../src/backend/model/fileaccess/PhotoWorker';
+import {ExifrReader} from '../../../../../src/backend/model/fileaccess/ExifrReader';
 
 describe('PhotoWorker RAW Preview Safety and Orientation', () => {
   const tempDir = path.join(__dirname, '../../../../../test/tmp/photoworker-raw-safety-tests');
@@ -305,7 +306,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
   });
 
   describe('Candidate Fallback Sequencing (getRawPreview & render fallback)', () => {
-    const exifr = require('exifr');
     const mockRawFile = path.join(tempDir, 'mock_raw_fallback.cr2');
 
     it('should fallback to candidate 2 (thumbnail offset) when candidate 1 (strip) fails decode', async () => {
@@ -320,10 +320,10 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
       const combined = Buffer.concat([corruptData, validJpeg]);
       await fs.promises.writeFile(mockRawFile, combined);
 
-      const origParse = exifr.parse;
-      const origThumb = exifr.thumbnail;
+      const origParse = ExifrReader.parse;
+      const origThumb = ExifrReader.thumbnail;
       try {
-        exifr.parse = async (): Promise<any> => ({
+        ExifrReader.parse = async (): Promise<any> => ({
           ifd0: {
             StripOffsets: 0,
             StripByteCounts: 50,
@@ -332,15 +332,15 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
             Orientation: 1,
           }
         });
-        exifr.thumbnail = async (): Promise<any> => null;
+        ExifrReader.thumbnail = async (): Promise<any> => undefined;
 
         const preview = await ImageRendererFactory.getRawPreview(mockRawFile);
         expect(preview).to.not.be.null;
         expect(preview!.source).to.equal('thumbnail');
         expect(preview!.buffer.length).to.equal(validJpeg.length);
       } finally {
-        exifr.parse = origParse;
-        exifr.thumbnail = origThumb;
+        ExifrReader.parse = origParse;
+        ExifrReader.thumbnail = origThumb;
       }
     });
 
@@ -351,47 +351,47 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
 
       await fs.promises.writeFile(mockRawFile, Buffer.from('RAW_HEADER_DATA_NO_STRIPS'));
 
-      const origParse = exifr.parse;
-      const origThumb = exifr.thumbnail;
+      const origParse = ExifrReader.parse;
+      const origThumb = ExifrReader.thumbnail;
       try {
-        exifr.parse = async (): Promise<any> => ({
+        ExifrReader.parse = async (): Promise<any> => ({
           ifd0: {
             StripOffsets: 999999, // beyond EOF
             StripByteCounts: 500,
             Orientation: 6,
           }
         });
-        exifr.thumbnail = async (): Promise<any> => validThumb;
+        ExifrReader.thumbnail = async (): Promise<any> => validThumb;
 
         const preview = await ImageRendererFactory.getRawPreview(mockRawFile);
         expect(preview).to.not.be.null;
         expect(preview!.source).to.equal('exifr-thumb');
         expect(preview!.orientation).to.equal(6); // inherited container orientation
       } finally {
-        exifr.parse = origParse;
-        exifr.thumbnail = origThumb;
+        ExifrReader.parse = origParse;
+        ExifrReader.thumbnail = origThumb;
       }
     });
 
     it('should return null when all preview candidates fail', async () => {
       await fs.promises.writeFile(mockRawFile, Buffer.from('SHORT'));
 
-      const origParse = exifr.parse;
-      const origThumb = exifr.thumbnail;
+      const origParse = ExifrReader.parse;
+      const origThumb = ExifrReader.thumbnail;
       try {
-        exifr.parse = async (): Promise<any> => ({
+        ExifrReader.parse = async (): Promise<any> => ({
           ifd0: {
             StripOffsets: 100,
             StripByteCounts: 200,
           }
         });
-        exifr.thumbnail = async (): Promise<any> => null;
+        ExifrReader.thumbnail = async (): Promise<any> => undefined;
 
         const preview = await ImageRendererFactory.getRawPreview(mockRawFile);
         expect(preview).to.be.null;
       } finally {
-        exifr.parse = origParse;
-        exifr.thumbnail = origThumb;
+        ExifrReader.parse = origParse;
+        ExifrReader.thumbnail = origThumb;
       }
     });
 
@@ -402,12 +402,12 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         create: {width: 50, height: 50, channels: 3, background: {r: 10, g: 200, b: 50}}
       }).jpeg().toFile(fallbackFile);
 
-      const origParse = exifr.parse;
-      const origThumb = exifr.thumbnail;
+      const origParse = ExifrReader.parse;
+      const origThumb = ExifrReader.thumbnail;
       try {
         // Force getRawPreview to return null
-        exifr.parse = async (): Promise<any> => ({});
-        exifr.thumbnail = async (): Promise<any> => null;
+        ExifrReader.parse = async (): Promise<any> => ({});
+        ExifrReader.thumbnail = async (): Promise<any> => undefined;
 
         const outPath = path.join(tempDir, 'fallback_rendered.webp');
         await PhotoWorker.renderFromImage({
@@ -428,8 +428,93 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         expect(meta.width).to.equal(40);
         expect(meta.height).to.equal(40);
       } finally {
-        exifr.parse = origParse;
-        exifr.thumbnail = origThumb;
+        ExifrReader.parse = origParse;
+        ExifrReader.thumbnail = origThumb;
+      }
+    });
+  });
+
+  describe('Real-File RAW Preview Handle Ownership', () => {
+    const trackHandlesFor = async <T>(
+      targetPath: string,
+      fn: () => Promise<T>
+    ): Promise<{result: T; openFds: number[]; handleCount: number}> => {
+      const origOpen = fs.promises.open;
+      const resolvedTarget = path.resolve(targetPath);
+      const handles: fs.promises.FileHandle[] = [];
+      (fs.promises as any).open = async (...args: Parameters<typeof origOpen>): Promise<fs.promises.FileHandle> => {
+        const handle = await origOpen.apply(fs.promises, args);
+        if (typeof args[0] === 'string' && path.resolve(args[0]) === resolvedTarget) {
+          handles.push(handle);
+        }
+        return handle;
+      };
+      try {
+        const result = await fn();
+        return {
+          result,
+          openFds: handles.map(h => h.fd),
+          handleCount: handles.length,
+        };
+      } finally {
+        fs.promises.open = origOpen;
+        for (const h of handles) {
+          if (h.fd !== -1) {
+            await h.close().catch(() => undefined);
+          }
+        }
+      }
+    };
+
+    it('should close all handles immediately on an empty CR2 file', async () => {
+      const emptyCr2 = path.join(tempDir, 'empty.cr2');
+      await fs.promises.writeFile(emptyCr2, Buffer.alloc(0));
+
+      const {result, openFds, handleCount} = await trackHandlesFor(emptyCr2, () =>
+        ImageRendererFactory.getRawPreview(emptyCr2)
+      );
+
+      expect(result).to.be.null;
+      expect(handleCount).to.be.greaterThan(0);
+      expect(openFds).to.deep.equal(openFds.map(() => -1));
+    });
+
+    it('should close all handles immediately on a one-byte ARW file', async () => {
+      const oneByteArw = path.join(tempDir, 'one_byte.arw');
+      await fs.promises.writeFile(oneByteArw, Buffer.from([0x49]));
+
+      const {result, openFds, handleCount} = await trackHandlesFor(oneByteArw, () =>
+        ImageRendererFactory.getRawPreview(oneByteArw)
+      );
+
+      expect(result).to.be.null;
+      expect(handleCount).to.be.greaterThan(0);
+      expect(openFds).to.deep.equal(openFds.map(() => -1));
+    });
+
+    it('should close all handles immediately when TIFF parsing fails after open', async () => {
+      const truncatedTiff = path.join(tempDir, 'truncated_tiff.cr2');
+      // Valid little-endian TIFF magic ("II*\0") followed by an out-of-bounds IFD offset
+      await fs.promises.writeFile(truncatedTiff, Buffer.from([0x49, 0x49, 0x2a, 0x00, 0xff, 0xff, 0x00, 0x00]));
+
+      const {result, openFds, handleCount} = await trackHandlesFor(truncatedTiff, () =>
+        ImageRendererFactory.getRawPreview(truncatedTiff)
+      );
+
+      expect(result).to.be.null;
+      expect(handleCount).to.be.greaterThan(0);
+      expect(openFds).to.deep.equal(openFds.map(() => -1));
+    });
+
+    it('should close all handles on valid CR2 and ARW fixtures and preserve orientation', async () => {
+      for (const fixture of [cr2Photo, arwPhoto]) {
+        const {result, openFds, handleCount} = await trackHandlesFor(fixture, () =>
+          ImageRendererFactory.getRawPreview(fixture)
+        );
+        expect(result, `preview for ${path.basename(fixture)}`).to.not.be.null;
+        expect(result!.orientation).to.be.within(1, 8);
+        expect(handleCount).to.be.greaterThan(0);
+        expect(openFds).to.deep.equal(openFds.map(() => -1));
       }
     });
   });

@@ -12,6 +12,7 @@ test/
 docker/*
 !docker/build-libvips.sh
 src/**/*.js
+!src/frontend/browser-compatibility.js
 src/**/*.js.map
 gulpfile.js
 gulpfile.js.map
