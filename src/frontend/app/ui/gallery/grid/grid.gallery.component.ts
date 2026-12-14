@@ -420,8 +420,17 @@ export class GalleryGridComponent
       if (!layout || !group) {
         return null;
       }
-      return layout.groupTop(group)! - navbarBottom; // the group is in this layout
+      return this.ceilGridY(layout.groupTop(group)! - navbarBottom); // the group is in this layout
     });
+  }
+
+  /**
+   * Rounds a grid-relative scroll target up to the next integer page pixel so browser scroll quantization
+   * does not land just above a group boundary and report the previous group as visible.
+   */
+  private ceilGridY(gridY: number): number {
+    const base = this.getGridTop() - this.scroller.offset();
+    return Math.ceil(base + gridY) - base;
   }
 
   /**
@@ -689,7 +698,7 @@ export class GalleryGridComponent
     if (group) {
       this.scroller.scrollToAfterRender(() => {
         const target = this.layout() === layout ? group(layout) : null;
-        return target === null ? null : target - navbarBottom;
+        return target === null ? null : this.ceilGridY(target - navbarBottom);
       });
       return;
     }
