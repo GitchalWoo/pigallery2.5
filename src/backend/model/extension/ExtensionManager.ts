@@ -236,35 +236,36 @@ export class ExtensionManager implements IObjectManager {
     const extPath = ExtensionPath.folder(configKey);
     Logger.debug(LOG_TAG, `Deleting extension with config key: ${configKey}`);
 
-    // Read the config strictly inside the config lock before changing anything (the running
-    // extension, its folder, the config): if the file can't be read fully, saving it would
-    // replace unread settings with their defaults.
+    // Verify config.json is strictly readable before stopping the extension or removing its
+    // folder, without holding the global config lock while third-party cleanup/rm runs.
+    await ExtensionConfigWrapper.original(false, true);
+
+    // Find the unique extension ID by matching the folder name
+    let uniqueExtensionId: string | null = null;
+    for (const id of Object.keys(this.extObjects)) {
+      if (this.extObjects[id].folder === configKey) {
+        uniqueExtensionId = id;
+        break;
+      }
+    }
+
+    if (!uniqueExtensionId) {
+      // The extension does not have an extension object, probably it had no init function
+      Logger.silly(LOG_TAG, `Extension with config key ${configKey} not found in configuration`);
+    } else {
+      // Clean up the extension
+      await this.cleanUpSingleExtension(uniqueExtensionId);
+    }
+
+    // Remove the extension folder
+    if (fs.existsSync(extPath)) {
+      Logger.silly(LOG_TAG, `Removing extension folder: ${extPath}`);
+      fs.rmSync(extPath, { recursive: true, force: true });
+    }
+
+    // Re-read strictly under the lock before saving so any settings saved while cleanup ran
+    // are preserved alongside removing this extension.
     await ExtensionConfigWrapper.withStrictConfig(async (original) => {
-
-      // Find the unique extension ID by matching the folder name
-      let uniqueExtensionId: string | null = null;
-      for (const id of Object.keys(this.extObjects)) {
-        if (this.extObjects[id].folder === configKey) {
-          uniqueExtensionId = id;
-          break;
-        }
-      }
-
-      if (!uniqueExtensionId) {
-        // The extension does not have an extension object, probably it had no init function
-        Logger.silly(LOG_TAG, `Extension with config key ${configKey} not found in configuration`);
-      } else {
-        // Clean up the extension
-        await this.cleanUpSingleExtension(uniqueExtensionId);
-      }
-
-      // Remove the extension folder
-      if (fs.existsSync(extPath)) {
-        Logger.silly(LOG_TAG, `Removing extension folder: ${extPath}`);
-        fs.rmSync(extPath, { recursive: true, force: true });
-      }
-
-      // Remove from configuration
       original.Extensions.extensions.removeProperty(configKey);
       await original.save();
       Config.Extensions.extensions.removeProperty(configKey);

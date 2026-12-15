@@ -62,12 +62,14 @@ export class SettingsMWs {
         // only updating explicitly set config (not saving config set by the diagnostics)
         (original as unknown as Record<string, unknown>)[settingsPath] = settings;
         await ConfigDiagnostics.testConfig(original);
-        (Config as unknown as Record<string, unknown>)[settingsPath] = settings;
         await original.save();
-        await ConfigDiagnostics.runDiagnostics();
-        // restart all schedule timers. In case they have changed
-        ObjectManagers.getInstance().JobManager.runSchedules();
+        (Config as unknown as Record<string, unknown>)[settingsPath] = settings;
       });
+      // Release the config lock before running diagnostics (which may wait on slow DB checks)
+      // and restarting job schedules, since config.json is already written.
+      await ConfigDiagnostics.runDiagnostics();
+      // restart all schedule timers. In case they have changed
+      ObjectManagers.getInstance().JobManager.runSchedules();
     //  Logger.info(LOG_TAG, 'new config:');
     //  Logger.info(LOG_TAG, JSON.stringify(Config.toJSON({attachDescription: false}), null, '\t'));
       return next();

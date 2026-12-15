@@ -138,6 +138,68 @@ describe('Extension filesystem containment', () => {
     }
   });
 
+  it('does not hold the config lock while extension cleanup runs and preserves concurrent settings saves', async () => {
+    const folder = path.join(ProjectPath.ExtensionFolder, 'slow-delete');
+    fs.mkdirSync(folder);
+    const serverEntry = path.join(folder, 'server.js');
+    let cleanUpEntered!: () => void;
+    const cleanUpStarted = new Promise<void>(resolve => {cleanUpEntered = resolve;});
+    let releaseCleanUp!: () => void;
+    const cleanUpGate = new Promise<void>(resolve => {releaseCleanUp = resolve;});
+    (global as Record<string, unknown>)['__testSlowDeleteHook'] = async () => {
+      cleanUpEntered();
+      await cleanUpGate;
+    };
+    fs.writeFileSync(serverEntry, `
+      exports.init = () => {};
+      exports.cleanUp = () => global.__testSlowDeleteHook();
+    `);
+    Config.Extensions.extensions.addProperty('slow-delete', {type: ServerExtensionsEntryConfig}, new ServerExtensionsEntryConfig('slow-delete'));
+    const config = await ExtensionConfigWrapper.original();
+    const configPath = (ConfigClassBuilder.attachPrivateInterface(config).__options as { configPath: string }).configPath;
+    const file = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null;
+    try {
+      await manager.reloadExtension('slow-delete');
+      fs.writeFileSync(configPath, JSON.stringify({
+        Jobs: {maxSavedProgress: 20},
+        Extensions: {extensions: {'slow-delete': {enabled: true, path: 'slow-delete'}}},
+      }));
+
+      const deletePromise = manager.deleteExtension('slow-delete');
+      await cleanUpStarted;
+
+      // Config reads and writes must not block while extension cleanUp() is running
+      const readDuringCleanup = await ExtensionConfigWrapper.original();
+      assert.equal(readDuringCleanup.Jobs.maxSavedProgress, 20);
+
+      // Simulate a concurrent settings save completing during extension cleanup
+      await ExtensionConfigWrapper.withStrictConfig(async (cfg) => {
+        cfg.Jobs.maxSavedProgress = 88;
+        await cfg.save();
+      });
+
+      releaseCleanUp();
+      await deletePromise;
+
+      const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      assert.equal(persisted.Jobs.maxSavedProgress, 88);
+      assert.equal(persisted.Extensions.extensions['slow-delete'], undefined);
+    } finally {
+      releaseCleanUp?.();
+      delete (global as Record<string, unknown>)['__testSlowDeleteHook'];
+      if (file === null) {
+        fs.rmSync(configPath, {force: true});
+      } else {
+        fs.writeFileSync(configPath, file);
+      }
+      if (manager.extObjects['slow-delete']) {
+        await (manager as unknown as { cleanUpSingleExtension(id: string): Promise<void> }).cleanUpSingleExtension('slow-delete');
+      }
+      Config.Extensions.extensions.removeProperty('slow-delete');
+      delete require.cache[serverEntry];
+    }
+  });
+
   it('rejects directory modules and dangling code links', () => {
     const ext = path.join(ProjectPath.ExtensionFolder, 'sample');
     fs.mkdirSync(ext);

@@ -7,9 +7,12 @@ import {ErrorCodes, ErrorDTO} from '../../../../../src/common/entities/Error';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {SettingsMWs} from '../../../../../src/backend/middlewares/admin/SettingsMWs';
 import {RenderingMWs} from '../../../../../src/backend/middlewares/RenderingMWs';
+import {ConfigDiagnostics} from '../../../../../src/backend/model/diagnostics/ConfigDiagnostics';
+import {PasswordHelper} from '../../../../../src/backend/model/PasswordHelper';
 import {ServerConfig, ServerUserConfig} from '../../../../../src/common/config/private/PrivateConfig';
 import {PrivateConfigClass} from '../../../../../src/common/config/private/PrivateConfigClass';
 import {SortByTypes} from '../../../../../src/common/entities/SortingMethods';
+import {ServerExtensionsEntryConfig} from '../../../../../src/common/config/private/subconfigs/ServerExtensionsConfig';
 import {ConfigClassOptions} from 'typeconfig/src/decorators/class/IConfigClass';
 import {ConfigLoader} from 'typeconfig/src/ConfigLoader';
 import {Config} from '../../../../../src/common/config/private/Config';
@@ -801,6 +804,187 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
         ProjectPath.ExtensionFolder = prevExtFolder;
         ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(Config);
         fs.rmSync(extDir, {recursive: true, force: true});
+      }
+    });
+
+    it('should allow an Admin to save Users settings when a protected Developer has a plaintext password in config.json', async () => {
+      const initial = JSON.stringify({
+        Users: {
+          authenticationRequired: true,
+          enforcedUsers: [{name: 'RootDev', password: 'dev-plaintext-password', role: UserRoles.Developer}],
+        },
+        Jobs: {maxSavedProgress: 77},
+      });
+      fs.writeFileSync(configPath, initial);
+
+      const makeUsersReq = (enforcedUsers: unknown[], authenticationRequired = false): any => ({
+        session: {context: {user: {role: UserRoles.Admin}}},
+        sessionOptions: {},
+        query: {},
+        params: {},
+        body: {
+          settingsPath: 'Users',
+          settings: {
+            ...ConfigClassBuilder.attachPrivateInterface(new ServerUserConfig()).toJSON(),
+            authenticationRequired,
+            enforcedUsers,
+          },
+        },
+      });
+
+      // Unchanged protected Developer must not trip a false bcrypt random-salt mismatch
+      const okErr = await new Promise<ErrorDTO | undefined>((resolve) => {
+        SettingsMWs.updateSettings(
+          makeUsersReq([{name: 'RootDev', password: '', encrypted: true, role: UserRoles.Developer}], false),
+          null!,
+          resolve as any
+        ).catch(resolve);
+      });
+
+      expect(okErr).to.be.undefined;
+      const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      expect(persisted.Users.authenticationRequired).to.equal(false);
+      expect(persisted.Jobs.maxSavedProgress).to.equal(77);
+      expect(persisted.Users.enforcedUsers[0].password).to.equal('');
+      expect(persisted.Users.enforcedUsers[0].encrypted).to.equal(true);
+      expect(PasswordHelper.comparePassword('dev-plaintext-password', persisted.Users.enforcedUsers[0].encryptedPassword)).to.equal(true);
+
+      // Attempting to change the protected Developer's password must still be rejected
+      const tamperErr = await new Promise<ErrorDTO | undefined>((resolve) => {
+        SettingsMWs.updateSettings(
+          makeUsersReq([{name: 'RootDev', password: 'hijacked-password', encrypted: false, role: UserRoles.Developer}], false),
+          null!,
+          resolve as any
+        ).catch(resolve);
+      });
+      expect(tamperErr).to.be.instanceOf(ErrorDTO);
+      expect(tamperErr!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+      expect(tamperErr!.message).to.contain('Cannot change enforced users above your own role');
+    });
+
+    it('should migrate plaintext enforced-user passwords on disk when opening Admin settings (GET) with a valid config.json', async () => {
+      const validWithPlaintext = JSON.stringify({
+        Users: {enforcedUsers: [{name: 'PlainAdmin', password: 'plaintext-password', role: UserRoles.Admin}]},
+        Jobs: {maxSavedProgress: 77},
+      });
+      fs.writeFileSync(configPath, validWithPlaintext);
+
+      const headers: Record<string, string> = {};
+      let rendered: unknown = null;
+      const res: any = {
+        setHeader: (k: string, v: string) => {headers[k] = v;},
+        json: (body: unknown) => {rendered = body;},
+      };
+      await RenderingMWs.renderConfig({} as Request, res);
+
+      expect(rendered).to.not.be.null;
+      const persisted = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      expect(persisted.Jobs.maxSavedProgress).to.equal(77);
+      expect(persisted.Users.enforcedUsers[0].password).to.equal('');
+      expect(persisted.Users.enforcedUsers[0].encrypted).to.equal(true);
+      expect(PasswordHelper.comparePassword('plaintext-password', persisted.Users.enforcedUsers[0].encryptedPassword)).to.equal(true);
+    });
+
+    it('should release the config lock before runDiagnostics() so slow diagnostics do not block GET /settings', async () => {
+      fs.writeFileSync(configPath, JSON.stringify({Jobs: {maxSavedProgress: 77}}));
+      const origRunDiagnostics = ConfigDiagnostics.runDiagnostics;
+      let diagnosticsEntered!: () => void;
+      const diagnosticsStarted = new Promise<void>(resolve => {diagnosticsEntered = resolve;});
+      let releaseDiagnostics!: () => void;
+      const diagnosticsGate = new Promise<void>(resolve => {releaseDiagnostics = resolve;});
+
+      (ConfigDiagnostics as any).runDiagnostics = async () => {
+        diagnosticsEntered();
+        await diagnosticsGate;
+      };
+      try {
+        const savePromise = saveMap(44);
+        await diagnosticsStarted;
+
+        let rendered: unknown = null;
+        const res: any = {
+          setHeader: () => undefined,
+          json: (body: unknown) => {rendered = body;},
+        };
+        // Must complete without waiting for diagnosticsGate to resolve
+        await RenderingMWs.renderConfig({} as Request, res);
+        expect(rendered).to.not.be.null;
+
+        releaseDiagnostics();
+        const err = await savePromise;
+        expect(err).to.be.undefined;
+      } finally {
+        releaseDiagnostics?.();
+        ConfigDiagnostics.runDiagnostics = origRunDiagnostics;
+      }
+    });
+
+    it('should not mutate live Config when persisting config.json fails', async () => {
+      fs.writeFileSync(configPath, JSON.stringify({Jobs: {maxSavedProgress: 77}}));
+      const origWriteFile = fs.promises.writeFile;
+      (fs.promises as any).writeFile = async (...args: Parameters<typeof origWriteFile>) => {
+        if (typeof args[0] === 'string' && path.resolve(args[0]) === path.resolve(configPath)) {
+          throw Object.assign(new Error('read-only filesystem'), {code: 'EROFS'});
+        }
+        return origWriteFile.apply(fs.promises, args);
+      };
+      try {
+        const err = await saveMap(44);
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+        expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
+      } finally {
+        fs.promises.writeFile = origWriteFile;
+      }
+    });
+
+    it('should allowlist server logs for unrecognized errors and keep extension keys with spaces, @ or +', async () => {
+      // Unrecognized error containing a secret must never echo its raw message into server logs
+      fs.writeFileSync(configPath, JSON.stringify({Jobs: {maxSavedProgress: 77}}));
+      const origReadFile = fs.promises.readFile;
+      const logged: string[] = [];
+      const origConsoleError = console.error;
+      console.error = (...args: unknown[]) => {
+        logged.push(util.format(...args));
+      };
+      (fs.promises as any).readFile = async (...args: Parameters<typeof origReadFile>) => {
+        if (typeof args[0] === 'string' && path.resolve(args[0]) === path.resolve(configPath)) {
+          throw new Error('unexpected parser detail with raw-secret-value-999');
+        }
+        return origReadFile.apply(fs.promises, args);
+      };
+      try {
+        const err = await saveMap(33);
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect(err!.message).to.contain('invalid configuration value');
+        expect(err!.message).to.not.contain('raw-secret-value-999');
+        expect(logged.join('\n')).to.not.contain('raw-secret-value-999');
+        expect(logged.join('\n')).to.contain('Error: invalid configuration value');
+      } finally {
+        fs.promises.readFile = origReadFile;
+        console.error = origConsoleError;
+      }
+
+      // Keys with spaces, @, and + retain their full property path
+      const origLoadTemplates = ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates;
+      ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates = (config: any) => {
+        origLoadTemplates.call(ExtensionConfigTemplateLoader.Instance, config);
+        if (!config.Extensions.extensions['my ext+1@v2']) {
+          config.Extensions.extensions.addProperty('my ext+1@v2', {type: ServerExtensionsEntryConfig}, new ServerExtensionsEntryConfig('my ext+1@v2'));
+        }
+      };
+      try {
+        const broken = JSON.stringify({
+          Extensions: {extensions: {'my ext+1@v2': {enabled: 'not-a-boolean'}}},
+          Jobs: {maxSavedProgress: 77},
+        });
+        fs.writeFileSync(configPath, broken);
+
+        const err = await saveMap(33);
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect(err!.message).to.contain('Extensions.extensions.my ext+1@v2.enabled should be a boolean');
+      } finally {
+        ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates = origLoadTemplates;
       }
     });
   });

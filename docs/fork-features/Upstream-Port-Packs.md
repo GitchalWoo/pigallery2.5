@@ -416,7 +416,7 @@ Branch `port/upstream-p22-config-safety`, [PR #114](https://github.com/GitchalWo
 
 Adapt only the settings save and regression tests in [#1465](https://github.com/bpatrik/pigallery2/pull/1465) (`f579ae5e`). A failed read can leave defaults in memory. Saving another section could then overwrite valid values on disk.
 
-Use the strict read mode of `ExtensionConfigWrapper.original(false, true)` in the settings save path. P19 already uses it for extension deletion. Keep the existing protected-account and role checks. Defer the reload and installer changes with the extension series, including `655fb695`.
+Use single-read strict loading (`ExtensionConfigWrapper.originalPair()` in `SettingsMWs.updateSettings`, `ExtensionConfigWrapper.original(false, true)` in `ExtensionManager.deleteExtension`) serialized via `ExtensionConfigWrapper.withConfigLock()`, relying on verified `typeconfig` internal loading hooks rather than permissive `load()`. Keep `GET /settings` non-destructive on broken files while preserving plaintext enforced-user password migration on valid files, keep the existing protected-account and role checks, and sanitize HTTP errors and server logs without raw error causes. Defer the reload and installer changes with the extension series, including `655fb695`.
 
 Test malformed JSON and a bad value before a valid setting. Expect `SETTINGS_ERROR`, identical file bytes and unchanged live settings. Cover first startup without a file and an ordinary successful save.
 
