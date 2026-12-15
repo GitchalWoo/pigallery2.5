@@ -36,13 +36,14 @@ export class SettingsMWs {
     try {
       let settings: unknown = body.settings; // Top level settings JSON
       const settingsPath: string = body.settingsPath; // Name of the top level settings
-      const transformer = await ExtensionConfigWrapper.original();
+      // a config.json that can't be read fully has the defaults after the bad value: saving would write them over the real values
+      const original = await ExtensionConfigWrapper.original(false, true);
+      const transformer = await ExtensionConfigWrapper.original(false, true);
       // the settings path is one of the top level configs, sent by the settings page
       (transformer as unknown as Record<string, unknown>)[settingsPath] = settings;
       settings = ConfigClassBuilder.attachPrivateInterface((transformer as unknown as Record<string, object>)[settingsPath]).toJSON({
         skipTags: {secret: true}
       });
-      const original = await ExtensionConfigWrapper.original();
       const ownRole = RequestSession.getContext(req).user.role;
       if (!Number.isInteger(ownRole)) {
         throw new Error('A valid user role is required to update settings.');

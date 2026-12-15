@@ -22,18 +22,36 @@ export class ExtensionConfigWrapper {
   static async original(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
     const pc = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
     ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(pc);
+    const configPath = (pc.__options as ConfigClassOptions<ServerConfig>).configPath ?? '';
     try {
       // make sure the config file exists by the time we load it.
       // TODO: remove this once typeconfig is fixed and can properly load defaults in arrays
-      if (!fs.existsSync((pc.__options as ConfigClassOptions<ServerConfig>).configPath ?? '')) {
+      if (configPath && !fs.existsSync(configPath)) {
         await pc.load();
       }
-      await pc.load(); // loading the basic configs, but we do not know the extension config hierarchy yet
+      if (throwOnError && configPath && fs.existsSync(configPath)) {
+        // load() logs a file that is not valid JSON and goes on with the defaults
+        const raw = await fs.promises.readFile(configPath, 'utf8');
+        if (raw.trim().length > 0) {
+          const parsed: unknown = JSON.parse(raw);
+          if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+            throw new Error('configuration root must be a JSON object');
+          }
+        }
+      }
+      await pc.load({preventSaving: throwOnError}); // loading the basic configs, but we do not know the extension config hierarchy yet
 
       // TODO make sure that all extensions are present even after loading them from file
     } catch (e) {
       if (throwOnError) {
-        throw new Error('Can\'t read the config file: ' + String(e), {cause: e});
+        const logDetail = e instanceof SyntaxError
+          ? 'invalid JSON syntax'
+          : (e && typeof e === 'object' && 'code' in e && typeof (e as NodeJS.ErrnoException).code === 'string'
+            ? (e as NodeJS.ErrnoException).code
+            : (e instanceof Error ? e.name : 'unknown error'));
+        console.error(LOG_TAG, `Can't read the config file ${configPath}: ${logDetail}`);
+        // eslint-disable-next-line preserve-caught-error -- raw parse/fs errors can include config secrets or paths logged via util.inspect
+        throw new Error('Can\'t read the config file. Nothing was saved, so none of its settings is lost. Fix the file by hand, then restart the app.');
       }
       console.error(LOG_TAG, 'Error during loading config. Reverting to defaults.');
       console.error(e);

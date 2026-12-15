@@ -412,6 +412,8 @@ Deferred by default (2026-12-13); move to **Planned** in the ledger when the use
 
 ### P22 — Protect saved settings (S)
 
+Branch `port/upstream-p22-protect-saved-settings`.
+
 Adapt only the settings save and regression tests in [#1465](https://github.com/bpatrik/pigallery2/pull/1465) (`f579ae5e`). A failed read can leave defaults in memory. Saving another section could then overwrite valid values on disk.
 
 Use the strict read mode of `ExtensionConfigWrapper.original(false, true)` in the settings save path. P19 already uses it for extension deletion. Keep the existing protected-account and role checks. Defer the reload and installer changes with the extension series, including `655fb695`.
@@ -438,7 +440,7 @@ Capture directory and search fixtures before changing the implementation. Check 
 
 ## 5. Finishing
 
-As of 2026-12-14, P19 is merged and P22–P24 are queued. P20, P21 and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
+As of 2026-12-15, P19 and P22 are done and P23–P24 are queued. P20, P21 and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.
