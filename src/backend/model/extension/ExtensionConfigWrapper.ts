@@ -32,6 +32,7 @@ export class ExtensionConfigWrapper {
 
   private static readonly NON_OBJECT_ROOT_ERROR = 'configuration root must be a JSON object';
   private static readonly NON_OBJECT_DEFAULTS_ERROR = '__defaults must be a JSON object';
+  private static readonly TYPECONFIG_TYPE_PHRASE = '(?:a boolean|an array|a Date|an? (?:unsigned )?integer|an? ratio|an? positive float)';
   private static saveQueue: Promise<void> = Promise.resolve();
 
   /**
@@ -52,6 +53,39 @@ export class ExtensionConfigWrapper {
     }
   }
 
+  private static matchSafeTypeconfigMessage(message: string): {category: string; logDetail: string} | null {
+    const rangeMatch = /\b(should be (?:greater|less) than -?\d+(?:\.\d+)?)\b/i.exec(message);
+    if (rangeMatch) {
+      return {
+        category: 'a numeric value is out of the allowed range',
+        logDetail: `Value ${rangeMatch[1]}`,
+      };
+    }
+    if (/should be (?:greater|less) than /i.test(message)) {
+      return {
+        category: 'a numeric value is out of the allowed range',
+        logDetail: 'a numeric value is out of the allowed range',
+      };
+    }
+    const enumMatch = /^([^\r\n]+? should be an Enum) from values:/.exec(message);
+    if (enumMatch) {
+      return {category: enumMatch[1], logDetail: enumMatch[1]};
+    }
+    const gotMatch = new RegExp(`^([^\\r\\n]+? should be ${ExtensionConfigWrapper.TYPECONFIG_TYPE_PHRASE}),\\s*got:`).exec(message);
+    if (gotMatch) {
+      return {category: gotMatch[1], logDetail: gotMatch[1]};
+    }
+    const typeMatch = new RegExp(`^([^\\r\\n]+? should be ${ExtensionConfigWrapper.TYPECONFIG_TYPE_PHRASE})$`).exec(message);
+    if (typeMatch) {
+      return {category: typeMatch[1], logDetail: typeMatch[1]};
+    }
+    const readonlyMatch = /^([^\r\n]+? is readonly)$/.exec(message);
+    if (readonlyMatch) {
+      return {category: 'invalid configuration value', logDetail: readonlyMatch[1]};
+    }
+    return null;
+  }
+
   private static sanitizeReadError(e: unknown): string {
     if (e instanceof Error && (
       e.message === ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR ||
@@ -66,20 +100,9 @@ export class ExtensionConfigWrapper {
       return 'file could not be read';
     }
     if (e instanceof Error) {
-      const enumMatch = /^([A-Za-z0-9_.[\]-]+ should be an Enum) from values:/.exec(e.message);
-      if (enumMatch) {
-        return enumMatch[1];
-      }
-      const typeMatch = /^([A-Za-z0-9_.[\]-]+ should be (?:an? )?[A-Za-z ]+)$/.exec(e.message);
-      if (typeMatch) {
-        return typeMatch[1];
-      }
-      const gotMatch = /^([A-Za-z0-9_.[\]-]+ should be (?:an? )?[A-Za-z ]+),\s*got:/.exec(e.message);
-      if (gotMatch) {
-        return gotMatch[1];
-      }
-      if (/should be (?:greater|less) than /i.test(e.message)) {
-        return 'a numeric value is out of the allowed range';
+      const matched = ExtensionConfigWrapper.matchSafeTypeconfigMessage(e.message);
+      if (matched) {
+        return matched.category;
       }
     }
     return 'invalid configuration value';
@@ -94,10 +117,20 @@ export class ExtensionConfigWrapper {
       return `${e instanceof Error ? e.name : 'Error'}: ${(e as NodeJS.ErrnoException).code}`;
     }
     if (e instanceof Error) {
-      const cleaned = e.message
-        .replace(/,\s*got:[\s\S]*$/, '')
-        .replace(/^[\s\S]*?\b(should be (?:greater|less) than [^\r\n]+)$/i, 'Value $1');
-      return `${e.name}: ${cleaned}`;
+      if (
+        e.message === ExtensionConfigWrapper.NON_OBJECT_ROOT_ERROR ||
+        e.message === ExtensionConfigWrapper.NON_OBJECT_DEFAULTS_ERROR
+      ) {
+        return `${e.name}: ${e.message}`;
+      }
+      const matched = ExtensionConfigWrapper.matchSafeTypeconfigMessage(e.message);
+      if (matched) {
+        return `${e.name}: ${matched.logDetail}`;
+      }
+      if (e.name === 'ConstraintError') {
+        return `${e.name}: ${e.message.replace(/,\s*got:[\s\S]*$/, '')}`;
+      }
+      return `${e.name}: ${ExtensionConfigWrapper.sanitizeReadError(e)}`;
     }
     return ExtensionConfigWrapper.sanitizeReadError(e);
   }
@@ -122,8 +155,9 @@ export class ExtensionConfigWrapper {
   private static async applyStrictlyFromContent(
     pc: PrivateConfigClass & IConfigClass,
     raw: string | null,
-    opts: ConfigClassOptions<ServerConfig>
-  ): Promise<void> {
+    opts: ConfigClassOptions<ServerConfig>,
+    hashSource?: PrivateConfigClass
+  ): Promise<{hadFilePlaintextPassword: boolean}> {
     const requiredMethods = [
       '__loadDefaultsFromFileContent',
       '__loadCLIENVDefaults',
@@ -178,8 +212,10 @@ export class ExtensionConfigWrapper {
       throw new CliEnvConfigError(e);
     }
 
+    let hadFilePlaintextPassword = false;
     if (raw !== null) {
       loader.__loadConfigFromFileContent(raw);
+      hadFilePlaintextPassword = pc.Users.enforcedUsers.some(u => Boolean(u.password));
     }
 
     try {
@@ -196,11 +232,24 @@ export class ExtensionConfigWrapper {
 
     loader.__rootConfig.__inheritDefaultsFromParent(loader.__rootConfig.__defaults);
 
+    if (hashSource) {
+      // Reuse bcrypt hashes already computed while hydrating the paired instance so both copies
+      // stay identical (avoiding random-salt mismatches in SettingsMWs protected-account checks).
+      for (let i = 0; i < pc.Users.enforcedUsers.length && i < hashSource.Users.enforcedUsers.length; ++i) {
+        const target = pc.Users.enforcedUsers[i];
+        const src = hashSource.Users.enforcedUsers[i];
+        if (target.password && !target.encryptedPassword && src.name === target.name && src.encryptedPassword) {
+          target.encryptedPassword = src.encryptedPassword;
+        }
+      }
+    }
+
     if (opts.onLoaded) {
       await opts.onLoaded(pc);
     } else if (opts.onLoadedSync) {
       opts.onLoadedSync(pc);
     }
+    return {hadFilePlaintextPassword};
   }
 
   private static handleStrictLoadError(e: unknown, configPath: string): never {
@@ -237,7 +286,7 @@ export class ExtensionConfigWrapper {
     try {
       const raw = await ExtensionConfigWrapper.readConfigFileOnce(configPath);
       await ExtensionConfigWrapper.applyStrictlyFromContent(first, raw, opts);
-      await ExtensionConfigWrapper.applyStrictlyFromContent(second, raw, opts);
+      await ExtensionConfigWrapper.applyStrictlyFromContent(second, raw, opts, first);
       return [first, second];
     } catch (e) {
       ExtensionConfigWrapper.handleStrictLoadError(e, configPath);
@@ -246,7 +295,8 @@ export class ExtensionConfigWrapper {
 
   /**
    * The saved config, with the env and CLI settings on top.
-   * Never writes back to disk over an existing config.json, so reading settings cannot overwrite a broken file.
+   * Never writes back to disk over an unreadable or invalid config.json, while still persisting
+   * plaintext enforced-user password migration when the file validates strictly in full.
    * @param throwOnError - throw if the file can't be fully read. Otherwise the rest of it is at its defaults, so saving it would lose settings.
    */
   static async original(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
@@ -266,8 +316,30 @@ export class ExtensionConfigWrapper {
         PrivateConfigClass.markReadOnlyLoad(pc);
         await pc.load({preventSaving: true});
       } else {
-        // Never write back over an existing config.json during a permissive read
-        // (e.g. GET /settings with --config-rewrite-cli=true or plaintext password migration).
+        // Validate strictly first so a fully valid config.json with newly added plaintext
+        // enforced-user passwords can still be migrated on disk safely, while a broken file
+        // falls back to read-only permissive loading and is never overwritten.
+        const strict = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
+        ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(strict);
+        PrivateConfigClass.markReadOnlyLoad(strict);
+        let strictLoaded = false;
+        try {
+          const raw = await ExtensionConfigWrapper.readConfigFileOnce(configPath);
+          const {hadFilePlaintextPassword} = await ExtensionConfigWrapper.applyStrictlyFromContent(strict, raw, opts);
+          strictLoaded = true;
+          if (hadFilePlaintextPassword) {
+            try {
+              await strict.save();
+            } catch (saveErr) {
+              console.error(LOG_TAG, `Failed to persist migrated enforced-user password: ${ExtensionConfigWrapper.sanitizeLogError(saveErr)}`);
+            }
+          }
+        } catch {
+          // Config file is broken or unreadable; fall back to permissive read-only load below.
+        }
+        if (strictLoaded) {
+          return strict;
+        }
         PrivateConfigClass.markReadOnlyLoad(pc);
         await pc.load({preventSaving: true});
       }
