@@ -81,7 +81,7 @@ The workflow for every pack — presence check, impact report and approval, port
 | P19 | Indexing, metadata and backend fixes (#1446, #1448, #1449, #1450, #1460, #1463) | S–M | — | Schema step 47 → 48; config save on extension delete |
 | P20 | Search bar and query builder (#1444, #1445, #1447) — **deferred** | L | P19 (queue order) | — |
 | P21 | Grid scrolling: timeline rail, phone handle (#1458, `ab918f63`) — **deferred** | M | — | — |
-| P22 | Protect settings when config loading fails (#1465, selective) | S | P19 | Preserve saved secrets and role checks |
+| P22 | Protect settings when config loading fails (#1465, selective; ported in [PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)) | S | P19 | Preserve saved secrets and role checks |
 | P23 | Large listings, client cache and server timing (#1466) | M | P22 (queue order) | Preserve cache ownership and response headers |
 | P24 | Faster listing serialization (#1467) | M | P23 (measure separately) | Preserve visibility and packed data |
 
@@ -412,6 +412,8 @@ Deferred by default (2026-12-13); move to **Planned** in the ledger when the use
 
 ### P22 — Protect saved settings (S)
 
+Branch `port/upstream-p22-protect-saved-settings`, [PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117).
+
 Adapt only the settings save and regression tests in [#1465](https://github.com/bpatrik/pigallery2/pull/1465) (`f579ae5e`). A failed read can leave defaults in memory. Saving another section could then overwrite valid values on disk.
 
 Use the strict read mode of `ExtensionConfigWrapper.original(false, true)` in the settings save path. P19 already uses it for extension deletion. Keep the existing protected-account and role checks. Defer the reload and installer changes with the extension series, including `655fb695`.
@@ -438,7 +440,7 @@ Capture directory and search fixtures before changing the implementation. Check 
 
 ## 5. Finishing
 
-As of 2026-12-14, P19 is merged and P22–P24 are queued. P20, P21 and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
+As of 2026-12-15, P19 and P22 ([PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)) are done and P23–P24 are queued. P20, P21 and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.

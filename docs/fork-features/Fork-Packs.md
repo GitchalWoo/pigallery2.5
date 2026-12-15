@@ -22,7 +22,8 @@ The 2026-12-14 review combines the [dependency audit](Dependency-Audit.md), [det
 | 3 | P23 · Large listings | Reduce synchronous disk access and preserve the browser cache. |
 | 4 | P24 · Listing serialization | Reduce CPU work while preserving compatibility with existing cached responses. |
 | 5 | Fork guardrails | Extend checks across the build, runtime image and dependency tree. Keep registry-dependent checks separate. |
-| 6 | Remaining dependency modernization | Evaluate SQLite and markercluster upgrades separately, then retire redundant overrides and workarounds with evidence. |
+| 6 | T11 · Strict config loading in `typeconfig` | Close Techdebt B10/B11 at the source (upstream PR to `bpatrik/typeconfig` or temporary `patch-package` patch) without calling private `__*` internals. |
+| 7 | Remaining dependency modernization | Evaluate SQLite and markercluster upgrades separately, then retire redundant overrides and workarounds with evidence. |
 
 The first and fifth entries are the two fork packs from the audit. P20, P21 and the extension series remain deferred. The audit splits out major library changes so they can be measured and rolled back independently of correctness fixes.
 
@@ -88,6 +89,7 @@ The first and fifth entries are the two fork packs from the audit. P20, P21 and 
 | S4a | Signals for shared state and components (zoneless plan phases 0–5), functional interceptors (done: S4a-1 to S4a-5, #93–#97) | L | S3 | — |
 | S4b | Zoneless cutover (phase 6), signal lint rules (done, #100) | M | S4a | — |
 | T9 | Language in every lazy chunk name (Techdebt T9) (done, #86) | M | — | — |
+| T11 | Strict config loading in `typeconfig` (Techdebt B10, B11) | S | — | Config persistence & secrets |
 
 S0 (#81), G1–G5 (#82), G6 (#83), UX1 (#84), U1–U2 (#85), T9 (#86), FI3 (#87), FI4 (#88), S1a (#89), S1b (#90), S2 (#91), S3 (#92), S4a (#93–#97) and S4b (#100) are done. Suggested order: T9 → FI3 → FI4 → S1a → S1b → S2 → S3 → S4a → S4b. T9 comes right after U1–U2 (user decision, 2026-11-29; its interim fix is already on master). Apart from the dependencies in the table, the FI, G, S, U and T tracks do not depend on each other.
 
@@ -402,6 +404,19 @@ Branch `fork/t9-locale-chunk-names`. From [Techdebt T9](Techdebt.md). Each langu
 | Validators | Keep the language in the ETag and disable `Last-Modified` for static frontend files. |
 
 Tests cover a translation-only change to a build with cyclic imports, cache headers and locale routing in `PublicRouter.spec.ts`, and switching Polish → English → Polish on `/admin` and in a gallery folder in `locale-bundles.cy.ts` (requires both locales). Upstream already localizes all bundles in its Gulp build (`5d86ad47` and `eedeba49`).
+
+### T11 — Strict config loading in typeconfig (S)
+
+Branch `fork/t11-typeconfig-strict-load`. From [Techdebt B10 and B11](Techdebt.md#backend), noted during P22 (#117).
+
+`typeconfig` 2.5.0's public `load()` API silently swallows numeric range `Error`s, `ConstraintError`s, invalid values inside `__defaults`, and transient filesystem read errors, and has no way to load from an already-read string or tell `onLoadedSync` not to persist a read-only load. Working around those gaps inside PiGallery2 requires calling `typeconfig`'s undocumented private `__*` methods.
+
+| Item | Plan |
+| --- | --- |
+| Upstream fix | Propose a strict load option in `bpatrik/typeconfig` (maintained by the upstream PiGallery2 author) that reads the config file once, propagates every parse, read, type, range, constraint and `__defaults` error, and never writes to disk while loading (including surfacing read-only/strict mode to `onLoadedSync`). |
+| Interim fork patch | Until upstream publishes a release with strict mode, carry the same minimal patch in the fork via `patch-package` (checked into `patches/`) and drop the patch once upgrading to the upstream `typeconfig` release. |
+| App wiring | Pass the new strict option from `ExtensionConfigWrapper.original(..., true)` (covers both `SettingsMWs.updateSettings` and `ExtensionManager.deleteExtension`) and skip `config.saveSync()` in `PrivateConfigClass` `onLoadedSync` when loading in read-only/strict mode. |
+| Verification | Mocha tests on SQLite and MariaDB for out-of-range numeric values, `ConstraintError`s, invalid `__defaults`, a transient read error on `config.json`, and a plaintext enforced-user password combined with an invalid value in the same file. |
 
 ## 8. G packs (guardrails for agents and CI)
 
