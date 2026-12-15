@@ -16,6 +16,13 @@ later, **L** = cleanup.
 |---|---|---|---|---|
 | T10 | Loaded Timeline days are never dropped | `TimelineStore` | L | The continuous timeline keeps every loaded day for the session (about 1 KB per media), so scrolling through a very large library grows memory. Drop the media of days far from the screen back to `empty` (they reload when they get near again) once a measured library needs it. |
 
+## Backend
+
+| # | Item | Where | Priority | Notes |
+|---|---|---|---|---|
+| B10 | `typeconfig` swallows range and constraint errors during `load()` | `ExtensionConfigWrapper.ts` (`typeconfig` 2.5.0) | L | Noted in P22 (#117). `typeconfig`'s `handleReadError` only rethrows `TypeError`, silently skipping numeric range `Error`s (e.g. `Server.port: 65536`) and `ConstraintError`s (e.g. `autoCreateUserRole: "LimitedGuest"` or `Random` mixed into `AlbumCover.Sorting`). Saving after such an error can overwrite later sections with defaults (same limitation as upstream `#1465`). Fix upstream in `typeconfig` rather than calling private `__*` internals here. |
+| B11 | Enforced-user password migration saves even under `preventSaving` | `PrivateConfigClass.ts` (`onLoadedSync`) | L | Pre-existing on `master`, noted in P22 (#117). `onLoadedSync` calls `config.saveSync()` when an enforced user has a plaintext `password`, and `pc.load({preventSaving: true})` does not suppress it. If the same `config.json` has both a plaintext password and a swallowed invalid value (see B10), loading can overwrite later sections with defaults. |
+
 ## Security follow-ups
 
 | # | Item | Priority | Notes |

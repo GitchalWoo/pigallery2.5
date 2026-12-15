@@ -1,6 +1,7 @@
 import {expect} from 'chai';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as util from 'node:util';
 import {type Request} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../../../src/common/entities/Error';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
@@ -173,36 +174,51 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
     it('should not save over a config.json with an invalid value before a valid setting', async () => {
       const broken = JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}});
       fs.writeFileSync(configPath, broken);
-
-      const err = await saveMap(33);
-
-      expect(err).to.be.instanceOf(ErrorDTO);
-      expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
-      expect(err!.message).to.contain('Can\'t read the config file').and.to.contain('by hand');
-      expect((err!.details as Error)?.cause).to.be.undefined;
-      expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
-      expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
-    });
-
-    it('should not save over malformed JSON or non-object roots and should not leak secrets or paths', async () => {
-      const cases = [
-        '{"Server": {"sessionSecret": ["super-secret-token-123"]}, "Map": {',
-        '[]',
-        'null',
-      ];
-      for (const content of cases) {
-        fs.writeFileSync(configPath, content);
-
+      const logged: string[] = [];
+      const origError = console.error;
+      console.error = (...args: unknown[]) => { logged.push(util.format(...args)); };
+      try {
         const err = await saveMap(33);
 
         expect(err).to.be.instanceOf(ErrorDTO);
         expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
-        expect(err!.message).to.contain('Can\'t read the config file').and.to.contain('by hand');
-        expect(err!.message).to.not.contain('super-secret-token-123');
-        expect(err!.message).to.not.contain(path.dirname(configPath));
+        expect(err!.message).to.contain('Can\'t read the config file or command-line/environment setting').and.to.contain('restart the app');
         expect((err!.details as Error)?.cause).to.be.undefined;
-        expect(fs.readFileSync(configPath, 'utf8')).to.equal(content);
+        expect(logged.join('\n')).to.contain('Map.enabled should be a boolean');
+        expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
         expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
+      } finally {
+        console.error = origError;
+      }
+    });
+
+    it('should not save over malformed JSON or non-object roots and should not leak secrets or paths', async () => {
+      const cases = [
+        {content: '{"Server": {"sessionSecret": ["super-secret-token-123"]}, "Map": {', expectedLog: 'invalid JSON syntax at position'},
+        {content: '[]', expectedLog: 'configuration root must be a JSON object'},
+        {content: 'null', expectedLog: 'configuration root must be a JSON object'},
+      ];
+      for (const tc of cases) {
+        fs.writeFileSync(configPath, tc.content);
+        const logged: string[] = [];
+        const origError = console.error;
+        console.error = (...args: unknown[]) => { logged.push(util.format(...args)); };
+        try {
+          const err = await saveMap(33);
+
+          expect(err).to.be.instanceOf(ErrorDTO);
+          expect(err!.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+          expect(err!.message).to.contain('Can\'t read the config file or command-line/environment setting').and.to.contain('restart the app');
+          expect(err!.message).to.not.contain('super-secret-token-123');
+          expect(err!.message).to.not.contain(path.dirname(configPath));
+          expect((err!.details as Error)?.cause).to.be.undefined;
+          expect(logged.join('\n')).to.contain(tc.expectedLog);
+          expect(logged.join('\n')).to.not.contain('super-secret-token-123');
+          expect(fs.readFileSync(configPath, 'utf8')).to.equal(tc.content);
+          expect(Config.Map.maxPreviewMarkers).to.equal(originalMaxPreviewMarkers);
+        } finally {
+          console.error = origError;
+        }
       }
     });
 
