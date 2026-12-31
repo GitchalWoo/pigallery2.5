@@ -149,7 +149,7 @@
     "zod": "4.6.7",
     "@modelcontextprotocol/server": "2.5.0",
     "@modelcontextprotocol/core": "2.5.0",
-    "glob": "14.0.9",
+    "glob": "15.0.14",
     "minimatch@>=7 <11.0.1": "11.0.13"
   },
   "allowScripts": {
