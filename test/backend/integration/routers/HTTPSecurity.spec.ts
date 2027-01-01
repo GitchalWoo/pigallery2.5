@@ -218,7 +218,7 @@ DBTestHelper.describe()('HTTP security', (db) => {
     manager.handleRequest = (_req, res) => { res.sendStatus(204); };
     const username = 'http-security-user';
     const password = 'integration-test';
-    await ObjectManagers.getInstance().UserManager.createUser({id: 1, name: username, password, role: UserRoles.User});
+    await ObjectManagers.getInstance().UserManager.createUser({name: username, password, role: UserRoles.User});
     const agent = request.agent(server.Server);
     try {
       const login = await agent.post(api() + '/user/login').send({loginCredential: {username, password}});

@@ -2,7 +2,7 @@ import {UserDTO, UserRoles} from '../../../common/entities/UserDTO';
 import {UserEntity} from './enitites/UserEntity';
 import {SQLConnection} from './SQLConnection';
 import {PasswordHelper} from '../PasswordHelper';
-import {FindOptionsWhere, LessThanOrEqual} from 'typeorm';
+import {DeepPartial, FindOptionsWhere, LessThanOrEqual} from 'typeorm';
 import {UserSettingsDTO} from '../../../common/entities/UserSettingsDTO';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {Config} from '../../../common/config/private/Config';
@@ -51,6 +51,9 @@ export class UserManager {
     return await connection.getRepository(UserEntity).findBy(filter);
   }
 
+  /**
+   * Always adds a new user: the id is ignored, as save() would overwrite the user that has it.
+   */
   public async createUser(user: Omit<UserDTO, 'id'> & {id?: number}): Promise<UserEntity> {
     const connection = await SQLConnection.getConnection();
     // Validate search queries if provided
@@ -65,8 +68,12 @@ export class UserManager {
     if (!user.password) {
       throw new Error('Password is required');
     }
-    user.password = await PasswordHelper.cryptPasswordAsync(user.password);
-    const ret = await connection.getRepository(UserEntity).save(user);
+    const newUser: DeepPartial<UserEntity> = {
+      ...user,
+      id: undefined,
+      password: await PasswordHelper.cryptPasswordAsync(user.password)
+    };
+    const ret = await connection.getRepository(UserEntity).save(newUser);
     ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
     return ret;
   }

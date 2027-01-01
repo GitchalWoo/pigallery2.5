@@ -41,7 +41,7 @@ describe('SharingRouter', () => {
     await server.onStarted.wait();
 
     await ObjectManagers.getInstance().init();
-    await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(testUser));
+    testUser.id = (await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(testUser))).id;
     await SQLConnection.close();
   };
   const tearDown = async () => {
