@@ -468,18 +468,71 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
       await expectDenied(ErrorCodes.CREDENTIAL_NOT_FOUND);
     });
 
+    it('does not link an existing user by preferred_username in strict mode (GHSA-j9w3-5xf6-3vxw)', async () => {
+      Config.Users.oidc.strictSecurity = true;
+      const manager = ObjectManagers.getInstance().UserManager;
+      const account = await manager.createUser({name: 'strict_username_only', role: UserRoles.User, password: 'test'} as UserDTO);
+      mockOidc.setClaims({sub: 'mallory', preferred_username: account.name});
+      await expectDenied(ErrorCodes.CREDENTIAL_NOT_FOUND);
+      expect((await manager.findOne({id: account.id}))!.oidcSubject).to.equal(null);
+    });
+
+    it('does not auto-create a user with the name of an existing user in strict mode', async () => {
+      Config.Users.oidc.strictSecurity = true;
+      Config.Users.oidc.autoCreateUser = true;
+      const manager = ObjectManagers.getInstance().UserManager;
+      const account = await manager.createUser({name: 'strict_existing', role: UserRoles.User, password: 'test'} as UserDTO);
+      const countBefore = (await manager.find({})).length;
+      mockOidc.setClaims({sub: 'mallory', preferred_username: account.name});
+      await expectDenied(ErrorCodes.CREDENTIAL_NOT_FOUND);
+      expect((await manager.findOne({id: account.id}))!.oidcSubject).to.equal(null);
+      expect((await manager.find({})).length).to.equal(countBefore);
+    });
+
+    it('rejects a different account with the verified email of a linked user in strict mode', async () => {
+      Config.Users.oidc.strictSecurity = true;
+      const manager = ObjectManagers.getInstance().UserManager;
+      const account = await manager.createUser({
+        name: 'linked_email@company.org', role: UserRoles.User, password: 'test',
+        oidcIssuer: issuerUrl, oidcSubject: 'original-sub'
+      } as UserDTO);
+      mockOidc.setClaims({sub: 'mallory', email: account.name, email_verified: true});
+      await expectDenied(ErrorCodes.GENERAL_ERROR);
+      expect((await manager.findOne({id: account.id}))!.oidcSubject).to.equal('original-sub');
+    });
+
+    it('requires email_verified === true for allowedDomains in strict mode, while non-strict allows missing email_verified', async () => {
+      Config.Users.oidc.allowedDomains = ['company.org'];
+      Config.Users.oidc.autoCreateUser = true;
+
+      Config.Users.oidc.strictSecurity = true;
+      mockOidc.setClaims({sub: 'strict-no-verified', preferred_username: 'strict_unverified', email: 'strict_unverified@company.org'});
+      await expectDenied(ErrorCodes.CREDENTIAL_NOT_FOUND);
+      mockOidc.setClaims({sub: 'strict-str-verified', preferred_username: 'strict_str_verified', email: 'strict_str_verified@company.org', email_verified: 'true'});
+      await expectDenied(ErrorCodes.CREDENTIAL_NOT_FOUND);
+      mockOidc.setClaims({sub: 'strict-verified', preferred_username: 'strict_verified', email: 'strict_verified@company.org', email_verified: true});
+      expect(await login()).to.include({name: 'strict_verified', oidcIssuer: issuerUrl, oidcSubject: 'strict-verified'});
+
+      Config.Users.oidc.strictSecurity = false;
+      mockOidc.setClaims({sub: 'nonstrict-no-verified', preferred_username: 'nonstrict_user', email: 'nonstrict_user@company.org'});
+      expect(await login()).to.include({name: 'nonstrict_user', oidcIssuer: issuerUrl, oidcSubject: 'nonstrict-no-verified'});
+    });
+
     it('applies the strict role ceiling and keeps the Admin and Developer linking ban in both modes', async () => {
       const manager = ObjectManagers.getInstance().UserManager;
       const roles = [UserRoles.User, UserRoles.Admin, UserRoles.Developer];
       Config.Users.oidc.strictSecurity = true;
       Config.Users.oidc.strictLinkMaxRole = UserRoles.Guest;
       for (const role of roles) {
-        const name = 'strict_role_' + role;
+        const name = 'strict_role_' + role + '@company.org';
         const account = await manager.createUser({name, role, password: 'test'} as UserDTO);
-        mockOidc.setClaims({sub: name, preferred_username: name});
+        mockOidc.setClaims({sub: name, email: name, email_verified: true});
         await expectDenied(ErrorCodes.NOT_AUTHORISED);
+        mockOidc.setClaims({sub: name + '-pref', preferred_username: name});
+        await expectDenied(ErrorCodes.CREDENTIAL_NOT_FOUND);
         if (role !== UserRoles.User) {
           Config.Users.oidc.strictSecurity = false;
+          mockOidc.setClaims({sub: name, preferred_username: name});
           await expectDenied(ErrorCodes.NOT_AUTHORISED);
           Config.Users.oidc.strictSecurity = true;
         }
