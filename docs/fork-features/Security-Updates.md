@@ -15,7 +15,7 @@ This document tracks security findings, automated scanner alerts (e.g. CodeQL, D
 | **Search Integrity (B8)** | 1 closed (B8) | 0 open |
 | **Dependabot Alerts** | Alert #5 (`proxy-addr`) resolved via override | Alerts #2, #3, #6 eliminated with Karma removal in F6 |
 
-The next hardening pack is **FI3**, which limits the resources used to process large animated images and regenerates failed thumbnails. [Fork-Packs](Fork-Packs.md)
+FI1–FI6 and the 2027-01-01 dependency remediation ([PR #119](https://github.com/GitchalWoo/pigallery2.5/pull/119); 0 open Dependabot alerts, 0 `npm audit` findings) are complete. The next security packs are upstream ports **P25** (GPX XSS, folder sharing leak, server-side `.pg2conf`, gallery file sandboxing, OIDC strict linking, login timing) and **P26** (search & allow/block list hardening) in [Upstream-Port-Packs.md](Upstream-Port-Packs.md).
 
 ---
 

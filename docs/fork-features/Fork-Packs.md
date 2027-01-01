@@ -13,19 +13,24 @@ The workflow is the one in [Upstream-Porting.md](Upstream-Porting.md): one branc
 
 ## Maintenance priorities
 
-The 2026-12-14 review combines the [dependency audit](Dependency-Audit.md), [deterministic test plan](Deterministic-Checks.md) and [upstream port queue](Upstream-Port-Packs.md). These are proposed implementation PRs. Each fix should ship with regression coverage in its own PR.
+Updated 2027-01-02 after the upstream `v4.0.0` survey (`0d5bafd2`), combining the [dependency audit](Dependency-Audit.md), [deterministic test plan](Deterministic-Checks.md) and [upstream port queue](Upstream-Port-Packs.md). Each item should ship with regression coverage in its own PR.
+
+**Recently completed:** Fork P0 audit fixes ([PR #113](https://github.com/GitchalWoo/pigallery2.5/pull/113)), **P22** settings protection ([PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)), and `minimatch` / `glob` / `ws` security advisories ([PR #119](https://github.com/GitchalWoo/pigallery2.5/pull/119) — 0 open Dependabot alerts, 0 `npm audit` findings).
 
 | Order | Work | Why now |
 | --- | --- | --- |
-| 1 | Fork audit fixes | Close RAW file handles, isolate Docker build tools, bound geocoder requests and restore startup feedback for localized bundles. |
-| 2 | P22 · Settings protection | Prevent a partial config read from overwriting valid settings. |
+| 1 | P25 · Security & access-control hardening | Fix GPX popup XSS (`GHSA-mm2c-wvwj-2g5g`), folder sharing leak, server-side `.pg2conf` exposure, unsandboxed gallery file serving, OIDC strict verified-email linking, user-create field allowlist, person star-only updates, and login timing. |
+| 2 | P26 · Search & allow/block list hardening | Pre-check `SOME_OF` size DoS, handle `*`/`?` and trailing slashes in directory lists, support `SOME_OF` in block queries (with `#1438` media-type search), hide square photos on blocked orientation, fail closed to empty gallery on broken/empty-bracket lists, and notify admins at startup. |
 | 3 | P23 · Large listings | Reduce synchronous disk access and preserve the browser cache. |
 | 4 | P24 · Listing serialization | Reduce CPU work while preserving compatibility with existing cached responses. |
-| 5 | Fork guardrails | Extend checks across the build, runtime image and dependency tree. Keep registry-dependent checks separate. |
-| 6 | T11 · Strict config loading in `typeconfig` | Close Techdebt B10/B11 at the source (upstream PR to `bpatrik/typeconfig` or temporary `patch-package` patch) without calling private `__*` internals. |
-| 7 | Remaining dependency modernization | Evaluate SQLite and markercluster upgrades separately, then retire redundant overrides and workarounds with evidence. |
+| 5 | P27 · Performance, reliability & backend follow-ups | Faster folder covers (`#1470`), raise default `maxMediaResult` to 25,000, parallel thumbnail conversion (`#1427`), `TempFolderCleaningJob` `ENOENT` guard, no-auth SMTP transport, log-file whitespace constraint, always-on `smartSubsample`, midnight test fix, and nginx thumbnail rate-limit exemption. |
+| 6 | P28 · Media metadata, face thumbnails & indexing folder | Face thumbnail eligibility (`#1483`, schema migration 48 → 49), video UTC offset (`#1268`), videos with GPS on map (`#1346`), and `IndexingJob` folder option (`#1509` via `SafePath`). |
+| 7 | P29 · Frontend display polish | High-DPI (`devicePixelRatio`) thumbnails (`#1216`), lightbox photo preloading (`#1512`), and uniform folder tile sizing (`#1517`). |
+| 8 | Fork guardrails | Extend deterministic checks across the build, runtime image and dependency tree ([Deterministic-Checks.md](Deterministic-Checks.md)). Keep registry-dependent checks separate. |
+| 9 | T11 · Strict config loading in `typeconfig` | Close Techdebt B10/B11 at the source (upstream PR to `bpatrik/typeconfig` or temporary `patch-package` patch) plus the `#1471` `Config.ts` `pre.saveSync` startup guard, without calling private `__*` internals. |
+| 10 | Remaining dependency modernization | Evaluate `better-sqlite3` 13, `leaflet.markercluster` 2 and `ffprobe-static` separately, then retire redundant overrides and workarounds with evidence ([Dependency-Audit.md](Dependency-Audit.md)). |
 
-The first and fifth entries are the two fork packs from the audit. P20, P21 and the extension series remain deferred. The audit splits out major library changes so they can be measured and rolled back independently of correctness fixes.
+P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474` map, `#1475` local filters, `#1477` Czech), and the extension series remain deferred. Major library changes stay split out so they can be measured and rolled back independently of correctness fixes.
 
 ## 1. Decisions already made
 
@@ -45,9 +50,9 @@ The first and fifth entries are the two fork packs from the audit. P20, P21 and 
 | Messages missing from the `.xlf` files | **Sync the files with the code in U2.** | User decision (2026-11-29). The fork's `.xlf` files lacked 106 messages of its code (English in every language; upstream has 51 of them translated) and kept 22 unused ones. |
 | `inject()` instead of constructor injection | **Skip.** | Style only; `prefer-inject` stays off. |
 | Playwright, `@ngx-loading-bar`, Coveralls / `@vitest/coverage-v8` | **Skip.** | Cypress, the fork's `TopLoadingBarComponent` and c8 stay. |
-| Same-path thumbnail refresh (upstream issue #1178) | **Not planned.** | User decision: not this deployment's case. The [Derivative Cache Freshness plan](Derivative-Cache-Freshness-and-Regeneration-Plan.md) stays a proposal. |
+| Same-path thumbnail refresh (upstream issue #1178) | **Not planned.** | User decision: not this deployment's case. |
 | `fluent-ffmpeg` replacement (`f9476a3c`) | **Obsolete.** | The fork already runs ffmpeg through its own `spawn` wrapper (`FFmpegFactory`). |
-| Agent and CI guardrails | **Do G1–G5 next, together in one PR, before UX1.** | User decision (2026-11-29). UX1 and every later pack are then written under the new lint and spec checks, the agent permissions and `npm run verify`. One commit per pack. G4 does not depend on the others, so it can be dropped from the PR if its results need more work. G5 (ESLint 10) moved out of S1b on the same day: it does not depend on S1a, and right after G1 its new findings are fixed together with the lint changes. Handover: [G-Packs-Handover.md](G-Packs-Handover.md). |
+| Agent and CI guardrails | **Do G1–G5 next, together in one PR, before UX1.** | User decision (2026-11-29). UX1 and every later pack are then written under the new lint and spec checks, the agent permissions and `npm run verify`. One commit per pack. G4 does not depend on the others, so it can be dropped from the PR if its results need more work. G5 (ESLint 10) moved out of S1b on the same day: it does not depend on S1a, and right after G1 its new findings are fixed together with the lint changes. Done in #82. |
 | Monorepo tooling (pnpm workspaces, Nx, Turborepo), a `packages/contracts` package | **Skip.** | Single-package application. Backend and frontend already share DTOs through `src/common/entities/`. |
 | Zod / OpenAPI contracts, `Result` objects, `pino` | **Skip.** | `typeconfig` validates and types the config; `ErrorDTO` / `ErrorCodes` are the failure contract (with `httpStatus` since P06); the zero-dependency `Logger` fits low-memory installs. A second style for each would split the code base and diverge from upstream. Request correlation IDs, PII redaction and idempotency keys do not fit a single-process gallery; the in-memory upload semaphore stays. |
 | File and function length limits (400 / 75 lines) | **Skip as a lint gate.** | More than 30 files are over 400 lines (`ClientConfig.ts` 1,947, `SearchManager.ts` 1,509), most of them from upstream. Splitting them conflicts with every later port. |
@@ -415,7 +420,7 @@ Branch `fork/t11-typeconfig-strict-load`. From [Techdebt B10 and B11](Techdebt.m
 | --- | --- |
 | Upstream fix | Propose a strict load option in `bpatrik/typeconfig` (maintained by the upstream PiGallery2 author) that reads the config file once, propagates every parse, read, type, range, constraint and `__defaults` error, and never writes to disk while loading (including surfacing read-only/strict mode to `onLoadedSync`). |
 | Interim fork patch | Until upstream publishes a release with strict mode, carry the same minimal patch in the fork via `patch-package` (checked into `patches/`) and drop the patch once upgrading to the upstream `typeconfig` release. |
-| App wiring | Pass the new strict option from `ExtensionConfigWrapper.original(..., true)` (covers both `SettingsMWs.updateSettings` and `ExtensionManager.deleteExtension`) and skip `config.saveSync()` in `PrivateConfigClass` `onLoadedSync` when loading in read-only/strict mode. |
+| App wiring | Pass the new strict option from `ExtensionConfigWrapper.original(..., true)` (covers both `SettingsMWs.updateSettings` and `ExtensionManager.deleteExtension`), suppress `pre.saveSync` during startup pre-load in `src/common/config/private/Config.ts` (adapted from upstream [#1471](https://github.com/bpatrik/pigallery2/pull/1471) `a952f6e5`), and skip `config.saveSync()` in `PrivateConfigClass` `onLoadedSync` when loading in read-only/strict mode. |
 | Verification | Mocha tests on SQLite and MariaDB for out-of-range numeric values, `ConstraintError`s, invalid `__defaults`, a transient read error on `config.json`, and a plaintext enforced-user password combined with an invalid value in the same file. |
 
 ## 8. G packs (guardrails for agents and CI)

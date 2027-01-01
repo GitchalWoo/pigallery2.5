@@ -1,6 +1,6 @@
 # Upstream Port Packs
 
-Execution plan for porting every remaining upstream change from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) up to watermark `c36b1fdc` (2026-11-21), extended by later surveys up to `a7e725aa` (surveyed 2026-12-14). The plan is meant for an agent working **one pack at a time, one PR per pack**.
+Execution plan for porting every remaining upstream change from [bpatrik/pigallery2](https://github.com/bpatrik/pigallery2) up to watermark `c36b1fdc` (2026-11-21), extended by later surveys up to `0d5bafd2` (surveyed 2027-01-02). The plan is meant for an agent working **one pack at a time, one PR per pack**.
 
 - How to port (workflow, impact report, conflict rules, tests, PR process): [Upstream-Porting.md](Upstream-Porting.md).
 - Status of every upstream PR and commit: [Upstream-Ledger.md](Upstream-Ledger.md).
@@ -80,10 +80,15 @@ The workflow for every pack — presence check, impact report and approval, port
 | P18 | Lightbox loop-back, stale person counts (#1436, #1437; ported in [PR #104](https://github.com/GitchalWoo/pigallery2.5/pull/104)) | S | — | — |
 | P19 | Indexing, metadata and backend fixes (#1446, #1448, #1449, #1450, #1460, #1463) | S–M | — | Schema step 47 → 48; config save on extension delete |
 | P20 | Search bar and query builder (#1444, #1445, #1447) — **deferred** | L | P19 (queue order) | — |
-| P21 | Grid scrolling: timeline rail, phone handle (#1458, `ab918f63`) — **deferred** | M | — | — |
+| P21 | Grid scrolling: timeline rail, phone handle, drag navbar hiding (#1458, `ab918f63`, #1510) — **deferred** | M | — | — |
 | P22 | Protect settings when config loading fails (#1465, selective; ported in [PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)) | S | P19 | Preserve saved secrets and role checks |
+| P25 | Security & access-control hardening (#1513, #1478, #1487, #1488, #1484, #1496, #1486, #1499, #1501) — **next (ahead of P23)** | M | P22 | **Yes** (XSS, sharing isolation, sandbox, OIDC, timing) |
+| P26 | Search & allow/block list hardening + media-type search (#1438, #1485, #1489–#1495, #1497, #1498) | M | P25 (queue order) | **Yes** (DoS, fail-closed projections, query validation) |
 | P23 | Large listings, client cache and server timing (#1466) | M | P22 (queue order) | Preserve cache ownership and response headers |
 | P24 | Faster listing serialization (#1467) | M | P23 (measure separately) | Preserve visibility and packed data |
+| P27 | Performance, reliability & backend follow-ups (#1470, #1473, #1427, selective #1506/#1433/#1503, #1507, `4853fe59`, `7307125f`) | M | P23, P24 | Keep FI3 atomic writes, SMTP timeouts, log containment |
+| P28 | Media metadata, face thumbnails & indexing folder (#1483, `b3455649`, #1346, #1509) | M–L | P27 (queue order) | **Schema step 48 → 49** (`PersonJunctionTable.hasThumbnail`); `SafePath` on `IndexingJob` |
+| P29 | Frontend display polish: DPR thumbnails, lightbox preload, folder tiles (#1216, #1512, #1517) | S–M | — | Preserve Prism styling & fork lightbox |
 
 P02 and P13 do not depend on other packs and can be done whenever convenient.
 
@@ -407,6 +412,7 @@ Deferred by default (2026-12-13); move to **Planned** in the ledger when the use
 | --- | --- | --- |
 | `267e774b`, `2314ea51` (#1458) | A timeline rail beside the scrollbar while seeking (dots for years, months, letters and other group starts); a thumb-sized drag handle on phones | Check against the continuous Timeline (placeholder groups, `keepContentAnchor`) and the Timeline scrubber from PR #45. |
 | `ab918f63` (#1460) | Back restores the position inside the grid rather than the page | Optional: made for extension sections above the grid. `scroll-restoration.service.ts` is still identical to upstream's. |
+| `1d991b6a` (#1510) | Keep the navbar hidden while dragging the scroll handle; fix timeline rail year ticks | `ScrollTimeline` comes from `#1458`; `GridScroller.shiftPage` navbar-jitter suppression can be split out later if desired. |
 
 ---
 
@@ -436,11 +442,74 @@ Adapt [#1467](https://github.com/bpatrik/pigallery2/pull/1467) (`ac6270f0`) in `
 
 Capture directory and search fixtures before changing the implementation. Check the packed representation and verify that old cached fixtures and new responses unpack to equivalent data. Cover Live Photos, missing thumbnails, parent visibility, zero and empty values, dates and offsets, GPS, faces and shared directory references. Review changes in empty text fields and map entry reuse explicitly. Exercise Timeline, flattened folders and shared views.
 
+### P25 — Security & access-control hardening (M, security — queued ahead of P23)
+
+Branch `port/upstream-p25-security-hardening`. Survey of 2027-01-02 (`a7e725aa..0d5bafd2`). Nine security fixes missing or partially missing on `master`, with no database schema changes.
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `fb1f5f05` ([#1513](https://github.com/bpatrik/pigallery2/pull/1513)) | GPX map popup XSS (`GHSA-mm2c-wvwj-2g5g`): render GPX name, author and description as DOM text nodes instead of HTML | Apply in `lightbox.map.gallery.component.ts` (`getGpxPopup`). Add Vitest spec with `<img onerror>` GPX fields. |
+| `a9298aee` ([#1478](https://github.com/bpatrik/pigallery2/pull/1478)) | Fix folder sharing leaking same-named folders (`./` full-path anchor in `SearchQueryUtils.directoryListToQuery` and `SearchManager`) | Preserve fork `ESCAPE '\\'` and accent-folding helpers. Test on SQLite and MariaDB. |
+| `fbe77ca4` ([#1487](https://github.com/bpatrik/pigallery2/pull/1487)) | Block serving server-side `ServerPG2ConfMap` files in `GalleryManager.authoriseMetaFile` | Add `ProjectionLeak.spec.ts` & `GalleryManager.spec.ts` tests (including case variations). |
+| `b0170f09` ([#1488](https://github.com/bpatrik/pigallery2/pull/1488)) | Add `Content-Security-Policy: sandbox allow-same-origin` (+ `X-Content-Type-Options: nosniff`) on `RenderingMWs.sendFile` | Keep FI1 `res.hasHeader('Cache-Control')` handling so `GalleryMWs.noStore` still wins; verify direct video playback and SVG sandboxing. |
+| `02fb6e35` ([#1484](https://github.com/bpatrik/pigallery2/pull/1484)), `e4967e18` ([#1496](https://github.com/bpatrik/pigallery2/pull/1496)) | OIDC strict mode links existing users only by verified full email (never mutable `preferred_username`); require `email_verified === true` with `allowedDomains`; match by email prefix before `@` only when `allowedDomains` is configured | Adapt to fork's AUD2 `(oidcIssuer, oidcSubject)` binding and Admin/Developer auto-linking ban in `OIDCAuthService.ts`. Extend `OIDCAuthService.spec.ts`. |
+| `a693c40f` ([#1486](https://github.com/bpatrik/pigallery2/pull/1486)) | Allowlist fields in `UserMWs.createUser` (prevents mass-assigning `oidcIssuer`/`oidcSubject`) and strip `id: undefined` in `UserManager.createUser` | Keep fork's `grantableRole` and `user.id != null` validation. |
+| `2a3116e5` ([#1499](https://github.com/bpatrik/pigallery2/pull/1499)) | Restrict `PersonMWs.updatePerson` to boolean `isFavourite` only (`PersonManager.setFavourite`) | Prevents `Faces.writeAccessMinRole` users from renaming persons. |
+| `910cf6e9` ([#1501](https://github.com/bpatrik/pigallery2/pull/1501)) | Constant-time dummy bcrypt check for unknown users at login | Adapt to fork's async `PasswordHelper.comparePasswordAsync` (AUD12). |
+
+### P26 — Search & allow/block list hardening (M, security)
+
+Branch `port/upstream-p26-search-access-hardening`. Survey of 2027-01-02. Hardens search DoS boundaries and fail-closed permission projections; includes `#1438` (media-type search) because `#1493` uses `SearchQueryTypes.media_type` for its `min < 1` match-all fallback.
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `fb2b3edd` ([#1438](https://github.com/bpatrik/pigallery2/pull/1438)) | Search by media type (`photo` / `video`) | Adapt frontend query-entry and autocomplete hunks to fork's signal components + Vitest. |
+| `fef851d7` ([#1485](https://github.com/bpatrik/pigallery2/pull/1485)) | Pre-check `SOME_OF` flattened size (`MAX_FLATTENED_SIZE = 32766`) before SQL expansion; unify `toSearchError` on search, zip and random routes | Prevents CPU/memory DoS on large `SOME_OF` queries. |
+| `845dc164` ([#1489](https://github.com/bpatrik/pigallery2/pull/1489)), `d4e79356` ([#1490](https://github.com/bpatrik/pigallery2/pull/1490)) | Handle literal `*` and `?` in folder names and strip trailing slashes in directory lists | Keep fork `ESCAPE '\\'` and accent-folding tests. |
+| `20d91139` ([#1491](https://github.com/bpatrik/pigallery2/pull/1491)), `5094b434` ([#1492](https://github.com/bpatrik/pigallery2/pull/1492)), `bb591daf` ([#1493](https://github.com/bpatrik/pigallery2/pull/1493)) | `SOME_OF` with `min > list.length` matches nothing (`FALSE`); blocking an orientation hides square photos (`OrientationSearch.negate`); support `SOME_OF` in block queries | Test on SQLite and MariaDB. |
+| `871849f7` ([#1494](https://github.com/bpatrik/pigallery2/pull/1494)), `fc6029d1` ([#1495](https://github.com/bpatrik/pigallery2/pull/1495)), `fa87f408` ([#1497](https://github.com/bpatrik/pigallery2/pull/1497)), `8c990934` ([#1498](https://github.com/bpatrik/pigallery2/pull/1498)) | Fail closed to empty gallery (`NOTHING_PROJECTION_KEY`, `DirectoryAccess.nothing`) when allow/block lists fail or contain empty groups; strip empty brackets in UI/parser and reject saving them; notify admins at startup on broken global lists | Preserve fork's SHA-256 projection keys and `SessionManager` day-key handling. Adapt frontend `query-builder` / `search-field` hunks to fork's components + Vitest. |
+
+### P27 — Performance, reliability & backend follow-ups (M)
+
+Branch `port/upstream-p27-perf-reliability`. Runs after P23 and P24 (`#1470` builds on P23's `ServerTimingMWs`; `#1473` follows P23/P24 speed-ups).
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `9b7d243e` ([#1470](https://github.com/bpatrik/pigallery2/pull/1470)) | Faster first-time folder covers, `AlbumCoverFillingJob` fix, `ServerTimingMWs.addDuration` | Verify cover projection isolation (`ProjectionLeak.spec.ts`) on SQLite and MariaDB. |
+| `6021375a` ([#1473](https://github.com/bpatrik/pigallery2/pull/1473)) | Raise default `Search.maxMediaResult` from `10000` to `25000` | Update `docs/user-guide/configuration.md`. |
+| `801a7315` ([#1427](https://github.com/bpatrik/pigallery2/pull/1427)) | Parallel thumbnail conversion in `PhotoConvertingJob` / `FileJob` | Cooperative worker pool sized to `concurrentThumbnailGenerations`; stops cleanly when cancelled. |
+| `16d0ded8` ([#1506](https://github.com/bpatrik/pigallery2/pull/1506), selective) | `TempFolderCleaningJob` ignores `ENOENT` when a concurrent temp file disappears before `stat()` | Skip `PhotoWorker.ts` hunk (atomic `writeAtomically` is already in fork via FI3 `#87`). |
+| `c7427ced` (#1433, selective) | `EmailMessenger.ts` omits `auth` when `smtp.user` is empty (no-login relay) | Keep fork's SMTP timeouts (G3 `#82`). `uiOptional` is already in fork via PR `#75`. |
+| `bc91f7e0` ([#1503](https://github.com/bpatrik/pigallery2/pull/1503), selective) | `PrivateConfig.ts` constraint rejecting whitespace-only `Server.Log.file` | Keep fork's `SafePath` log containment; skip release bump and `.xlf`. |
+| `fa05fd97` ([#1507](https://github.com/bpatrik/pigallery2/pull/1507)) | Remove `smartSubsample` config setting and always enable WebP `smartSubsample: true` | Confirm setting removal in the impact report before applying. |
+| `4853fe59`, `7307125f` (#1302) | Fix midnight flake in `SearchManager.spec.ts`; exempt thumbnails from nginx rate limits in example configs | Keep fork's `55m` buffered upload config in nginx examples (P02 decision). |
+
+### P28 — Media metadata, face thumbnails & indexing folder (M–L, schema)
+
+Branch `port/upstream-p28-media-metadata`. **Schema change:** `#1483` adds `PersonJunctionTable.hasThumbnail` (`boolean`, default `false`). Implement as an in-place `DatabaseMigrations` step `48 → 49` (never drop user databases; test on populated SQLite and MariaDB fixtures as in P03a/P19). Ask for user approval of the schema step in the impact report (rule 6).
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `1be24d11` ([#1483](https://github.com/bpatrik/pigallery2/pull/1483)) | Fix face thumbnails for people on videos or without a face region (`hasThumbnail` column, `noThumbnail` DTO flag, 404 when no sample face) | Requires `DatabaseMigrations` 48 → 49. Skip upstream `DataStructureVersion` drop behavior. |
+| `b3455649` (#1268 / #1267) | Read UTC offset of videos; unified `MetadataTimeZone` for photos, videos and sidecars | No schema change (upstream bumped `DataStructureVersion` only to trigger reindex). Preserve fork's `MetadataLoader.ts` exifr handle cleanup (PR `#113`). |
+| `3c41f196` ([#1346](https://github.com/bpatrik/pigallery2/pull/1346)) | Show videos with GPS on the map (`MetadataGPS`) | No schema change. Adapt frontend map/gallery hunks to fork's components + Vitest. |
+| `71bc622d` ([#1509](https://github.com/bpatrik/pigallery2/pull/1509)) | Add optional `folder` parameter to `IndexingJob` | Adapt upstream's `ProjectPath.resolveInImageFolder` to fork's `SafePath` containment. |
+
+### P29 — Frontend display polish (S–M)
+
+Branch `port/upstream-p29-frontend-polish`. Independent of P23–P28.
+
+| Commit | Change | Notes |
+| --- | --- | --- |
+| `4012354e` ([#1216](https://github.com/bpatrik/pigallery2/pull/1216)) | Pick thumbnail size in device pixels (`devicePixelRatio`) for sharp high-DPI displays | Verify interaction with fork's ceiling-match thumbnail selection (`PR #1165` in `Fork-Inclusions.md`). |
+| `6b6d6f7d` ([#1512](https://github.com/bpatrik/pigallery2/pull/1512)) | Preload the photo that the lightbox will show | Hand-adapt to fork's custom `media.lightbox.gallery.component.ts` (preview + zoom full-size loader, `preventDownload`). |
+| `a0029438` ([#1517](https://github.com/bpatrik/pigallery2/pull/1517)) | Make folder tiles the same size on every screen | Check against Classic and Prism themes on desktop and phone widths. |
+
 ---
 
 ## 5. Finishing
 
-As of 2026-12-15, P19 and P22 ([PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)) are done and P23–P24 are queued. P20, P21 and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
+As of 2027-01-02, P19 and P22 ([PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)) are done. The queued order is **P25–P26** (security/access-control), **P23–P24** (large listings), **P27** (performance/reliability), **P28** (media metadata & face thumbnails), and **P29** (frontend display polish). P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474`, `#1475`, `#1477`), and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.
