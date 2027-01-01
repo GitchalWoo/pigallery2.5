@@ -15,7 +15,7 @@ This document tracks security findings, automated scanner alerts (e.g. CodeQL, D
 | **Search Integrity (B8)** | 1 closed (B8) | 0 open |
 | **Dependabot Alerts** | Alert #5 (`proxy-addr`) resolved via override | Alerts #2, #3, #6 eliminated with Karma removal in F6 |
 
-FI1–FI6 and the 2027-01-01 dependency remediation ([PR #119](https://github.com/GitchalWoo/pigallery2.5/pull/119); 0 open Dependabot alerts, 0 `npm audit` findings) are complete. The next security packs are upstream ports **P25** (GPX XSS, folder sharing leak, server-side `.pg2conf`, gallery file sandboxing, OIDC strict linking, login timing) and **P26** (search & allow/block list hardening) in [Upstream-Port-Packs.md](Upstream-Port-Packs.md).
+FI1–FI6, the 2027-01-01 dependency remediation ([PR #119](https://github.com/GitchalWoo/pigallery2.5/pull/119); 0 open Dependabot alerts, 0 `npm audit` findings), and upstream security port pack **P25** (on `port/upstream-p25-security-hardening`, PR pending) are complete. The next security pack is **P26** (search & allow/block list hardening) in [Upstream-Port-Packs.md](Upstream-Port-Packs.md).
 
 ---
 
@@ -48,6 +48,7 @@ FI1–FI6 and the 2027-01-01 dependency remediation ([PR #119](https://github.co
 | **AUD13** | Share listing loses search query when filtering by creator | Medium | **Closed** | In `SharingManager.listAllForQuery`, replaced `.where()` with `.andWhere()` to preserve existing search-query filters when applying creator filters. | `SharingManager.spec.ts` |
 | **AUD14** | Metafile access directory-level authorization policy | Medium | **Closed** | Verified and documented metafile policy in `GalleryManager.authoriseMetaFile`: requires directory to contain matching media under current projection before granting access. | `GalleryManager.spec.ts` |
 | **B8** | SQLite text search misses literal `_` / `%` characters | Medium | **Closed** | Added SQLite `ESCAPE '\\'` clause to LIKE queries and properly escaped literal `_` and `%` in glob pattern conversion in `SearchManager.ts`. | `SearchManager.spec.ts` |
+| **P25** | Upstream security & access-control hardening (`GHSA-mm2c-wvwj-2g5g`, `#1478`, `GHSA-m8qq-qvv8-wr66`, `GHSA-h25r-3pwg-gm6w`, `GHSA-j9w3-5xf6-3vxw`, `#1496`, `GHSA-26c6-3qgc-pvqr`, `#1499`, `#1501`) | High | **Implemented on branch (`port/upstream-p25-security-hardening`)** | GPX popup texts rendered as DOM text nodes; exact/glob directory lists anchored with `./`; `ServerPG2ConfMap` files refused case-/accent-insensitively in `authoriseMetaFile` (normalizing `\` to `/` to match `SafePath.resolve`); `Content-Security-Policy: sandbox allow-same-origin` and `X-Content-Type-Options: nosniff` on `RenderingMWs.sendFile` preserving `Cache-Control: private, no-store`; OIDC strict mode links only by verified full email, requires `email_verified === true` with `allowedDomains`, and matches email prefix only with `allowedDomains` (keeping AUD2 binding and Admin/Developer ban); `UserMWs.createUser` allowlists fields and `UserManager.createUser` forces `id: undefined`; `PersonManager.setFavourite` restricts updates to boolean `isFavourite`; `UserManager.findOne` runs async dummy bcrypt check for unknown users. | `npm run verify` (812 Vitest, 1,465 SQLite Mocha, 0 lint errors/warnings), 2,153 SQLite+MariaDB Mocha, browser checks passed |
 
 ---
 
