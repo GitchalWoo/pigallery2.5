@@ -2,6 +2,8 @@
 
 The 2026-12-13 audit compared `64773a1b` from [PR #110](https://github.com/GitchalWoo/pigallery2.5/pull/110) with `e57a2dbf` on master. PR #110 has since merged. These findings describe the audited revisions. See [maintenance priorities](Fork-Packs.md#maintenance-priorities) for sequencing and the [test plan](Deterministic-Checks.md) for reproduction and coverage.
 
+> **Status (2027-01-02):** All four **Fix first** items below shipped in [PR #113](https://github.com/GitchalWoo/pigallery2.5/pull/113), and the subsequent `minimatch` / `glob` / `ws` advisories were resolved in [PR #119](https://github.com/GitchalWoo/pigallery2.5/pull/119). The **Modernization** and **Remove or narrow workarounds** sections below remain open.
+
 ## Fix first
 
 ### 1. RAW preview failures leave file handles open
