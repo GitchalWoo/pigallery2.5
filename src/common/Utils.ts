@@ -256,16 +256,16 @@ export class Utils {
   }
 
   static isDateFromLeapYear(date: Date) {
-    return Utils.isLeapYear(date.getFullYear());
+    return Utils.isLeapYear(date.getUTCFullYear());
   }
 
-  // Get Day of Year
+  // Get UTC Day of Year (1-based: Jan 1 is 1)
   static getDayOfYear(date: Date) {
     //Day-number at the start of Jan to Dec. A month baseline
     const dayCount = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-    const mn = date.getMonth();
-    let dayOfYear = dayCount[mn] + date.getDate(); //add the date to the month baseline
-    if (mn > 1 && Utils.isLeapYear((date.getFullYear()))) {
+    const mn = date.getUTCMonth();
+    let dayOfYear = dayCount[mn] + date.getUTCDate(); //add the date to the month baseline
+    if (mn > 1 && Utils.isLeapYear(date.getUTCFullYear())) {
       dayOfYear++; //Add an extra day for march to december (mn>1) on leap years
     }
     return dayOfYear;

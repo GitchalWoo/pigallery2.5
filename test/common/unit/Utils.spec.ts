@@ -161,4 +161,13 @@ describe('Utils', () => {
       expect(() => Utils.cleanNaN('NaN')).to.not.throw();
     });
   });
+
+  describe('getDayOfYear', () => {
+    it('should return 1-based UTC day of year across year and leap-year boundaries', () => {
+      expect(Utils.getDayOfYear(new Date('2027-01-01T23:30:00Z'))).to.equal(1);
+      expect(Utils.getDayOfYear(new Date('2027-12-31T23:59:59Z'))).to.equal(365);
+      expect(Utils.getDayOfYear(new Date('2024-03-01T00:00:00Z'))).to.equal(61);
+      expect(Utils.getDayOfYear(new Date('2024-12-31T23:59:59Z'))).to.equal(366);
+    });
+  });
 });

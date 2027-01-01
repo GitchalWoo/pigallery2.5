@@ -124,6 +124,9 @@ describe('Grid and lightbox navigation', () => {
     cy.request('/pgapi/gallery/content/');
     cy.visit('/timeline');
     const scrubber = '.timeline-scrubber[role="slider"]';
+    const thisYear = new Date().getFullYear();
+    const thisYearRe = new RegExp(`\\b${thisYear}\\b`);
+    const thisYearAtRe = new RegExp(`[?&]at=${thisYear}-\\d{2}`);
     // a date header of this year on the screen
     const headerOnScreen = (year: RegExp) => cy.get('app-gallery-grid .group-header', {timeout: 15000}).should(headers => {
       const onScreen = [...headers].filter(h => {
@@ -136,7 +139,7 @@ describe('Grid and lightbox navigation', () => {
       expect(Number(track.attr('aria-valuemax'))).to.be.greaterThan(0);
     });
     cy.get('app-gallery-grid-photo', {timeout: 15000}).should('exist');
-    headerOnScreen(/2026/);
+    headerOnScreen(thisYearRe);
 
     cy.get(scrubber).focus();
     cy.press(Cypress.Keyboard.Keys.END);
@@ -147,11 +150,11 @@ describe('Grid and lightbox navigation', () => {
     });
 
     cy.press(Cypress.Keyboard.Keys.HOME);
-    headerOnScreen(/2026/);
+    headerOnScreen(thisYearRe);
     cy.get(scrubber).should('have.attr', 'aria-valuenow', '0');
 
     cy.get('app-gallery-grid-photo a').first().click();
-    cy.location('search').should('match', /[?&]at=2026-\d{2}/).and('match', /[?&]p=/);
+    cy.location('search').should('match', thisYearAtRe).and('match', /[?&]p=/);
   });
 
   it('keeps a grid size of its own on the Timeline, apart from the folders', () => {
