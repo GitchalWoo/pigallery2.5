@@ -39,8 +39,13 @@ export class UserManager {
     }
     const user = await connection.getRepository(UserEntity).findOneBy(filter);
 
-    if (verifyPassword && (!user || !await PasswordHelper.comparePasswordAsync(pass, user.password))) {
-      throw new Error('No entry found');
+    if (verifyPassword) {
+      // always compare, also for an unknown user: see getUnknownUserHashAsync
+      const hash = user ? user.password : await PasswordHelper.getUnknownUserHashAsync();
+      const matches = await PasswordHelper.comparePasswordAsync(pass, hash);
+      if (!user || !matches) {
+        throw new Error('No entry found');
+      }
     }
     return user;
   }

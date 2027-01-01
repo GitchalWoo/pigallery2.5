@@ -1,5 +1,8 @@
 import * as chai from 'chai';
 import {expect} from 'chai';
+import {mock} from 'node:test';
+import * as bcrypt from 'bcrypt';
+import {PasswordHelper} from '../../../../../src/backend/model/PasswordHelper';
 import {UserDTO, UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {DirectorySearch, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
 import {DBTestHelper} from '../../../DBTestHelper';
@@ -73,6 +76,32 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
         const um = new UserManager();
 
         await expect(um.findOne({name: 'test', password: ''})).to.be.rejectedWith(Error);
+      });
+
+      it('should check a password for an unknown user too, so the response time does not tell which users exist', async () => {
+        const um = new UserManager();
+        const compare = mock.method(PasswordHelper, 'comparePasswordAsync');
+        try {
+          for (const name of ['test', 'unknown', 'Árvíztűrő']) {
+            compare.mock.resetCalls();
+            await expect(um.findOne({name, password: 'bad'})).to.be.rejectedWith('No entry found');
+            expect(compare.mock.callCount(), name).to.equal(1);
+            // the cost of the check depends on the rounds of the hash
+            expect(bcrypt.getRounds(compare.mock.calls[0].arguments[1]!), name)
+              .to.equal(bcrypt.getRounds(await PasswordHelper.cryptPasswordAsync('any')));
+          }
+        } finally {
+          compare.mock.restore();
+        }
+      });
+
+      it('should reject an unknown user even if the password check passes', async () => {
+        const compare = mock.method(PasswordHelper, 'comparePasswordAsync', async () => true);
+        try {
+          await expect(new UserManager().findOne({name: 'unknown', password: 'any'})).to.be.rejectedWith('No entry found');
+        } finally {
+          compare.mock.restore();
+        }
       });
 
     });
