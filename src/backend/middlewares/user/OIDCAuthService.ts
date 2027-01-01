@@ -101,8 +101,9 @@ export class OIDCAuthService {
     }
 
     const strict = Config.Users.oidc.strictSecurity;
+    const allowedDomains = Config.Users.oidc.allowedDomains || [];
     // domain allow-list if configured
-    if (Config.Users.oidc.allowedDomains && Config.Users.oidc.allowedDomains.length > 0) {
+    if (allowedDomains.length > 0) {
       if (!email) {
         throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: email claim required when allowedDomains is configured');
       }
@@ -111,7 +112,7 @@ export class OIDCAuthService {
         throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: email is not verified by identity provider');
       }
       const domain = String(email).split('@')[1] || '';
-      const allowed = Config.Users.oidc.allowedDomains.some(d => d.toLowerCase() === domain.toLowerCase());
+      const allowed = allowedDomains.some(d => d.toLowerCase() === domain.toLowerCase());
       if (!allowed) {
         throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, `Email domain not allowed: ${domain}`);
       }
@@ -124,9 +125,14 @@ export class OIDCAuthService {
 
     if (!user) {
       const verifiedEmail = emailVerified === true && /^[^@\s]+@[^@\s]+$/.test(email) ? email : '';
-      const emailName = strict ? verifiedEmail : email.split('@')[0];
+      // without allowed domains, the part before the @ could belong to anyone: admin@any-domain is not the admin
+      const emailName = (!strict && allowedDomains.length > 0) ? email.split('@')[0] : verifiedEmail;
       const matchedName = preferredUserName || emailName;
       if (!matchedName) {
+        if (email) {
+          throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: missing username and the email is not verified.' +
+            (strict ? '' : ' Set "Allowed email domains" to match users by the part of their email before the @'));
+        }
         throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: missing username/email');
       }
 

@@ -304,7 +304,8 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
       expect(user.role).to.equal(UserRoles.User);
     });
 
-    it('should fallback to email prefix when preferred_username claim is empty', async () => {
+    it('should fallback to email prefix when preferred_username claim is empty and allowedDomains is set', async () => {
+      Config.Users.oidc.allowedDomains = ['company.org'];
       const existingUser: UserDTO = {
         name: 'charlie',
         password: 'password123',
@@ -329,6 +330,66 @@ DBTestHelper.describe()('OIDCAuthService', (sqlHelper) => {
       const user = await OIDCAuthService.getUserFromAuthenticationResponse(cbReq);
 
       expect(user.name).to.equal('charlie');
+    });
+
+    it('should not match the part of the email before the @ when allowedDomains is empty', async () => {
+      const manager = ObjectManagers.getInstance().UserManager;
+      const existing = await manager.createUser({
+        name: 'prefix_target',
+        password: 'password123',
+        role: UserRoles.User
+      } as UserDTO);
+
+      for (const email_verified of [true, false, undefined]) {
+        mockOidc.setClaims({
+          sub: 'mallory-' + String(email_verified),
+          preferred_username: '',
+          email: 'prefix_target@evil.example',
+          email_verified
+        });
+        const loginReq = createMockReq();
+        await OIDCAuthService.getAuthenticationRequestUrl(loginReq);
+        const cbReq = createMockReq({
+          session: loginReq.session,
+          query: {code: 'mock-code-prefix', state: loginReq.session.oidc.state}
+        });
+        const err = await OIDCAuthService.getUserFromAuthenticationResponse(cbReq).catch((e: unknown) => e);
+        expect(err).to.be.instanceOf(ErrorDTO);
+        expect((err as ErrorDTO).code).to.equal(ErrorCodes.CREDENTIAL_NOT_FOUND);
+      }
+      expect((await manager.findOne({id: existing.id}))!.oidcSubject).to.equal(null);
+    });
+
+    it('should match the full verified email and auto-create with full email when allowedDomains is empty', async () => {
+      const manager = ObjectManagers.getInstance().UserManager;
+      const existing = await manager.createUser({
+        name: 'carol@company.org',
+        password: 'password123',
+        role: UserRoles.User
+      } as UserDTO);
+
+      mockOidc.setClaims({sub: 'carol-unverified', preferred_username: '', email: 'carol@company.org'});
+      let loginReq = createMockReq();
+      await OIDCAuthService.getAuthenticationRequestUrl(loginReq);
+      let cbReq = createMockReq({session: loginReq.session, query: {code: 'c1', state: loginReq.session.oidc.state}});
+      const err = await OIDCAuthService.getUserFromAuthenticationResponse(cbReq).catch((e: unknown) => e);
+      expect(err).to.be.instanceOf(ErrorDTO);
+      expect((err as ErrorDTO).code).to.equal(ErrorCodes.CREDENTIAL_NOT_FOUND);
+
+      mockOidc.setClaims({sub: 'carol-verified', preferred_username: '', email: 'carol@company.org', email_verified: true});
+      loginReq = createMockReq();
+      await OIDCAuthService.getAuthenticationRequestUrl(loginReq);
+      cbReq = createMockReq({session: loginReq.session, query: {code: 'c2', state: loginReq.session.oidc.state}});
+      expect((await OIDCAuthService.getUserFromAuthenticationResponse(cbReq)).id).to.equal(existing.id);
+
+      Config.Users.oidc.autoCreateUser = true;
+      mockOidc.setClaims({sub: 'new-full', preferred_username: '', email: 'dana@evil.example', email_verified: true});
+      loginReq = createMockReq();
+      await OIDCAuthService.getAuthenticationRequestUrl(loginReq);
+      cbReq = createMockReq({session: loginReq.session, query: {code: 'c3', state: loginReq.session.oidc.state}});
+      const created = await OIDCAuthService.getUserFromAuthenticationResponse(cbReq);
+      expect(created.name).to.equal('dana@evil.example');
+      expect(created.role).to.equal(Config.Users.oidc.autoCreateUserRole);
     });
 
     it('should auto-create new user with Guest role when autoCreateUser is enabled', async () => {
