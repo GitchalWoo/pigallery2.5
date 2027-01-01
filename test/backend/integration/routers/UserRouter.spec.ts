@@ -5,6 +5,7 @@ import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {QueryParams} from '../../../../src/common/QueryParams';
+import {SearchQueryTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {Utils} from '../../../../src/common/Utils';
 import {SuperAgentStatic} from 'superagent';
 import {RouteTestingHelper} from './RouteTestingHelper';
@@ -48,7 +49,8 @@ describe('UserRouter', () => {
     server = new Server(false);
     await server.onStarted.wait();
     await ObjectManagers.getInstance().init();
-    await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(testUser));
+    testUser.id = (await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(testUser))).id;
+    expectedUser.id = testUser.id;
     await SQLConnection.close();
   };
   const tearDown = async () => {
@@ -346,6 +348,49 @@ describe('UserRouter', () => {
       const userList = await api().get(Config.Server.apiPath + '/user/list');
       should.equal(userList.body.error?.code, ErrorCodes.USER_MANAGEMENT_DISABLED);
       Config.Users.unAuthenticatedUserRole = UserRoles.Guest;
+    });
+
+    it('should not let an admin change an existing user by creating one with its id', async () => {
+      const um = ObjectManagers.getInstance().UserManager;
+      const dev = {name: 'developer', password: 'dev', role: UserRoles.Developer} as UserDTO;
+      const devId = (await um.createUser(Utils.clone(dev))).id;
+      const before = Utils.clone(await um.findOne({id: devId}));
+      await um.createUser({name: 'manager', role: UserRoles.Admin, password: 'pass'} as UserDTO);
+      const adminHeaders = await headersFor('manager', 'pass');
+
+      const create = (newUser: object) => request.execute(server.Server)
+        .put(Config.Server.apiPath + '/user').set(adminHeaders).send({newUser});
+      await create({id: devId, name: 'taken over', password: 'new pass', role: UserRoles.Admin});
+      await create({id: String(devId), name: 'taken over 2', password: 'new pass', role: UserRoles.Admin});
+      const res = await create({id: devId, name: dev.name, password: 'new pass', role: UserRoles.User});
+      res.body.error.code.should.equal(ErrorCodes.USER_CREATION_ERROR);
+
+      chai.expect(await um.findOne({id: devId})).to.deep.equal(before);
+      chai.expect(await um.findOne({name: dev.name, password: 'dev'})).to.not.equal(null);
+    });
+
+    it('should create a user only with the fields an admin may set', async () => {
+      const um = ObjectManagers.getInstance().UserManager;
+      await um.createUser({name: 'manager', role: UserRoles.Admin, password: 'pass'} as UserDTO);
+      const adminHeaders = await headersFor('manager', 'pass');
+      const allowed = {
+        name: 'new user',
+        role: UserRoles.User,
+        overrideAllowBlockList: true,
+        allowQuery: {type: SearchQueryTypes.any_text, value: 'cat'},
+        blockQuery: {type: SearchQueryTypes.any_text, value: 'dog'},
+        allowDirectoryList: [{type: SearchQueryTypes.directory, value: 'public'}],
+        blockDirectoryList: [{type: SearchQueryTypes.directory, value: 'private'}]
+      };
+
+      const res = await request.execute(server.Server)
+        .put(Config.Server.apiPath + '/user')
+        .set(adminHeaders)
+        .send({newUser: {...allowed, password: 'pass', oidcIssuer: 'https://idp', oidcSubject: '123'}});
+      should.equal(res.body.error, null);
+
+      const stored = await um.findOne({name: allowed.name, password: 'pass'});
+      chai.expect(stored).to.deep.include({...allowed, oidcIssuer: null, oidcSubject: null});
     });
   });
 

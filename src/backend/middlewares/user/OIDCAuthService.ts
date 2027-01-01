@@ -100,16 +100,19 @@ export class OIDCAuthService {
       }
     }
 
+    const strict = Config.Users.oidc.strictSecurity;
+    const allowedDomains = Config.Users.oidc.allowedDomains || [];
     // domain allow-list if configured
-    if (Config.Users.oidc.allowedDomains && Config.Users.oidc.allowedDomains.length > 0) {
+    if (allowedDomains.length > 0) {
       if (!email) {
         throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: email claim required when allowedDomains is configured');
       }
-      if (emailVerified !== undefined && emailVerified !== true && emailVerified !== 'true') {
+      // strict mode does not trust everyone at the provider, so the email has to be verified
+      if (strict ? emailVerified !== true : (emailVerified !== undefined && emailVerified !== true && emailVerified !== 'true')) {
         throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: email is not verified by identity provider');
       }
       const domain = String(email).split('@')[1] || '';
-      const allowed = Config.Users.oidc.allowedDomains.some(d => d.toLowerCase() === domain.toLowerCase());
+      const allowed = allowedDomains.some(d => d.toLowerCase() === domain.toLowerCase());
       if (!allowed) {
         throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, `Email domain not allowed: ${domain}`);
       }
@@ -121,16 +124,22 @@ export class OIDCAuthService {
     let user = await userRepo.findOneBy({oidcIssuer: issuer, oidcSubject: subject});
 
     if (!user) {
-      const strict = Config.Users.oidc.strictSecurity;
-      const emailName = strict
-        ? (emailVerified === true && /^[^@\s]+@[^@\s]+$/.test(email) ? email : '')
-        : email.split('@')[0];
+      const verifiedEmail = emailVerified === true && /^[^@\s]+@[^@\s]+$/.test(email) ? email : '';
+      // without allowed domains, the part before the @ could belong to anyone: admin@any-domain is not the admin
+      const emailName = (!strict && allowedDomains.length > 0) ? email.split('@')[0] : verifiedEmail;
       const matchedName = preferredUserName || emailName;
       if (!matchedName) {
+        if (email) {
+          throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: missing username and the email is not verified.' +
+            (strict ? '' : ' Set "Allowed email domains" to match users by the part of their email before the @'));
+        }
         throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: missing username/email');
       }
 
-      const existingUserByName = await userRepo.findOneBy({name: matchedName});
+      // In strict mode, the username claim is not verified and may be user-chosen at the provider,
+      // so existing users are linked only by a verified full email matching their account name (GHSA-j9w3-5xf6-3vxw).
+      const lookupName = strict ? verifiedEmail : matchedName;
+      const existingUserByName = lookupName ? await userRepo.findOneBy({name: lookupName}) : null;
       if (existingUserByName) {
         // AUD2 sets the upper bound for name-based linking in both modes.
         const maxRole = strict ? Math.min(Config.Users.oidc.strictLinkMaxRole, UserRoles.User) : UserRoles.User;
@@ -143,7 +152,7 @@ export class OIDCAuthService {
         if (existingUserByName.oidcIssuer || existingUserByName.oidcSubject) {
           throw new ErrorDTO(
             ErrorCodes.GENERAL_ERROR,
-            `User "${matchedName}" is already linked to another OIDC identity.`
+            `User "${lookupName}" is already linked to another OIDC identity.`
           );
         }
         // Another login or a role change can happen after the name lookup.
@@ -156,6 +165,10 @@ export class OIDCAuthService {
         user = await userRepo.findOneBy({id: existingUserByName.id, oidcIssuer: issuer, oidcSubject: subject});
         ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
       } else if (Config.Users.oidc.autoCreateUser) {
+        if (strict && await userRepo.findOneBy({name: matchedName})) {
+          Logger.warn('[OIDCAuthService]', `Not creating user "${matchedName}": a user with this name exists and is not linked to this OIDC account`);
+          throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'User is not linked to this OIDC account');
+        }
         const rnd = crypto.randomBytes(16).toString('hex');
         const newUser: Omit<UserDTO, 'id'> = {
           name: matchedName,

@@ -105,9 +105,9 @@ App CLI options:
   --Users-oidc-scopes                                                        (default: ["openid","profile","email"])
   --Users-oidc-usernameClaim                                                JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty. (default: 'preferred_username')
   --Users-oidc-emailClaim                                                    (default: 'email')
-  --Users-oidc-allowedDomains                                               If set, only identities with emails in these domains will be accepted. (default: [])
+  --Users-oidc-allowedDomains                                               If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email). (default: [])
   --Users-oidc-autoCreateUser                                               If enabled, unknown users will be created with Guest role on first login. If disabled, only existing app users can log in. (default: false)
-  --Users-oidc-strictSecurity                            Require a verified full email for the email fallback and limit initial user linking by role. (default: false)
+  --Users-oidc-strictSecurity                            Enable if not everyone at your OIDC provider is trusted. Existing users get linked to their provider account on first login only by a verified email that is also their user name, and later only that account can log in as them. Only users up to "Max role for linking" can be linked (Admin and Developer are never auto-linked). (default: false)
   --Users-oidc-strictLinkMaxRole                         Maximum role for automatic linking in strict mode (Guest or User). (default: User)
   --Users-enforcedUsers                                                     Creates these users in the DB during startup if they do not exist. If a user with this name exist, it won't be overwritten, even if the role is different. (default: [])
   --Users-allowQuery                                                        Setting a non empty search query here will make the app to only SHOW photos and videos that match the query. You can override this at every user separately. (default: {"type":100,"value":""})
@@ -307,9 +307,9 @@ Environmental variables:
   Users-oidc-scopes                                                      (default: ["openid","profile","email"])
   Users-oidc-usernameClaim                                              JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty. (default: 'preferred_username')
   Users-oidc-emailClaim                                                  (default: 'email')
-  Users-oidc-allowedDomains                                             If set, only identities with emails in these domains will be accepted. (default: [])
+  Users-oidc-allowedDomains                                             If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email). (default: [])
   Users-oidc-autoCreateUser                                             If enabled, unknown users will be created with Guest role on first login. If disabled, only existing app users can log in. (default: false)
-  Users-oidc-strictSecurity                            Require a verified full email for the email fallback and limit initial user linking by role. (default: false)
+  Users-oidc-strictSecurity                            Enable if not everyone at your OIDC provider is trusted. Existing users get linked to their provider account on first login only by a verified email that is also their user name, and later only that account can log in as them. Only users up to "Max role for linking" can be linked (Admin and Developer are never auto-linked). (default: false)
   Users-oidc-strictLinkMaxRole                         Maximum role for automatic linking in strict mode (Guest or User). (default: User)
   Users-enforcedUsers                                                   Creates these users in the DB during startup if they do not exist. If a user with this name exist, it won't be overwritten, even if the role is different. (default: [])
   Users-allowQuery                                                      Setting a non empty search query here will make the app to only SHOW photos and videos that match the query. You can override this at every user separately. (default: {"type":100,"value":""})
@@ -564,10 +564,11 @@ Environmental variables:
             "//[usernameClaim]": "JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty.",
             "usernameClaim": "preferred_username",
             "emailClaim": "email",
-            "//[allowedDomains]": "If set, only identities with emails in these domains will be accepted.",
+            "//[allowedDomains]": "If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email).",
             "allowedDomains": [],
             "//[autoCreateUser]": "If enabled, unknown users will be created with Guest role on first login. If disabled, only existing app users can log in.",
             "autoCreateUser": false,
+            "//[strictSecurity]": "Enable if not everyone at your OIDC provider is trusted. Existing users get linked to their provider account on first login only by a verified email that is also their user name, and later only that account can log in as them. Only users up to \"Max role for linking\" can be linked (Admin and Developer are never auto-linked).",
             "strictSecurity": false,
             "strictLinkMaxRole": "User"
         },
@@ -1370,7 +1371,7 @@ Only letters with a combining accent are folded, the same as MySQL/MariaDB: `ł`
 
 ## OpenID Connect account linking
 
-PiGallery2 binds provider identities by issuer and subject. By default, an existing Guest or User account can link by matching the configured username claim, or by matching the email's local part when no username is supplied. Enable `Users.oidc.strictSecurity` to require a verified full email for the email fallback and enforce `Users.oidc.strictLinkMaxRole` on initial linking. Admin and Developer accounts cannot be automatically linked by name in either mode. In the Users settings, an administrator can unlink another account at or below their own role. Unlinking ends the affected account's current sessions.
+PiGallery2 binds provider identities by issuer and subject. By default, an existing Guest or User account can link by matching the configured username claim. If the provider sends no username, email is used: with `Users.oidc.allowedDomains` set, the local part before `@` is matched; without it, only the full verified email is matched. Enable `Users.oidc.strictSecurity` so existing accounts are linked on first login only by a verified full email that matches their username (never by `preferred_username`), while enforcing `Users.oidc.strictLinkMaxRole` and requiring `email_verified === true` when `Users.oidc.allowedDomains` is configured. Admin and Developer accounts cannot be automatically linked by name in either mode. In the Users settings, an administrator can unlink another account at or below their own role. Unlinking ends the affected account's current sessions.
 
 Use HTTPS for the issuer in deployed environments. The settings page warns when the issuer uses HTTP. When `Server.urlBase` is set, include the prefix in the registered OIDC callback URI and configure the reverse proxy to strip the prefix from requests it forwards.
 

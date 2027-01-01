@@ -1,6 +1,9 @@
 import * as bcrypt from 'bcrypt';
+import {randomBytes} from 'node:crypto';
 
 export class PasswordHelper {
+  private static unknownUserHash: Promise<string> | null = null;
+
   public static cryptPassword(password: string): string {
     const salt = bcrypt.genSaltSync(9);
     return bcrypt.hashSync(password, salt);
@@ -9,6 +12,20 @@ export class PasswordHelper {
   public static async cryptPasswordAsync(password: string): Promise<string> {
     const salt = await bcrypt.genSalt(9);
     return await bcrypt.hash(password, salt);
+  }
+
+  /**
+   * Hash of a random password. Checking a password against it takes as long as for a real user,
+   * so the response time of a login does not tell if the user exists.
+   */
+  public static getUnknownUserHashAsync(): Promise<string> {
+    if (!this.unknownUserHash) {
+      this.unknownUserHash = this.cryptPasswordAsync(randomBytes(32).toString('base64url')).catch((err: unknown) => {
+        this.unknownUserHash = null;
+        throw err;
+      });
+    }
+    return this.unknownUserHash;
   }
 
   public static async comparePasswordAsync(

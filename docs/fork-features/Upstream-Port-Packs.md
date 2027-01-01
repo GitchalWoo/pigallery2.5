@@ -82,8 +82,8 @@ The workflow for every pack — presence check, impact report and approval, port
 | P20 | Search bar and query builder (#1444, #1445, #1447) — **deferred** | L | P19 (queue order) | — |
 | P21 | Grid scrolling: timeline rail, phone handle, drag navbar hiding (#1458, `ab918f63`, #1510) — **deferred** | M | — | — |
 | P22 | Protect settings when config loading fails (#1465, selective; ported in [PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)) | S | P19 | Preserve saved secrets and role checks |
-| P25 | Security & access-control hardening (#1513, #1478, #1487, #1488, #1484, #1496, #1486, #1499, #1501) — **next (ahead of P23)** | M | P22 | **Yes** (XSS, sharing isolation, sandbox, OIDC, timing) |
-| P26 | Search & allow/block list hardening + media-type search (#1438, #1485, #1489–#1495, #1497, #1498) | M | P25 (queue order) | **Yes** (DoS, fail-closed projections, query validation) |
+| P25 | Security & access-control hardening (#1513, #1478, #1487, #1488, #1484, #1496, #1486, #1499, #1501; ported in [PR #121](https://github.com/GitchalWoo/pigallery2.5/pull/121)) | M | P22 | **Yes** (XSS, sharing isolation, sandbox, OIDC, timing) |
+| P26 | Search & allow/block list hardening + media-type search (#1438, #1485, #1489–#1495, #1497, #1498) — **next (ahead of P23)** | M | P25 (queue order) | **Yes** (DoS, fail-closed projections, query validation) |
 | P23 | Large listings, client cache and server timing (#1466) | M | P22 (queue order) | Preserve cache ownership and response headers |
 | P24 | Faster listing serialization (#1467) | M | P23 (measure separately) | Preserve visibility and packed data |
 | P27 | Performance, reliability & backend follow-ups (#1470, #1473, #1427, selective #1506/#1433/#1503, #1507, `4853fe59`, `7307125f`) | M | P23, P24 | Keep FI3 atomic writes, SMTP timeouts, log containment |
@@ -442,7 +442,7 @@ Adapt [#1467](https://github.com/bpatrik/pigallery2/pull/1467) (`ac6270f0`) in `
 
 Capture directory and search fixtures before changing the implementation. Check the packed representation and verify that old cached fixtures and new responses unpack to equivalent data. Cover Live Photos, missing thumbnails, parent visibility, zero and empty values, dates and offsets, GPS, faces and shared directory references. Review changes in empty text fields and map entry reuse explicitly. Exercise Timeline, flattened folders and shared views.
 
-### P25 — Security & access-control hardening (M, security — queued ahead of P23)
+### P25 — Security & access-control hardening (M, security — [PR #121](https://github.com/GitchalWoo/pigallery2.5/pull/121))
 
 Branch `port/upstream-p25-security-hardening`. Survey of 2027-01-02 (`a7e725aa..0d5bafd2`). Nine security fixes missing or partially missing on `master`, with no database schema changes.
 
@@ -509,7 +509,7 @@ Branch `port/upstream-p29-frontend-polish`. Independent of P23–P28.
 
 ## 5. Finishing
 
-As of 2027-01-02, P19 and P22 ([PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)) are done. The queued order is **P25–P26** (security/access-control), **P23–P24** (large listings), **P27** (performance/reliability), **P28** (media metadata & face thumbnails), and **P29** (frontend display polish). P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474`, `#1475`, `#1477`), and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
+As of 2027-01-02, P19, P22 ([PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)), and P25 ([PR #121](https://github.com/GitchalWoo/pigallery2.5/pull/121)) are done. The queued order is **P26** (search & allow/block list hardening), **P23–P24** (large listings), **P27** (performance/reliability), **P28** (media metadata & face thumbnails), and **P29** (frontend display polish). P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474`, `#1475`, `#1477`), and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.

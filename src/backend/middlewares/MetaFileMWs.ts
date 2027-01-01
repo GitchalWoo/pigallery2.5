@@ -15,7 +15,7 @@ export class MetaFileMWs {
     if (!req.resultPipe) {
       return next();
     }
-    if (Config.MetaFile.GPXCompressing.enabled) {
+    if (Config.MetaFile.GPXCompressing.enabled && GPXProcessing.isGPXFile(req.resultPipe as string)) {
       const fullPath = req.resultPipe as string;
       try {
         if (await GPXProcessing.compressedGPXExist(fullPath)) {
