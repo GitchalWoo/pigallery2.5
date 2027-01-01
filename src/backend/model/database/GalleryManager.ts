@@ -17,6 +17,7 @@ import {ReIndexingSensitivity} from '../../../common/config/private/PrivateConfi
 import {DiskManager} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
 import {FileEntity} from './enitites/FileEntity';
+import {ServerPG2ConfMap} from '../../../common/PG2ConfMap';
 
 const LOG_TAG = '[GalleryManager]';
 
@@ -377,9 +378,17 @@ export class GalleryManager {
 
   /**
    * Metafiles belong to their directory: they are available if the directory is available (see DirectoryAccess).
+   * The server side only files are never available.
    */
   async authoriseMetaFile(session: SessionContext, p: string): Promise<boolean> {
-    return session.directoryAccess.isAvailable(path.dirname(p));
+    // Match SafePath.resolve's backslash normalization so `.\\.saved_searches.pg2conf` cannot bypass the check on POSIX.
+    const normalized = path.posix.normalize(p.replace(/\\/g, '/'));
+    // Some file systems open the same file with other cases or with invisible characters in its name: localeCompare ignores these too
+    const fileName = path.posix.basename(normalized);
+    if (Object.keys(ServerPG2ConfMap).some(name => name.localeCompare(fileName, 'en', {sensitivity: 'base'}) === 0)) {
+      return false;
+    }
+    return session.directoryAccess.isAvailable(path.posix.dirname(normalized));
   }
 
   protected async getDirIdAndTime(connection: DataSource, name: string, path: string): Promise<{
