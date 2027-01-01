@@ -705,7 +705,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       stats.push({title: 'Distance', icon: ionTrailSignOutline, text: this.formatDistance(distance)});
     }
     if (duration > 0) {
-      stats.push({title: 'Duration', icon: ionTimeOutline, text: this.durationPipe.transform(duration)});
+      stats.push({title: 'Duration', icon: ionTimeOutline, text: this.durationPipe.transform(duration * 1000)}); // DurationPipe takes ms
     }
     if (averageSpeed > 0) {
       stats.push({title: 'Average Speed', icon: ionSpeedometerOutline, text: averageSpeed.toFixed(1) + ' km/h'});

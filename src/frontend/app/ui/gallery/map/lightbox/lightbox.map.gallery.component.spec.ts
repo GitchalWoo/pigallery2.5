@@ -80,7 +80,7 @@ describe('GalleryMapLightboxComponent - GPX popup', () => {
       description: 'Desc ' + xss,
       path: [],
       markers: [],
-      stats: {distance: 1500, duration: 3600000, averageSpeed: 12.34},
+      stats: {distance: 1500, duration: 3600, averageSpeed: 12.34},
     };
 
     const popup = (component as unknown as {
