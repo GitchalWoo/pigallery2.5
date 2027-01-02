@@ -67,6 +67,10 @@ const TRANSIENT_DATABASE_ERROR_CODES = new Set([
 
 export class ConfigDiagnostics {
   private static adjustConfigWarn = 'To fix it, edit the setting on this admin page, or edit config.json directly (or delete config.json to let the app recreate it with default values).';
+  // Process-level codec/tool probe caches: libvips decoders are fixed for the process lifetime,
+  // and keying by renderer/binary paths ensures stubbed or reconfigured paths are always re-probed.
+  private static photoFormatSupportCache = new WeakMap<object, Map<string, boolean>>();
+  private static verifiedFfmpegKey = new WeakMap<object, string>();
 
   static testAlbumsConfig(
     _albumConfig: ClientAlbumConfig,
@@ -215,6 +219,11 @@ export class ConfigDiagnostics {
           }
         }
         if (videoConfig.enabled === true) {
+          const ffmpegGetter = Reflect.get(FFmpegFactory, 'get') as object;
+          const ffmpegKey = `${FFmpegFactory.getFfmpegPath()}\0${FFmpegFactory.getFfprobePath()}`;
+          if (ConfigDiagnostics.verifiedFfmpegKey.get(ffmpegGetter) === ffmpegKey) {
+            return resolve();
+          }
           const ffmpeg = FFmpegFactory.get();
           ffmpeg().getAvailableCodecs((err: Error | null) => {
             if (err) {
@@ -226,7 +235,10 @@ export class ConfigDiagnostics {
                 )
               );
             }
-            ffmpeg(__dirname + '/blank.jpg').ffprobe().then(() => resolve(), (err2: unknown) => {
+            ffmpeg(__dirname + '/blank.jpg').ffprobe().then(() => {
+              ConfigDiagnostics.verifiedFfmpegKey.set(ffmpegGetter, ffmpegKey);
+              resolve();
+            }, (err2: unknown) => {
                 return reject(
                   new Error(
                     'Error accessing ffmpeg-probe, cant find executable: ' +
@@ -503,15 +515,31 @@ export class ConfigDiagnostics {
     Logger.silly(LOG_TAG, 'Sharp supports:\n' + text);
     Logger.silly(LOG_TAG, 'Sharp versions:' + JSON.stringify(sharp.versions));
 
+    const rendererKey = Reflect.get(PhotoWorker, 'renderFromImage') as object;
+    let formatCache = ConfigDiagnostics.photoFormatSupportCache.get(rendererKey);
+    if (!formatCache) {
+      formatCache = new Map<string, boolean>();
+      ConfigDiagnostics.photoFormatSupportCache.set(rendererKey, formatCache);
+    }
+
     let removedSome = false;
     let i = config.supportedFormats.length;
     while (i--) {
       const ext = config.supportedFormats[i].toLowerCase();
+      const cached = formatCache.get(ext);
+      if (cached !== undefined) {
+        if (!cached) {
+          config.supportedFormats.splice(i, 1);
+          removedSome = true;
+        }
+        continue;
+      }
       const testImage = path.join(__dirname, 'image_formats', 'test.' + ext);
       // Check if a test available for this image format.
       // if not probably because it is trivial
       if (!fs.existsSync(testImage)) {
         Logger.debug(LOG_TAG, `❕ ${ext} image format has no test. skipping.`);
+        formatCache.set(ext, true);
         continue;
       }
       try {
@@ -525,9 +553,11 @@ export class ConfigDiagnostics {
           } as MediaRendererInput, true
         );
         Logger.debug(LOG_TAG, `✔️ ${ext} image formats tested successfully.`);
+        formatCache.set(ext, true);
       } catch (e) {
         Logger.verbose(e);
         Logger.verbose(LOG_TAG, `❌ ${ext} image format tested failed, removing it from config.`);
+        formatCache.set(ext, false);
         config.supportedFormats.splice(i, 1);
         removedSome = true;
       }

@@ -425,6 +425,32 @@ describe('Typeorm integration', () => {
     }
   });
 
+  it('skips default-admin password hashing check when suppressDefUserWarn is enabled', async () => {
+    const originalEnv = process.env['NODE_ENV'];
+    const originalWarn = Config.Users.suppressDefUserWarn;
+    const originalCompare = Reflect.get(PasswordHelper, 'comparePassword') as typeof PasswordHelper.comparePassword;
+    let compareCalls = 0;
+    try {
+      process.env['NODE_ENV'] = 'test';
+      PasswordHelper.comparePassword = (password: string, encryptedPassword: string) => {
+        compareCalls++;
+        return originalCompare.call(PasswordHelper, password, encryptedPassword);
+      };
+
+      Config.Users.suppressDefUserWarn = true;
+      await SQLConnection.init();
+      expect(compareCalls).to.equal(0);
+
+      Config.Users.suppressDefUserWarn = false;
+      await SQLConnection.init();
+      expect(compareCalls).to.equal(1);
+    } finally {
+      PasswordHelper.comparePassword = originalCompare;
+      process.env['NODE_ENV'] = originalEnv;
+      Config.Users.suppressDefUserWarn = originalWarn;
+    }
+  });
+
   it('should open and close connection', async () => {
     const conn = await SQLConnection.getConnection();
     expect(conn.isInitialized).to.equal(true);

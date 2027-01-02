@@ -203,15 +203,15 @@ export class SQLConnection {
       await userRepository.save(a);
     }
 
-    const defAdmin = await userRepository.findOneBy({
-      name: 'admin',
-      role: UserRoles.Admin,
-    });
-    if (
-      defAdmin &&
-      PasswordHelper.comparePassword('admin', defAdmin.password)
-    ) {
-      if (!Config.Users.suppressDefUserWarn) {
+    if (!Config.Users.suppressDefUserWarn) {
+      const defAdmin = await userRepository.findOneBy({
+        name: 'admin',
+        role: UserRoles.Admin,
+      });
+      if (
+        defAdmin &&
+        PasswordHelper.comparePassword('admin', defAdmin.password)
+      ) {
         NotificationManager.error(
           'Using default admin user!',
           'You are using the default user: "admin", password: "admin". The is a security issue. Please change the password or remove the user.'

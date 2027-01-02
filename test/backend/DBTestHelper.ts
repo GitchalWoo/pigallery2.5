@@ -20,7 +20,10 @@ import {DirectoryEntity} from '../../src/backend/model/database/enitites/Directo
 import {MediaEntity} from '../../src/backend/model/database/enitites/MediaEntity';
 import {ProjectedDirectoryCacheEntity} from '../../src/backend/model/database/enitites/ProjectedDirectoryCacheEntity';
 import {VersionEntity} from '../../src/backend/model/database/enitites/VersionEntity';
+import {UserEntity} from '../../src/backend/model/database/enitites/UserEntity';
+import {UserRoles} from '../../src/common/entities/UserDTO';
 import {DataStructureVersion} from '../../src/common/DataStructureVersion';
+import {NotificationManager} from '../../src/backend/model/NotifocationManager';
 
 declare let describe: any;
 const savedDescribe = describe;
@@ -47,6 +50,13 @@ export class DBTestHelper {
    */
   private static mysqlSchemaFingerprint: string = null!;
   private static mysqlSchemaJustBuilt = false;
+  /** Cached bcrypt hash for the test-mode default admin user ('admin'), reused on MySQL fast resets. */
+  private static testAdminPasswordHash: string | null = null;
+  /**
+   * Serialized copy of a freshly initialized SQLite test database (schema + version + test admin).
+   * Restoring this buffer avoids re-running TypeORM synchronize, SQLite backups and bcrypt hashing.
+   */
+  private static sqliteSnapshot: { key: string; data: Buffer } | null = null;
   static enable = {
     sqlite: process.env['TEST_SQLITE'] !== 'false',
     mysql: process.env['TEST_MYSQL'] !== 'false'
@@ -253,22 +263,66 @@ export class DBTestHelper {
     return JSON.stringify({dirs, dCache, media}, null, 2);
   }
 
+  private static canMemoizeDefaultTestAdmin(): boolean {
+    return process.env['NODE_ENV'] === 'test' &&
+      (!Config.Users.enforcedUsers || Config.Users.enforcedUsers.length === 0);
+  }
+
+  /**
+   * Runs ObjectManagers.init() against a DB that already contains the test-mode default admin user
+   * ('admin'/'admin'), skipping the redundant synchronous bcrypt verification while preserving the
+   * default-admin warning notification.
+   */
+  private static async initWithCachedDefaultAdmin(): Promise<void> {
+    const prevSuppress = Config.Users.suppressDefUserWarn;
+    Config.Users.suppressDefUserWarn = true;
+    try {
+      await ObjectManagers.getInstance().init();
+    } finally {
+      Config.Users.suppressDefUserWarn = prevSuppress;
+    }
+    if (!prevSuppress) {
+      NotificationManager.error(
+        'Using default admin user!',
+        'You are using the default user: "admin", password: "admin". The is a security issue. Please change the password or remove the user.'
+      );
+    }
+  }
+
   private async initMySQL(): Promise<void> {
     await this.resetMySQL();
   }
 
   private async resetMySQL(): Promise<void> {
     Logger.debug(LOG_TAG, 'resetting up mysql');
-    await this.clearUpMysql();
+    const reusedSchema = await this.clearUpMysql(true);
+    const canMemoize = DBTestHelper.canMemoizeDefaultTestAdmin();
+    if (reusedSchema && canMemoize && DBTestHelper.testAdminPasswordHash) {
+      const conn = await SQLConnection.getConnection();
+      const admin = new UserEntity();
+      admin.name = 'admin';
+      admin.password = DBTestHelper.testAdminPasswordHash;
+      admin.role = UserRoles.Admin;
+      await conn.getRepository(UserEntity).save(admin);
+      await DBTestHelper.initWithCachedDefaultAdmin();
+      return;
+    }
     // Opening the connection creates the database and builds the schema if it was dropped.
     await ObjectManagers.getInstance().init();
     if (DBTestHelper.mysqlSchemaJustBuilt) {
       DBTestHelper.mysqlSchemaFingerprint = await DBTestHelper.getMysqlSchemaFingerprint(await SQLConnection.getConnection());
       DBTestHelper.mysqlSchemaJustBuilt = false;
     }
+    if (canMemoize && !DBTestHelper.testAdminPasswordHash) {
+      const conn = await SQLConnection.getConnection();
+      const admin = await conn.getRepository(UserEntity).findOneBy({name: 'admin', role: UserRoles.Admin});
+      if (admin) {
+        DBTestHelper.testAdminPasswordHash = admin.password;
+      }
+    }
   }
 
-  private async clearUpMysql(): Promise<void> {
+  private async clearUpMysql(keepConnectionIfReused = false): Promise<boolean> {
     Logger.debug(LOG_TAG, 'clearing up mysql');
     // Reset first: it stops schedules and waits for background saves that would otherwise hit the emptied tables.
     await ObjectManagers.reset();
@@ -276,13 +330,17 @@ export class DBTestHelper {
     Config.Database.mysql!.database = 'pigallery2_test';
     await fs.promises.rm(TestHelper.TMP_DIR, {recursive: true, force: true});
     // Rebuilding the schema is slow on MySQL: empty the tables instead, as long as no test changed the schema.
-    if (!(await DBTestHelper.emptyMysqlTables())) {
+    const emptied = await DBTestHelper.emptyMysqlTables();
+    if (!emptied) {
       const conn = await SQLConnection.getConnection();
       await conn.query('DROP DATABASE IF EXISTS ' + conn.options.database);
       DBTestHelper.mysqlSchemaFingerprint = null!;
       DBTestHelper.mysqlSchemaJustBuilt = true;
     }
-    await SQLConnection.close();
+    if (!emptied || !keepConnectionIfReused) {
+      await SQLConnection.close();
+    }
+    return emptied;
   }
 
   private static async getMysqlSchemaFingerprint(conn: DataSource): Promise<string> {
@@ -301,7 +359,8 @@ export class DBTestHelper {
 
   /**
    * Empties every table except the version row and resets the ids, like a fresh DB.
-   * DELETE + resetting AUTO_INCREMENT is several times faster than TRUNCATE on InnoDB.
+   * DELETE in one transaction + resetting AUTO_INCREMENT only on touched tables avoids InnoDB
+   * per-table DDL flushes on untouched tables.
    * Returns false (and changes nothing) if the schema differs from the freshly built one,
    * e.g. a migration test changed columns or the version, or if emptying fails.
    */
@@ -323,18 +382,29 @@ export class DBTestHelper {
     }
     const versionTable = conn.getMetadata(VersionEntity).tableName;
     const tables = (await conn.query(
-      'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [conn.options.database]))
-      .map((r: { TABLE_NAME: string }) => r.TABLE_NAME)
-      .filter((t: string) => t !== versionTable);
+      'SELECT TABLE_NAME, AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [conn.options.database])) as
+      { TABLE_NAME: string; AUTO_INCREMENT: number | string | null }[];
+    const tablesToClear = tables.filter(t => t.TABLE_NAME !== versionTable);
     const qr = conn.createQueryRunner();
     try {
       await qr.query('SET FOREIGN_KEY_CHECKS = 0');
-      for (const table of tables) {
-        await qr.query('DELETE FROM `' + table + '`');
+      await qr.startTransaction();
+      const tablesToResetAutoInc: string[] = [];
+      for (const {TABLE_NAME: table, AUTO_INCREMENT: autoInc} of tablesToClear) {
+        const res = await qr.query('DELETE FROM `' + table + '`') as { affectedRows?: number };
+        if (autoInc != null && (Number(autoInc) > 1 || (res?.affectedRows ?? 0) > 0)) {
+          tablesToResetAutoInc.push(table);
+        }
+      }
+      await qr.commitTransaction();
+      for (const table of tablesToResetAutoInc) {
         await qr.query('ALTER TABLE `' + table + '` AUTO_INCREMENT = 1');
       }
       return true;
     } catch (e) {
+      if (qr.isTransactionActive) {
+        await qr.rollbackTransaction();
+      }
       Logger.debug(LOG_TAG, 'Could not empty the mysql tables, dropping the db', e);
       return false;
     } finally {
@@ -353,7 +423,26 @@ export class DBTestHelper {
   private async resetSQLite(): Promise<void> {
     Logger.debug(LOG_TAG, 'resetting sqlite');
     await this.clearUpSQLite();
+    const canMemoize = DBTestHelper.canMemoizeDefaultTestAdmin();
+    const snapshotKey = SQLConnection.getEntries().map(e => e.name).join(',');
+    if (canMemoize && DBTestHelper.sqliteSnapshot?.key === snapshotKey) {
+      const dbPath = SQLConnection.getSQLiteDB(Config.Database);
+      await fs.promises.mkdir(path.dirname(dbPath), {recursive: true});
+      await fs.promises.writeFile(dbPath, DBTestHelper.sqliteSnapshot.data);
+      await DBTestHelper.initWithCachedDefaultAdmin();
+      return;
+    }
     await ObjectManagers.getInstance().init();
+    if (canMemoize) {
+      const conn = await SQLConnection.getConnection();
+      const runner = conn.createQueryRunner();
+      try {
+        const database = await runner.connect() as { serialize(): Buffer };
+        DBTestHelper.sqliteSnapshot = {key: snapshotKey, data: database.serialize()};
+      } finally {
+        await runner.release();
+      }
+    }
   }
 
   private async clearUpSQLite(): Promise<void> {
