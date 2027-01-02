@@ -87,7 +87,7 @@ P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474` 
 | FI4 | MySQL/MariaDB startup readiness (done, #88) | S | — | — |
 | FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
 | FI6 | [Personal access tokens for read-only access and album creation](Personal-Access-Tokens.md) (implemented) | L | FI5 | **Yes** |
-| FI7 | Cloudflare Access SSO (Lean, config-mapped, no DB migration) (PR #126) | M | FI5 | **Yes** |
+| FI7 | Cloudflare Access SSO (Lean, config-mapped, no DB migration) (done, #126, #127) | M | FI5 | **Yes** |
 | S1a | Runtime dependency catch-up (done, #89) | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up (done, #90) | M | S1a | — |
 | S2 | Node 26 everywhere (done, #91) | S–M | S1a, S1b | Docker images |
@@ -174,9 +174,9 @@ Branch `fork/fi5-optional-login`. Candidate to offer upstream.
 - **Frontend**: when `authenticationRequired === false` and browsing as the unauthenticated fallback, show a **Log in** entry in the menu and allow `/login`; when signed in as a real user, show the user menu / **Log out** (returning to the unauthenticated role without a login-redirect loop) and enable Users settings for Admins. Guard `ErrorInterceptor` against 401/403 logout loops.
 - **Tests & gates**: Mocha (SQLite and MariaDB) for unauthenticated fallback (`Guest` and `Admin`), local login/logout and OIDC login while `authenticationRequired === false`, CSRF/origin checks, and role enforcement; Vitest for `AuthenticationService`, `ErrorInterceptor`, and menu UI; Cypress smoke + browser check; `ng lint` with 0 errors; container verification.
 
-### FI7 — Cloudflare Access SSO (M, security, PR #126)
+### FI7 — Cloudflare Access SSO (M, security, done, #126, #127)
 
-Branch `fork/fi7-cloudflare-access` ([PR #126](https://github.com/GitchalWoo/pigallery2.5/pull/126)). Supersedes the earlier FI5 decision to skip gateway authentication (user decision, 2027-01-02). Keeps local password login, OIDC, optional login, and PATs intact on LAN while enabling seamless zero-click external sign-in behind Cloudflare Access (GitHub, Microsoft, or any Access IdP) with zero database schema changes (avoiding collision with P28's `48 → 49` migration). Setup guide: [cloudflare-access.md](../setup/advanced/cloudflare-access.md).
+Branches `fork/fi7-cloudflare-access` (FI7a, [PR #126](https://github.com/GitchalWoo/pigallery2.5/pull/126)) and `fork/fi7b-cloudflare-access-ux` (FI7b, [PR #127](https://github.com/GitchalWoo/pigallery2.5/pull/127)). Supersedes the earlier FI5 decision to skip gateway authentication (user decision, 2027-01-02). Keeps local password login, OIDC, optional login, and PATs intact on LAN while enabling seamless zero-click external sign-in behind Cloudflare Access (GitHub, Microsoft, or any Access IdP) with zero database schema changes (avoiding collision with P28's `48 → 49` migration). Setup guide: [cloudflare-access.md](../setup/advanced/cloudflare-access.md).
 
 **Stage FI7a — Authentication and security**
 - **Dependency**: declare existing transitive `jose` (`6.3.1`, already resolved via `openid-client`) directly in `package.json`.
