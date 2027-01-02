@@ -40,7 +40,6 @@ describe('PhotoWorker animation limits and output (FI3)', () => {
     outPath,
     quality: 80,
     useLanczos3: false,
-    smartSubsample: false,
     sharpOptions: {},
     animate,
   });

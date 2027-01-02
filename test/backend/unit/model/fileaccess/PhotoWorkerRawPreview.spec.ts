@@ -418,7 +418,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
           outPath,
           quality: 80,
           useLanczos3: false,
-          smartSubsample: false,
           sharpOptions: {},
           animate: false,
         });
@@ -709,7 +708,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         outPath: outAbove,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
       });
@@ -728,7 +726,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         outPath: outBelow,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
       });
@@ -755,7 +752,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         outPath: outAbove,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
       });
@@ -774,7 +770,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         outPath: outBelow,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
       });
@@ -802,7 +797,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         outPath,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
         cut: {
@@ -839,7 +833,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         outPath,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
       }, true);
@@ -876,7 +869,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
           outPath: invalidOut,
           quality: 80,
           useLanczos3: false,
-          smartSubsample: false,
           sharpOptions: {},
           animate: false,
         });
@@ -915,7 +907,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         outPath,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
       });
@@ -944,7 +935,6 @@ describe('PhotoWorker RAW Preview Safety and Orientation', () => {
         outPath,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
       });
