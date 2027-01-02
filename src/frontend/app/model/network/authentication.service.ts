@@ -145,27 +145,36 @@ export class AuthenticationService {
 
   private async endSession(reason: ErrorCodes | undefined, sessionEnded: boolean): Promise<void> {
     const wasExternalAuth = this.isExternalAuth();
+    const accountId = this.user()?.id;
     const explicitUserLogout = reason === undefined && !sessionEnded;
     this.loggedOutByUser = !sessionEnded;
-    try {
-      await this.userService.logout();
-    } catch (error) {
-      // On a stale external tab (e.g. after an account switch at Cloudflare Access),
-      // /user/logout may answer 401; proceed with local cleanup/reload rather than aborting.
-      if (explicitUserLogout || !wasExternalAuth) {
-        throw error;
-      }
-    }
-    this.sessionEpoch.next();
+
     if (wasExternalAuth) {
+      if (!explicitUserLogout) {
+        // Never POST /user/logout from a stale external tab: another tab may already have
+        // switched Cloudflare Access to a different user, so posting would log out the new account.
+        this.sessionEpoch.next();
+        this.setUser(null);
+        if (sessionEnded) {
+          this.reloadWindow();
+        }
+        return;
+      }
+
+      // Bind explicit external logout to the originating account and require confirmed backend success
+      // ('ok') before triggering org-wide /cdn-cgi/access/logout. Globally handled 401/403 errors
+      // resolve to undefined in NetworkService and must NOT trigger a Cloudflare sign-out.
+      const result = await this.userService.logout(typeof accountId === 'number' ? accountId : undefined);
+      this.sessionEpoch.next();
       this.setUser(null);
-      if (explicitUserLogout && Config.Users.cloudflareAccess?.logoutRedirect) {
+      if (result === 'ok' && Config.Users.cloudflareAccess?.logoutRedirect) {
         this.navigateExternal('/cdn-cgi/access/logout');
-      } else if (!explicitUserLogout && sessionEnded) {
-        this.reloadWindow();
       }
       return;
     }
+
+    await this.userService.logout();
+    this.sessionEpoch.next();
     await this.shareService.wait();
     const resumeSharing = this.shareService.isSharing() && reason !== ErrorCodes.NOT_AUTHENTICATED_SHARING;
     const publicSharing = resumeSharing ? await this.shareService.getPublicSharing() : null;

@@ -13,6 +13,8 @@ import {CloudflareAccessAuthService, CloudflareAccessError} from './CloudflareAc
 
 const LOG_TAG = '[CloudflareAccessMWs]';
 
+type RejectionPageKind = 'auth_required' | 'unlinked_account' | 'forbidden' | 'unavailable';
+
 export class CloudflareAccessMWs {
   /**
    * Early enforcement middleware mounted after SignedCookieSession / cookieParser
@@ -41,12 +43,16 @@ export class CloudflareAccessMWs {
           LOG_TAG,
           'Rejected Cloudflare Access request from IP `' + req.ip + '` (' + err.reason + ')'
         );
+        const pageKind: RejectionPageKind = err.httpStatus === 403
+          ? ((err.reason === 'unmapped_subject' || err.reason === 'mapping_user_mismatch') ? 'unlinked_account' : 'forbidden')
+          : (err.httpStatus === 503 ? 'unavailable' : 'auth_required');
         return CloudflareAccessMWs.sendRejection(
           req,
           res,
           err.httpStatus,
           err.errorCode,
-          CloudflareAccessMWs.staticMessageForStatus(err.httpStatus)
+          CloudflareAccessMWs.staticMessageForKind(pageKind),
+          pageKind
         );
       }
       Logger.error(LOG_TAG, 'Unexpected error during Cloudflare Access enforcement:', err);
@@ -55,7 +61,8 @@ export class CloudflareAccessMWs {
         res,
         503,
         ErrorCodes.INTERNAL,
-        'Cloudflare Access verification is temporarily unavailable'
+        CloudflareAccessMWs.staticMessageForKind('unavailable'),
+        'unavailable'
       );
     }
   }
@@ -87,7 +94,8 @@ export class CloudflareAccessMWs {
         res,
         403,
         ErrorCodes.NOT_AUTHORISED,
-        'Unexpected Cloudflare Access assertion on local connection'
+        'Unexpected Cloudflare Access assertion on local connection',
+        'forbidden'
       );
     }
 
@@ -127,7 +135,8 @@ export class CloudflareAccessMWs {
         res,
         403,
         ErrorCodes.NOT_AUTHORISED,
-        'External hostname mismatch'
+        'External hostname mismatch',
+        'forbidden'
       );
     }
 
@@ -137,7 +146,8 @@ export class CloudflareAccessMWs {
         res,
         403,
         ErrorCodes.PERMISSION_DENIED,
-        'Personal access tokens are not permitted on the Cloudflare Access route'
+        'Personal access tokens are not permitted on the Cloudflare Access route',
+        'forbidden'
       );
     }
 
@@ -147,7 +157,8 @@ export class CloudflareAccessMWs {
         res,
         403,
         ErrorCodes.NOT_AUTHORISED,
-        'Alternate authentication endpoints are disabled on the Cloudflare Access route'
+        'Alternate authentication endpoints are disabled on the Cloudflare Access route',
+        'forbidden'
       );
     }
 
@@ -171,9 +182,16 @@ export class CloudflareAccessMWs {
       user,
     };
 
+    const hadDifferentSession =
+      (typeof req.session.context?.user?.id === 'number' && req.session.context.user.id !== user.id) ||
+      (req.session.externalAuth?.provider === 'cloudflare' && req.session.externalAuth.subject !== identity.subject);
+
     const claimedAccountId = CloudflareAccessMWs.getClaimedAccountId(req);
     if (claimedAccountId !== null && claimedAccountId !== String(user.id)) {
       // Stale tab from a previous account after an identity switch at Cloudflare Access.
+      // Emit Clear-Site-Data whenever an identity mismatch is observed so cached thumbnails
+      // are cleared even before the browser reloads.
+      res.setHeader('Clear-Site-Data', '"cache"');
       return CloudflareAccessMWs.sendRejection(
         req,
         res,
@@ -192,6 +210,9 @@ export class CloudflareAccessMWs {
     // Writes: NEVER bootstrap or switch users on a mutating request; require an active matching session.
     if (!CloudflareAccessMWs.isSafeMethod(req)) {
       if (!sessionMatchesBinding || !(await AuthenticationMWs.restoreExternalSession(req))) {
+        if (hadDifferentSession) {
+          res.setHeader('Clear-Site-Data', '"cache"');
+        }
         AuthenticationMWs.clearSession(req);
         return CloudflareAccessMWs.sendRejection(
           req,
@@ -224,9 +245,6 @@ export class CloudflareAccessMWs {
     }
 
     if (CloudflareAccessMWs.isBootstrapSafeRoute(req)) {
-      const hadDifferentSession =
-        (typeof req.session.context?.user?.id === 'number' && req.session.context.user.id !== user.id) ||
-        (req.session.externalAuth?.provider === 'cloudflare' && req.session.externalAuth.subject !== identity.subject);
       if (hadDifferentSession) {
         res.setHeader('Clear-Site-Data', '"cache"');
       }
@@ -247,6 +265,9 @@ export class CloudflareAccessMWs {
     }
 
     // Non-bootstrap API/extension GET without a matching session: clear stale cookie and require bootstrap.
+    if (hadDifferentSession) {
+      res.setHeader('Clear-Site-Data', '"cache"');
+    }
     AuthenticationMWs.clearSession(req);
     return CloudflareAccessMWs.sendRejection(
       req,
@@ -320,38 +341,47 @@ export class CloudflareAccessMWs {
     return !CloudflareAccessMWs.isStaticFrontendAsset(req);
   }
 
-  private static staticMessageForStatus(httpStatus: 401 | 403 | 503): string {
-    switch (httpStatus) {
-      case 401:
+  private static staticMessageForKind(kind: RejectionPageKind): string {
+    switch (kind) {
+      case 'auth_required':
         return 'Cloudflare Access authentication required';
-      case 403:
+      case 'unlinked_account':
         return 'Your Cloudflare Access account is not linked to a PiGallery user';
-      case 503:
+      case 'forbidden':
+        return 'Access forbidden';
+      case 'unavailable':
         return 'Cloudflare Access verification is temporarily unavailable';
     }
   }
 
-  private static renderStaticErrorHtml(httpStatus: 401 | 403 | 503, nonce: string): string {
-    const page = httpStatus === 403
+  private static renderStaticErrorHtml(kind: RejectionPageKind, nonce: string): string {
+    const page = kind === 'unlinked_account'
       ? {
         title: 'Account Not Linked',
         heading: 'Cloudflare Access account not linked',
         body: 'Your Cloudflare Access sign-in succeeded, but this identity is not mapped to a PiGallery account.',
         detail: 'Ask your gallery administrator to obtain your Cloudflare Access subject (sub) from /cdn-cgi/access/get-identity and add a mapping under Users.cloudflareAccess.userMappings via local network administration or server configuration.',
       }
-      : httpStatus === 503
+      : kind === 'forbidden'
         ? {
-          title: 'Verification Temporarily Unavailable',
-          heading: 'Cloudflare Access verification unavailable',
-          body: 'PiGallery could not verify your Cloudflare Access credentials right now because signing keys are temporarily unreachable.',
-          detail: 'Please try again shortly. Local network access remains unaffected.',
+          title: 'Access Forbidden',
+          heading: 'Access forbidden',
+          body: 'This request is not permitted on this endpoint.',
+          detail: 'Verify that you are using the expected gallery URL and authentication method.',
         }
-        : {
-          title: 'Authentication Required',
-          heading: 'Cloudflare Access authentication required',
-          body: 'A valid Cloudflare Access session is required to open this gallery.',
-          detail: 'Reload the page to authenticate through Cloudflare Access.',
-        };
+        : kind === 'unavailable'
+          ? {
+            title: 'Verification Temporarily Unavailable',
+            heading: 'Cloudflare Access verification unavailable',
+            body: 'PiGallery could not verify your Cloudflare Access credentials right now because signing keys are temporarily unreachable.',
+            detail: 'Please try again shortly. Local network access remains unaffected.',
+          }
+          : {
+            title: 'Authentication Required',
+            heading: 'Cloudflare Access authentication required',
+            body: 'A valid Cloudflare Access session is required to open this gallery.',
+            detail: 'Reload the page to authenticate through Cloudflare Access.',
+          };
 
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -373,8 +403,12 @@ export class CloudflareAccessMWs {
     res: Response,
     httpStatus: 401 | 403 | 503,
     errorCode: ErrorCodes,
-    message: string
+    message: string,
+    pageKind?: RejectionPageKind
   ): void {
+    const kind: RejectionPageKind = pageKind ?? (
+      httpStatus === 403 ? 'forbidden' : (httpStatus === 503 ? 'unavailable' : 'auth_required')
+    );
     res.set('Cache-Control', 'private, no-store');
     res.set('X-Content-Type-Options', 'nosniff');
     res.status(httpStatus);
@@ -389,10 +423,10 @@ export class CloudflareAccessMWs {
         `default-src 'none'; style-src 'nonce-${nonce}'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
       );
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.end(CloudflareAccessMWs.renderStaticErrorHtml(httpStatus, nonce));
+      res.end(CloudflareAccessMWs.renderStaticErrorHtml(kind, nonce));
       return;
     }
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.end(CloudflareAccessMWs.staticMessageForStatus(httpStatus));
+    res.end(CloudflareAccessMWs.staticMessageForKind(kind));
   }
 }

@@ -116,13 +116,23 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
       expect(res.status).to.equal(200);
     });
 
-    it('rejects tunnel requests with mismatched Host header (403)', async () => {
+    it('rejects tunnel requests with mismatched Host header (403) using a generic forbidden page', async () => {
       const jwt = mockCf.signJwt({sub: 'cf-alice-github', email: 'alice@gmail.com'});
-      const res = await request.execute(server.Server)
+      const apiRes = await request.execute(server.Server)
         .get(Config.Server.apiPath + '/user/me')
         .set('Host', 'wrong.example.com')
         .set('Cf-Access-Jwt-Assertion', jwt);
-      expect(res.status).to.equal(403);
+      expect(apiRes.status).to.equal(403);
+
+      const pageRes = await request.execute(server.Server)
+        .get('/')
+        .set('Host', 'wrong.example.com')
+        .set('Cf-Access-Jwt-Assertion', jwt);
+      expect(pageRes.status).to.equal(403);
+      expect(pageRes.headers['content-type']).to.include('text/html');
+      expect(pageRes.text).to.include('Access forbidden');
+      expect(pageRes.text).to.not.include('Cloudflare Access account not linked');
+      expect(pageRes.text).to.not.include('sign-in succeeded');
     });
 
     it('rejects missing, invalid, expired, and service JWTs on tunnel with 401 (no visitor fallback)', async () => {
@@ -315,7 +325,7 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
       const aliceCookie = getCookieHeader(aliceMe);
       const aliceCsrf = RouteTestingHelper.getCsrfToken(aliceMe);
 
-      // 2. Cloudflare switches to Bob while Alice's old tab sends a stale PI-GALLERY2-ACCOUNT header -> 401
+      // 2. Cloudflare switches to Bob while Alice's old tab sends a stale PI-GALLERY2-ACCOUNT header -> 401 + Clear-Site-Data
       const staleGet = await request.execute(server.Server)
         .get(Config.Server.apiPath + '/user/me')
         .set('Host', EXTERNAL_HOST)
@@ -323,8 +333,18 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
         .set('Cookie', aliceCookie)
         .set(CustomHeaders.account, String(aliceId));
       expect(staleGet.status).to.equal(401);
+      expect(staleGet.headers['clear-site-data']).to.equal('"cache"');
 
-      // 3. Write with Alice's cookie + Bob's JWT -> 401 (never switches session on a write)
+      // 3. Non-bootstrap API GET with Alice's cookie + Bob's JWT -> 401 + Clear-Site-Data (even when clearing cookie)
+      const nonBootstrapSwitch = await request.execute(server.Server)
+        .get(Config.Server.apiPath + '/user/list')
+        .set('Host', EXTERNAL_HOST)
+        .set('Cf-Access-Jwt-Assertion', bobJwt)
+        .set('Cookie', aliceCookie);
+      expect(nonBootstrapSwitch.status).to.equal(401);
+      expect(nonBootstrapSwitch.headers['clear-site-data']).to.equal('"cache"');
+
+      // 4. Write with Alice's cookie + Bob's JWT -> 401 + Clear-Site-Data (never switches session on a write)
       const writeDuringSwitch = await request.execute(server.Server)
         .post(Config.Server.apiPath + '/user/logout')
         .set('Host', EXTERNAL_HOST)
@@ -332,8 +352,9 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
         .set('Cookie', aliceCookie)
         .set(CustomHeaders.csrfToken, aliceCsrf);
       expect(writeDuringSwitch.status).to.equal(401);
+      expect(writeDuringSwitch.headers['clear-site-data']).to.equal('"cache"');
 
-      // 4. Fresh reload / bootstrap on GET /user/me switches to Bob, emits Clear-Site-Data, and rotates CSRF token
+      // 5. Fresh reload / bootstrap on GET /user/me switches to Bob, emits Clear-Site-Data, and rotates CSRF token
       const bobMe = await request.execute(server.Server)
         .get(Config.Server.apiPath + '/user/me')
         .set('Host', EXTERNAL_HOST)
@@ -349,6 +370,28 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
       const bobCsrf = RouteTestingHelper.getCsrfToken(bobMe);
       expect(bobCsrf).to.not.equal(aliceCsrf);
 
+      // 6. Stale Alice tab sending explicit POST /user/logout bound to Alice's PI-GALLERY2-ACCOUNT
+      //    using Bob's active cookie/CSRF must be rejected (401) and must NOT terminate Bob's session.
+      const staleAliceLogout = await request.execute(server.Server)
+        .post(Config.Server.apiPath + '/user/logout')
+        .set('Host', EXTERNAL_HOST)
+        .set('Cf-Access-Jwt-Assertion', bobJwt)
+        .set('Cookie', bobCookie)
+        .set(CustomHeaders.csrfToken, bobCsrf)
+        .set(CustomHeaders.account, String(aliceId));
+      expect(staleAliceLogout.status).to.equal(401);
+      expect(staleAliceLogout.headers['clear-site-data']).to.equal('"cache"');
+
+      // Bob's session is still active after Alice's rejected logout
+      const bobStillActive = await request.execute(server.Server)
+        .get(Config.Server.apiPath + '/user/me')
+        .set('Host', EXTERNAL_HOST)
+        .set('Cf-Access-Jwt-Assertion', bobJwt)
+        .set('Cookie', bobCookie)
+        .set(CustomHeaders.account, String(bobId));
+      expect(bobStillActive.status).to.equal(200);
+      expect(bobStillActive.body.result.id).to.equal(bobId);
+
       // Old Alice CSRF token must fail against Bob's new session
       const writeOldCsrf = await request.execute(server.Server)
         .post(Config.Server.apiPath + '/user/logout')
@@ -358,14 +401,16 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
         .set(CustomHeaders.csrfToken, aliceCsrf);
       expect(writeOldCsrf.status).to.equal(403);
 
-      // New Bob CSRF token succeeds
+      // New Bob CSRF token with Bob's account header succeeds
       const writeNewCsrf = await request.execute(server.Server)
         .post(Config.Server.apiPath + '/user/logout')
         .set('Host', EXTERNAL_HOST)
         .set('Cf-Access-Jwt-Assertion', bobJwt)
         .set('Cookie', bobCookie)
-        .set(CustomHeaders.csrfToken, bobCsrf);
+        .set(CustomHeaders.csrfToken, bobCsrf)
+        .set(CustomHeaders.account, String(bobId));
       expect(writeNewCsrf.status).to.equal(200);
+      expect(writeNewCsrf.headers['clear-site-data']).to.equal('"cache"');
     });
   });
 
@@ -403,14 +448,23 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
       expect(patRes.status).to.equal(200);
     });
 
-    it('rejects unexpected Cf-Access-Jwt-Assertion headers on LAN with 403', async () => {
+    it('rejects unexpected Cf-Access-Jwt-Assertion headers on LAN with 403 and generic forbidden HTML', async () => {
       configureLanMode();
       const jwt = mockCf.signJwt({sub: 'cf-alice-github', email: 'alice@gmail.com'});
 
-      const res = await request.execute(server.Server)
+      const apiRes = await request.execute(server.Server)
         .get(Config.Server.apiPath + '/user/me')
         .set('Cf-Access-Jwt-Assertion', jwt);
-      expect(res.status).to.equal(403);
+      expect(apiRes.status).to.equal(403);
+
+      const pageRes = await request.execute(server.Server)
+        .get('/')
+        .set('Cf-Access-Jwt-Assertion', jwt);
+      expect(pageRes.status).to.equal(403);
+      expect(pageRes.headers['content-type']).to.include('text/html');
+      expect(pageRes.text).to.include('Access forbidden');
+      expect(pageRes.text).to.not.include('Cloudflare Access account not linked');
+      expect(pageRes.text).to.not.include('sign-in succeeded');
     });
 
     it('discards copied Cloudflare external session cookies on LAN (both enabled and disabled) without retrying writes as visitor', async () => {

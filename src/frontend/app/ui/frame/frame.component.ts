@@ -150,6 +150,8 @@ export class FrameComponent {
     return this.user()?.externalAuth === true && Config.Users.cloudflareAccess?.logoutRedirect === true;
   }
 
+  readonly cloudflareLogoutTitle = $localize`Signs you out of PiGallery and Cloudflare Access across all applications in this organization.`;
+
   login(): void {
     this.navigation.toLogin(this.router.url).catch(console.error);
   }

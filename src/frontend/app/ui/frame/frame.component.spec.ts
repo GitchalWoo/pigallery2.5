@@ -143,12 +143,18 @@ describe('FrameComponent navbar', () => {
       fixture.detectChanges();
 
       const menu = document.querySelector('#dropdown-frame-menu');
-      expect(menu!.textContent).toContain('Sign out of Cloudflare Access');
+      const cfButton = Array.from(menu!.querySelectorAll('button')).find(
+        b => b.textContent.includes('Sign out of Cloudflare Access')
+      );
+      expect(cfButton).toBeTruthy();
+      expect(cfButton!.getAttribute('title')).toContain('Cloudflare Access');
 
       session.set({id: 1, role: UserRoles.Admin, externalAuth: false});
       fixture.detectChanges();
       expect(menu!.textContent).not.toContain('Sign out of Cloudflare Access');
-      expect(menu!.textContent).toContain('Logout');
+      const lanButton = Array.from(menu!.querySelectorAll('button')).find(b => b.textContent.trim() === 'Logout');
+      expect(lanButton).toBeTruthy();
+      expect(lanButton!.getAttribute('title')).toBeNull();
     } finally {
       Config.Users.cloudflareAccess.logoutRedirect = originalRedirect;
     }

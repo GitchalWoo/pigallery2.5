@@ -288,7 +288,7 @@
                       <button
                         type="button"
                         class="dropdown-item btn btn-link"
-                        [attr.title]="isCloudflareLogout ? 'Signs you out of PiGallery and Cloudflare Access across all applications in this organization.' : null"
+                        [attr.title]="isCloudflareLogout ? cloudflareLogoutTitle : null"
                         (click)="logout()">
                         <ng-icon name="ionLogOutOutline"></ng-icon>
                         @if (isCloudflareLogout) {

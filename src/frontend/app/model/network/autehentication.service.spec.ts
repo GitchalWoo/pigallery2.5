@@ -11,8 +11,8 @@ import {ShareService} from '../../ui/gallery/share.service';
 import {NavigationService} from '../navigation.service';
 
 class MockUserService {
-  public logout(): Promise<void> {
-    return Promise.resolve();
+  public logout(_accountId?: number): Promise<string> {
+    return Promise.resolve('ok');
   }
 
   public login(_credential: LoginCredential): Promise<UserDTO> {
@@ -223,8 +223,8 @@ describe('AuthenticationService', () => {
       vi.unstubAllGlobals();
     });
 
-    it('redirects to /cdn-cgi/access/logout only on explicit user logout when logoutRedirect is enabled', async () => {
-      vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+    it('redirects to /cdn-cgi/access/logout only on confirmed explicit user logout with originating accountId', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
       const auth = TestBed.inject(AuthenticationService);
       const userService = TestBed.inject(UserService);
       const apiLogout = vi.spyOn(userService, 'logout');
@@ -234,9 +234,24 @@ describe('AuthenticationService', () => {
       expect(auth.isExternalAuth()).toBe(true);
       await auth.logout();
 
-      expect(apiLogout).toHaveBeenCalledOnce();
+      expect(apiLogout).toHaveBeenCalledWith(42);
       expect(navigate).toHaveBeenCalledWith('/cdn-cgi/access/logout');
       expect(reload).not.toHaveBeenCalled();
+      expect(auth.user()).toBe(null);
+    });
+
+    it('does not redirect to /cdn-cgi/access/logout when backend logout is rejected and swallowed by NetworkService', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      // NetworkService resolves globally handled 401/403 responses to undefined.
+      const apiLogout = vi.spyOn(userService, 'logout').mockResolvedValue(undefined as unknown as string);
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+
+      await auth.logout();
+
+      expect(apiLogout).toHaveBeenCalledWith(42);
+      expect(navigate).not.toHaveBeenCalled();
       expect(auth.user()).toBe(null);
     });
 
@@ -257,30 +272,34 @@ describe('AuthenticationService', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('never redirects to /cdn-cgi/access/logout on automatic error-driven logout, and reloads on ended external session', async () => {
+    it('never calls POST /user/logout or redirects to Cloudflare on automatic 401 external session end, and reloads cleanly', async () => {
       vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
       const auth = TestBed.inject(AuthenticationService);
       const userService = TestBed.inject(UserService);
-      // Simulate stale tab where /user/logout returns 401 after Cloudflare account switch
-      vi.spyOn(userService, 'logout').mockRejectedValue(new Error('401 Session ended'));
+      const apiLogout = vi.spyOn(userService, 'logout');
       const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
       const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
 
       await auth.logout(ErrorCodes.NOT_AUTHENTICATED, true);
+      expect(apiLogout).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
       expect(reload).toHaveBeenCalledOnce();
       expect(auth.user()).toBe(null);
     });
 
-    it('does not redirect or reload on automatic 403 NOT_AUTHORISED logout', async () => {
+    it('never calls POST /user/logout, redirects, or reloads on automatic 403 NOT_AUTHORISED logout', async () => {
       vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
       const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      const apiLogout = vi.spyOn(userService, 'logout');
       const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
       const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
 
       await auth.logout(ErrorCodes.NOT_AUTHORISED, false);
+      expect(apiLogout).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
       expect(reload).not.toHaveBeenCalled();
+      expect(auth.user()).toBe(null);
     });
   });
 });
