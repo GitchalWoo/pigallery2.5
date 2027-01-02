@@ -18,6 +18,7 @@ import {PrivateConfigClass} from '../../../../../src/common/config/private/Priva
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {MediaRendererInput, PhotoWorker} from '../../../../../src/backend/model/fileaccess/PhotoWorker';
+import {FFmpegFactory} from '../../../../../src/backend/model/FFmpegFactory';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import * as net from 'node:net';
 
@@ -369,12 +370,107 @@ describe('ConfigDiagnostics', () => {
       expect(SupportedFormats.Photos.includes('jxl')).to.equal(canDecode);
     });
 
+    it('caches format probes per renderer and re-probes when the renderer changes', async () => {
+      const probed: string[] = [];
+      PhotoWorker.renderFromImage = (input: MediaRendererInput) => {
+        probed.push(path.basename(input.mediaPath));
+        return input.mediaPath.endsWith('.heic') ? Promise.reject(new Error('no decoder')) : Promise.resolve();
+      };
+
+      Config.Media.Photo.supportedFormats = ['jpg', 'heic'];
+      await ConfigDiagnostics.removeUnsupportedPhotoExtensions(Config.Media.Photo);
+      expect(Config.Media.Photo.supportedFormats).to.deep.equal(['jpg']);
+      expect(probed).to.deep.equal(['test.heic', 'test.jpg']);
+
+      // Re-running with the same renderer reuses the cached probe results without calling sharp again.
+      Config.Media.Photo.supportedFormats = ['jpg', 'heic'];
+      await ConfigDiagnostics.removeUnsupportedPhotoExtensions(Config.Media.Photo);
+      expect(Config.Media.Photo.supportedFormats).to.deep.equal(['jpg']);
+      expect(probed).to.deep.equal(['test.heic', 'test.jpg']);
+
+      // Replacing the renderer invalidates the cache and probes with the new function.
+      const probedSecond: string[] = [];
+      PhotoWorker.renderFromImage = (input: MediaRendererInput) => {
+        probedSecond.push(path.basename(input.mediaPath));
+        return Promise.resolve();
+      };
+      Config.Media.Photo.supportedFormats = ['jpg', 'heic'];
+      await ConfigDiagnostics.removeUnsupportedPhotoExtensions(Config.Media.Photo);
+      expect(Config.Media.Photo.supportedFormats).to.deep.equal(['jpg', 'heic']);
+      expect(probedSecond).to.deep.equal(['test.heic', 'test.jpg']);
+    });
+
     it('does not list the transcoded video formats twice after a re-init', () => {
       SupportedFormats.init();
       SupportedFormats.init();
       const expected = Config.Media.Video.supportedFormats.concat(Config.Media.Video.supportedFormatsWithTranscoding);
       expect(SupportedFormats.Videos).to.deep.equal(expected);
       expect(new Set(SupportedFormats.WithDots.Videos).size).to.equal(SupportedFormats.WithDots.Videos.length);
+    });
+  });
+
+  describe('testVideoConfig', () => {
+    let origGet: typeof FFmpegFactory.get;
+    let origFfmpegPath: string;
+    let origFfprobePath: string;
+
+    beforeEach(() => {
+      origGet = Reflect.get(FFmpegFactory, 'get') as typeof FFmpegFactory.get;
+      origFfmpegPath = FFmpegFactory.getFfmpegPath();
+      origFfprobePath = FFmpegFactory.getFfprobePath();
+    });
+
+    afterEach(() => {
+      FFmpegFactory.get = origGet;
+      FFmpegFactory.setFfmpegPath(origFfmpegPath);
+      FFmpegFactory.setFfprobePath(origFfprobePath);
+    });
+
+    it('caches a successful probe for the same binary paths and re-probes on path change or failure', async () => {
+      let codecChecks = 0;
+      let probeChecks = 0;
+      let shouldFail = false;
+
+      FFmpegFactory.get = (() => {
+        return () => ({
+          getAvailableCodecs: (cb: (err: Error | null) => void) => {
+            codecChecks++;
+            cb(shouldFail ? new Error('missing ffmpeg') : null);
+          },
+          ffprobe: () => {
+            probeChecks++;
+            return Promise.resolve();
+          },
+        });
+      }) as unknown as typeof FFmpegFactory.get;
+
+      const cfg = new PrivateConfigClass();
+      cfg.Media.Video.enabled = true;
+
+      FFmpegFactory.setFfmpegPath('/fake/ffmpeg-a');
+      FFmpegFactory.setFfprobePath('/fake/ffprobe-a');
+      await ConfigDiagnostics.testVideoConfig(cfg.Media.Video, cfg);
+      expect(codecChecks).to.equal(1);
+      expect(probeChecks).to.equal(1);
+
+      // Same factory + binary paths hits the cache.
+      await ConfigDiagnostics.testVideoConfig(cfg.Media.Video, cfg);
+      expect(codecChecks).to.equal(1);
+      expect(probeChecks).to.equal(1);
+
+      // Changing the binary path invalidates the cache; failures are never cached.
+      shouldFail = true;
+      FFmpegFactory.setFfmpegPath('/fake/ffmpeg-b');
+      const err = await ConfigDiagnostics.testVideoConfig(cfg.Media.Video, cfg).then((): unknown => null, (e: unknown) => e);
+      expect(err).to.be.instanceOf(Error);
+      expect(codecChecks).to.equal(2);
+      expect(probeChecks).to.equal(1);
+
+      // Retrying the same path after fixing the failure probes again and succeeds.
+      shouldFail = false;
+      await ConfigDiagnostics.testVideoConfig(cfg.Media.Video, cfg);
+      expect(codecChecks).to.equal(3);
+      expect(probeChecks).to.equal(2);
     });
   });
 
