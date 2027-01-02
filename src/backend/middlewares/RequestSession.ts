@@ -2,7 +2,7 @@ import {Request} from 'express';
 import {SessionContext} from '../model/SessionContext';
 import type {PersonalAccessTokenScope, TokenMeDTO} from '../../common/entities/PersonalAccessTokenDTO';
 
-export type AuthMethod = 'session' | 'token' | 'sharing' | 'visitor';
+export type AuthMethod = 'session' | 'token' | 'sharing' | 'visitor' | 'cloudflare';
 
 export interface RequestAuthContext {
   method: AuthMethod;

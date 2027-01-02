@@ -80,7 +80,7 @@ describe('TemplateComponent', () => {
     const {component, fixture} = setUp('Users');
     expect(component.Name).toBe('Users');
     expect(component.icon()).toBe('ionPersonOutline');
-    expect(component.nestedConfigs().map(n => n.id)).toEqual(['Users.oidc']);
+    expect(component.nestedConfigs().map(n => n.id)).toEqual(['Users.cloudflareAccess', 'Users.oidc']);
 
     fixture.componentRef.setInput('ConfigPath', 'Database');
     expect(component.states().value.__state['dbFolder']).toBeDefined();

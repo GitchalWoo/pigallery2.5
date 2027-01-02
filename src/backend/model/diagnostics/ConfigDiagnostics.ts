@@ -28,8 +28,10 @@ import {
   ServerJobConfig,
   ServerLogConfig,
   ServerPhotoConfig,
+  ServerUserCloudflareAccessConfig,
   ServerVideoConfig,
 } from '../../../common/config/private/PrivateConfig';
+import {CloudflareAccessAuthService} from '../../middlewares/user/CloudflareAccessAuthService';
 import {SearchListQuery, SearchQueryDTO, SearchQueryTypes, TextSearch,} from '../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {JobRepository} from '../jobs/JobRepository';
@@ -443,6 +445,11 @@ export class ConfigDiagnostics {
     SearchQueryUtils.validateDirectoryList(config.Users.blockDirectoryList, 'Directory block list');
   }
 
+  static testCloudflareAccessConfig(cloudflareAccess: ServerUserCloudflareAccessConfig): void {
+    Logger.debug(LOG_TAG, 'Testing Cloudflare Access config');
+    CloudflareAccessAuthService.validateConfig(cloudflareAccess);
+  }
+
   /**
    * True if the query has a directory search. In the media allow/block lists these only filter the media,
    * the directories are listed anyway (since the directory allow/block lists were added, #1205).
@@ -549,6 +556,7 @@ export class ConfigDiagnostics {
     await ConfigDiagnostics.testTasksConfig(config.Jobs, config);
     await ConfigDiagnostics.testSharingConfig(config.Sharing, config);
     await ConfigDiagnostics.testUsersConfig(config);
+    ConfigDiagnostics.testCloudflareAccessConfig(config.Users.cloudflareAccess);
     await ConfigDiagnostics.testRandomPhotoConfig(config.Sharing, config);
     await ConfigDiagnostics.testMapConfig(config.Map);
     await ConfigDiagnostics.testJobsConfig(config.Jobs);
@@ -772,6 +780,15 @@ export class ConfigDiagnostics {
       const err = String(ex);
       // The lists are kept: without them, everyone would see everything. So no adjustConfigWarn, that suggests to delete config.json.
       const errorText = 'The global allow or block lists are not valid. Users without their own lists may see an empty gallery until you fix them in the Users settings or in config.json.';
+      NotificationManager.error(errorText, err);
+      Logger.error(LOG_TAG, errorText, err);
+    }
+
+    try {
+      ConfigDiagnostics.testCloudflareAccessConfig(Config.Users.cloudflareAccess);
+    } catch (ex) {
+      const err = String(ex);
+      const errorText = 'Cloudflare Access settings are not valid. External tunnel requests will be rejected until fixed in Users settings or config.json.';
       NotificationManager.error(errorText, err);
       Logger.error(LOG_TAG, errorText, err);
     }

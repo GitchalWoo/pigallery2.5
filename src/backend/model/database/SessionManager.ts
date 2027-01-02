@@ -116,6 +116,10 @@ export class SessionManager {
     this.tokenContexts.clear();
   }
 
+  public getStampGeneration(): number {
+    return this.stampGeneration;
+  }
+
   /**
    * Returns a cached SessionContext for a PAT owner, rebuilding it after any user/config change
    * (checked via the current projection key, which includes global Config.Users allow/block lists)
