@@ -15,6 +15,7 @@ export enum SearchQueryTypes {
 
   distance = 50,
   orientation,
+  media_type,
 
 
   date_pattern = 60,
@@ -58,6 +59,7 @@ export const RangeSearchQueryTypes = [
 export const MetadataSearchQueryTypes = [
   SearchQueryTypes.distance,
   SearchQueryTypes.orientation,
+  SearchQueryTypes.media_type,
 ]
   .concat(RangeSearchQueryTypes)
   .concat(TextSearchQueryTypes);
@@ -161,9 +163,15 @@ export interface ResolutionSearch extends RangeSearch {
 }
 
 
-export interface OrientationSearch {
+export interface OrientationSearch extends NegatableSearchQuery {
   type: SearchQueryTypes.orientation;
   landscape: boolean;
+  negate?: boolean; // only set by SearchQueryUtils.negate, it has no text form
+}
+
+export interface MediaTypeSearch {
+  type: SearchQueryTypes.media_type;
+  mediaType: 'photo' | 'video';
 }
 
 export enum DatePatternFrequency {

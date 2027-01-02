@@ -3,6 +3,7 @@ import {AutoCompleteItem} from '../../../common/entities/AutoCompleteItem';
 import {SearchResultDTO} from '../../../common/entities/SearchResultDTO';
 import {SQLConnection} from './SQLConnection';
 import {PhotoEntity} from './enitites/PhotoEntity';
+import {VideoEntity} from './enitites/VideoEntity';
 import {DirectoryEntity} from './enitites/DirectoryEntity';
 import {MediaEntity} from './enitites/MediaEntity';
 import {PersonEntry} from './enitites/person/PersonEntry';
@@ -13,6 +14,8 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  ListSearchQueryTypes,
+  MediaTypeSearch,
   NegatableSearchQuery,
   OrientationSearch,
   ORSearchQuery,
@@ -28,7 +31,6 @@ import {
 import {ObjectManagers} from '../ObjectManagers';
 import {DatabaseType} from '../../../common/config/private/PrivateConfig';
 import {Utils} from '../../../common/Utils';
-import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {FileEntity} from './enitites/FileEntity';
 import {foldText, sqlFoldsText, SQL_COLLATE} from './enitites/EntityUtils';
 import {GroupSortByTypes, SortByTypes, SortingMethod} from '../../../common/entities/SortingMethods';
@@ -37,6 +39,13 @@ import * as path from 'node:path';
 import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
 
 export class SearchManager {
+  /**
+   * Limit of a search query after its SOME_OF parts are flattened, see checkFlattenedSize.
+   * It is the number of SQL parameters that SQLite allows: it would refuse a larger query anyway,
+   * but only after building it blocked the server (seconds and hundreds of MBs, or worse). MySQL has no such limit.
+   */
+  private static readonly MAX_FLATTENED_SIZE = 32766;
+
   private DIRECTORY_SELECT = [
     'directory.id',
     'directory.name',
@@ -597,6 +606,7 @@ export class SearchManager {
   public async prepareQuery(queryIN: SearchQueryDTO): Promise<SearchQueryDTO> {
     let query: SearchQueryDTO = this.expandDirectoryGlobs(Utils.clone(queryIN));
     query = this.assignQueryIDs(query); // assign local ids before flattening SOME_OF queries
+    this.checkFlattenedSize(query);
     query = this.flattenSameOfQueries(query);
     query = await this.getGPSData(query);
     query = this.convertMatchTypeToGlob(query);
@@ -808,13 +818,28 @@ export class SearchManager {
           throw new Error('not supported in directoryOnly mode');
         }
         return new Brackets((q): unknown => {
-          if ((query as OrientationSearch).landscape) {
-            q.where('media.metadata.size.width >= media.metadata.size.height');
-          } else {
-            q.where('media.metadata.size.width <= media.metadata.size.height');
-          }
+          const {landscape, negate} = query as OrientationSearch;
+          const relation = landscape ? (negate ? '<' : '>=') : (negate ? '>' : '<=');
+          q.where(`media.metadata.size.width ${relation} media.metadata.size.height`);
           return q;
         });
+
+      case SearchQueryTypes.media_type: {
+        if (directoryOnly) {
+          throw new Error('not supported in directoryOnly mode');
+        }
+        const mediaType = (query as MediaTypeSearch).mediaType;
+        if (mediaType !== 'photo' && mediaType !== 'video') {
+          throw new Error('Invalid search query: unknown media type: ' + String(mediaType));
+        }
+        return new Brackets((q): unknown => {
+          const textParam: Record<string, unknown> = {};
+          // the discriminator column of the media table: TypeORM stores the entity class name
+          textParam['mediaType' + queryId] = mediaType === 'video' ? VideoEntity.name : PhotoEntity.name;
+          q.where(`media.type = :mediaType${queryId}`, textParam);
+          return q;
+        });
+      }
 
       case SearchQueryTypes.date_pattern: {
         if (directoryOnly) {
@@ -996,7 +1021,11 @@ export class SearchManager {
       }
 
       case SearchQueryTypes.SOME_OF:
-        throw new Error('Some of not supported');
+        // the flattening only leaves the ones that can't match, see flattenSameOfQueries
+        if ((query as SomeOfSearchQuery).list.length > 0) {
+          throw new Error('Some of not supported');
+        }
+        return new Brackets((q): unknown => q.where('FALSE'));
     }
 
 
@@ -1104,10 +1133,8 @@ export class SearchManager {
         query.type === SearchQueryTypes.any_text ||
         query.type === SearchQueryTypes.directory
       ) {
-        const dirPathStr = textValue.replace(
-          new RegExp('\\\\', 'g'),
-          '/'
-        );
+        // '\' is also a path separator here, except where it escapes a wildcard ('\*', '\?', see convertMatchTypeToGlob)
+        const dirPathStr = textValue.replace(/\\([*?])|\\\\?/g, (escape: string, wildcard: string | undefined) => wildcard ? escape : '/');
         const alias = aliases['directory'] ?? 'directory';
         // Glob conversion uses '\' as escape character, so the path is processed with '/' separators,
         // and only the final LIKE pattern is converted to the OS specific separator that is stored in the DB.
@@ -1120,7 +1147,9 @@ export class SearchManager {
         // './' is the root of the gallery: the pattern has to match the full path, like SearchQueryUtils.matchDirectorySearch.
         // Without it, 'trip' finds the directories with that name at any depth.
         if (query.type === SearchQueryTypes.directory && dirPathStr.startsWith('./')) {
-          textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(SearchQueryUtils.normalizeDirectoryPath(dirPathStr))));
+          // like SearchQueryUtils.normalizeDirectoryPath, but that would also replace the '\' of the escaped wildcards
+          const fullPath = dirPathStr.split('/').filter(p => p !== '' && p !== '.').join('/');
+          textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(fullPath)));
           textParam['rootPath' + queryId] = path.join('.', path.sep);
           const pathAndName = Config.Database.type === DatabaseType.mysql ?
             `CONCAT(${alias}.path, ${alias}.name)` : `${alias}.path || ${alias}.name`;
@@ -1274,6 +1303,40 @@ export class SearchManager {
     return false;
   }
 
+  /**
+   * Throws if flattenSameOfQueries would make a too large query, without building it.
+   * The size estimates the SQL parameters from below: one for a condition (most types have more), and one for a list,
+   * so that empty and deeply nested lists are not free.
+   */
+  protected checkFlattenedSize(query: SearchQueryDTO): number {
+    if (!ListSearchQueryTypes.includes(query.type)) {
+      // any_text checks at least 10 fields
+      return query.type === SearchQueryTypes.any_text ? 10 : 1;
+    }
+    const list = (query as SearchListQuery).list || [];
+    const min = (query.type === SearchQueryTypes.SOME_OF && (query as SomeOfSearchQuery).min) || 1;
+    if (!Array.isArray(list) || !Number.isInteger(min) || min < 1) {
+      throw new Error(`Invalid search query: ${SearchQueryTypes[query.type]}(type: ${query.type}) query has an invalid list or min value`);
+    }
+    const itemSizes = list.map((q) => this.checkFlattenedSize(q));
+    if (min > list.length) {
+      return 1; // has no combinations
+    }
+    // Follows the recursion of getAllCombinations, from its deepest level up. At each level, sizes[i] is the size of
+    // picking the rest of the items from list[level + i] on: the combinations with that item and the ones without it.
+    const sizes: number[] = new Array<number>(list.length - min + 2).fill(0);
+    for (let level = min - 1; level >= 0; --level) {
+      for (let i = list.length - min; i >= 0; --i) {
+        sizes[i] += itemSizes[level + i] + sizes[i + 1];
+      }
+      // the size only grows with the levels
+      if (sizes[0] >= SearchManager.MAX_FLATTENED_SIZE) {
+        throw new SearchQueryTooLargeException();
+      }
+    }
+    return sizes[0] + 1;
+  }
+
   protected flattenSameOfQueries(query: SearchQueryDTO): SearchQueryDTO {
     switch (query.type) {
       case SearchQueryTypes.AND:
@@ -1293,6 +1356,11 @@ export class SearchManager {
             type: SearchQueryTypes.OR,
             list: (someOfQ as SearchListQuery).list,
           } as ORSearchQuery);
+        }
+
+        // Can't match. Not an empty OR: an empty list has no condition, so it would match everything.
+        if (someOfQ.min > (someOfQ.list || []).length) {
+          return {type: SearchQueryTypes.SOME_OF, min: someOfQ.min, list: []} as SomeOfSearchQuery;
         }
 
         if (someOfQ.min === ((query as SearchListQuery).list || []).length) {
@@ -1380,7 +1448,10 @@ export class SearchManager {
       typeof tq.value !== 'string') {
       return query;
     }
+    // '\' is a separator in a directory glob, like in SearchQueryUtils.matchDirectorySearch.
+    // It has to be replaced before convertMatchTypeToGlob escapes the wildcards of the other match types with it.
     const value = tq.value.replace(/\\/g, '/');
+    tq.value = value;
     if (!value.endsWith('/*')) {
       return query;
     }
@@ -1493,7 +1564,10 @@ export class SearchManager {
         return query;
 
       case SearchQueryTypes.SOME_OF:
-        throw new Error('"Some of" queries should have been already flattened');
+        if ((query as SomeOfSearchQuery).list.length > 0) {
+          throw new Error('"Some of" queries should have been already flattened');
+        }
+        return null; // can't match, see flattenSameOfQueries
     }
     // of none of the above, its not a directory search
     return null;

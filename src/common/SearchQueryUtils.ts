@@ -1,8 +1,8 @@
 import {
   DirectorySearch,
   ListSearchQueryTypes,
+  MediaTypeSearch,
   NegatableSearchQuery,
-  OrientationSearch,
   RangeSearchQueryTypes,
   SearchListQuery,
   SearchQueryDTO,
@@ -32,9 +32,10 @@ export const SearchQueryUtils = {
           (q) => SearchQueryUtils.negate(q)
         );
         return query;
-      case SearchQueryTypes.orientation:
-        (query as OrientationSearch).landscape = !(query as OrientationSearch).landscape;
+      case SearchQueryTypes.media_type:
+        (query as MediaTypeSearch).mediaType = (query as MediaTypeSearch).mediaType === 'video' ? 'photo' : 'video';
         return query;
+      case SearchQueryTypes.orientation: // not flipped to the other one: a square photo is both
       case SearchQueryTypes.date:
       case SearchQueryTypes.rating:
       case SearchQueryTypes.resolution:
@@ -50,8 +51,27 @@ export const SearchQueryUtils = {
       case SearchQueryTypes.directory:
         (query as NegatableSearchQuery).negate = !(query as NegatableSearchQuery).negate;
         return query;
-      case SearchQueryTypes.SOME_OF:
-        throw new Error('Some of not supported');
+      case SearchQueryTypes.SOME_OF: {
+        // not (at least min of n items) = at least n - min + 1 of the n items do not match
+        const sq = query as SomeOfSearchQuery;
+        if (sq.list.length === 0) {
+          return query; // stays an empty group, like the AND and OR above, so checkNoEmptyGroup finds it
+        }
+        const min = sq.list.length - (sq.min || 1) + 1;
+        if (min < 1) {
+          // The query can't match, so this matches everything: every media is a photo or a video.
+          return {
+            type: SearchQueryTypes.OR,
+            list: [
+              {type: SearchQueryTypes.media_type, mediaType: 'photo'} as MediaTypeSearch,
+              {type: SearchQueryTypes.media_type, mediaType: 'video'} as MediaTypeSearch
+            ]
+          } as SearchListQuery;
+        }
+        sq.min = min;
+        sq.list = sq.list.map((q) => SearchQueryUtils.negate(q));
+        return query;
+      }
       default:
         throw new Error('Unknown type' + (query).type);
     }
@@ -188,7 +208,7 @@ export const SearchQueryUtils = {
     if (!query) {
       return;
     }
-
+    SearchQueryUtils.checkNoEmptyGroup(query, what);
 
     const sp = new SearchQueryParser();
     try {
@@ -206,6 +226,47 @@ export const SearchQueryUtils = {
       }
       throw new Error(`${what} is not valid. ${(e as Error)?.message ?? e}`, {cause: e});
     }
+  },
+  /**
+   * Throws if a group of the query is empty or has an empty search in it, e.g. 'keyword:a or ()'.
+   * Such a part has no condition, so it would match everything.
+   */
+  checkNoEmptyGroup: (query: SearchQueryDTO | null | undefined, what: string): void => {
+    if (!query || !ListSearchQueryTypes.includes(query.type)) {
+      return;
+    }
+    const list = (query as SearchListQuery).list;
+    if (!Array.isArray(list) || list.length === 0 || list.some(q => SearchQueryUtils.isQueryEmpty(q))) {
+      throw new Error(`${what} is not valid. It has an empty group: ${JSON.stringify(query)}`);
+    }
+    list.forEach(q => SearchQueryUtils.checkNoEmptyGroup(q, what));
+  },
+  /**
+   * Returns the query without its empty groups and searches, e.g. 'abba or ()' -> 'abba'.
+   * It does not change its parameter.
+   */
+  removeEmptyGroups: (query: SearchQueryDTO): SearchQueryDTO => {
+    if (!query || !ListSearchQueryTypes.includes(query.type)) {
+      return query;
+    }
+    const list = ((query as SearchListQuery).list || [])
+      .map(q => SearchQueryUtils.removeEmptyGroups(q))
+      .filter(q => !SearchQueryUtils.isQueryEmpty(q));
+    if (list.length === 0) {
+      return {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+    }
+    if (query.type !== SearchQueryTypes.SOME_OF) {
+      const last = list[list.length - 1];
+      if (list.length === 1) {
+        return last;
+      }
+      // the parser reads 'a and (b and c)' as 'a and b and c', so a validated query has that form
+      if (last.type === query.type) {
+        list.splice(-1, 1, ...(last as SearchListQuery).list);
+      }
+    }
+    const ret: SearchListQuery = {...(query as SearchListQuery), list};
+    return ret;
   },
   /**
    * Validates a directory allow / block list.
@@ -378,9 +439,11 @@ export const SearchQueryUtils = {
     }
     // plain copies, so config objects do not end up in the query
     const queries = list.map(d => {
+      // the same value as in matchDirectorySearch, or the SQL search would also look for the slashes at the ends of a like value
+      const value = SearchQueryUtils.normalizeDirectoryPath(d.value);
       // these are full paths (see matchDirectorySearch): './' tells it to the SQL search, or 'trip' would also match 'other/trip'
       const isFullPath = d.matchType === TextSearchQueryMatchTypes.exact_match || d.matchType === TextSearchQueryMatchTypes.globMatch;
-      const q: DirectorySearch = {type: SearchQueryTypes.directory, value: (isFullPath ? './' : '') + d.value};
+      const q: DirectorySearch = {type: SearchQueryTypes.directory, value: (isFullPath ? './' : '') + value};
       if (typeof d.matchType !== 'undefined' && d.matchType !== null) {
         q.matchType = d.matchType;
       }
@@ -405,6 +468,7 @@ export const SearchQueryUtils = {
     min: 'm',
     max: 'x',
     landscape: 'ls',
+    mediaType: 'ty',
     daysLength: 'dl',
     frequency: 'fq',
     agoNumber: 'an',

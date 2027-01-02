@@ -7,7 +7,9 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DirectorySearch,
+  SearchQueryDTO,
   SearchQueryTypes,
+  SomeOfSearchQuery,
   TextSearch,
   TextSearchQueryMatchTypes
 } from '../../../../../src/common/entities/SearchQueryDTO';
@@ -527,7 +529,7 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
       }
     });
 
-    it('fails on invalid directory lists', async () => {
+    it('shows nothing on invalid directory lists', async () => {
       const sm = new SessionManager();
       const invalid: any[] = [
         [{type: SearchQueryTypes.directory, value: ''}],
@@ -538,13 +540,10 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         dq('public') // not an array
       ];
       for (const list of invalid) {
-        let err: unknown = null;
-        try {
-          await sm.buildContext(user({allowDirectoryList: list}));
-        } catch (e) {
-          err = e;
+        for (const key of ['allowDirectoryList', 'blockDirectoryList']) {
+          const context = await sm.buildContext(user({[key]: list}));
+          expect(context.user.projectionKey, key + JSON.stringify(list)).to.equal(SessionManager.NOTHING_PROJECTION_KEY);
         }
-        expect(err, JSON.stringify(list)).to.not.be.null;
       }
     });
 
@@ -628,6 +627,116 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         const context2 = await sm.buildContext(sm.createSharingUser({...sh, directoryQuery: dq('other')} as SharingEntity));
         expect(context2.user.projectionKey).to.not.equal(context.user.projectionKey);
       });
+    });
+  });
+
+  // The folders are checked by their full path, the photos in SQL: a folder has to mean the same for both.
+  describe('lists that can not be used', () => {
+    const photo = {type: SearchQueryTypes.file_name, value: 'Photo'} as TextSearch;
+    const buildContext = (u: Partial<UserEntity>): Promise<SessionContext> => ObjectManagers.getInstance().SessionManager.buildContext({
+      id: 1, name: 'user', role: UserRoles.User, overrideAllowBlockList: true, ...u
+    } as UserEntity);
+
+    // the session works, but it looks like an empty gallery
+    const expectEmptyGallery = async (context: SessionContext): Promise<void> => {
+      const om = ObjectManagers.getInstance();
+      expect(context.user.projectionKey).to.equal(SessionManager.NOTHING_PROJECTION_KEY);
+      expect(await context.directoryAccess.getAccess('.')).to.equal(DirectoryAccessTypes.parent);
+      const root = (await om.GalleryManager.listDirectory(context, '.', undefined, undefined, {allowIndexing: false}))!;
+      expect(root.directories).to.deep.equal([]);
+      expect(root.media).to.deep.equal([]);
+      for (const dir of ['public', 'public/sub', 'not existing']) {
+        expect(await context.directoryAccess.getAccess(dir), dir).to.equal(DirectoryAccessTypes.none);
+        expect(await om.GalleryManager.authoriseMetaFile(context, dir + '/track.gpx'), dir).to.equal(false);
+      }
+      const everything = (await om.SearchManager.search(DBTestHelper.defaultSession, photo)).media;
+      expect(everything).to.not.deep.equal([]);
+      expect(await om.GalleryManager.authoriseMedia(context, everything.find(m => m.name.startsWith('rootPhoto'))!.name)).to.equal(false);
+      const found = await om.SearchManager.search(context, {type: SearchQueryTypes.any_text, value: 'p'} as TextSearch);
+      expect([found.media, found.directories, found.metaFile]).to.deep.equal([[], [], []]);
+      expect(await om.SearchManager.autocomplete(context, 'p', SearchQueryTypes.any_text)).to.deep.equal([]);
+    };
+
+    before(async () => {
+      await sqlHelper.initDB();
+      await sqlHelper.setUpNestedTestGallery();
+    });
+
+    after(sqlHelper.clearDB);
+
+    it('an invalid directory list shows an empty gallery', async () => {
+      const list = [{type: SearchQueryTypes.directory, value: ''}] as DirectorySearch[];
+      await expectEmptyGallery(await buildContext({blockDirectoryList: list}));
+      await expectEmptyGallery(await buildContext({allowDirectoryList: list}));
+      // PAT token context path also fails closed without throwing
+      const tokenCtx = await ObjectManagers.getInstance().SessionManager.getOrBuildTokenContext({
+        id: 1, name: 'user', role: UserRoles.User, overrideAllowBlockList: true, allowDirectoryList: list
+      } as UserEntity);
+      await expectEmptyGallery(tokenCtx);
+    });
+
+    it('a too large query shows an empty gallery', async () => {
+      await expectEmptyGallery(await buildContext({
+        allowQuery: {type: SearchQueryTypes.SOME_OF, min: 2, list: new Array(300).fill(photo)} as SomeOfSearchQuery
+      }));
+    });
+
+    // such lists can't be saved any more, but older versions did
+    describe('saved with an empty group', () => {
+      const group = (type: SearchQueryTypes, ...list: SearchQueryDTO[]): SearchQueryDTO => ({type, list} as SearchQueryDTO);
+      const queries: Record<string, SearchQueryDTO> = {
+        'Photo or ()': group(SearchQueryTypes.OR, photo, group(SearchQueryTypes.AND)),
+        'Photo and (Photo or ())': group(SearchQueryTypes.AND, photo, group(SearchQueryTypes.OR, photo, group(SearchQueryTypes.AND))),
+        'Photo or an empty text': group(SearchQueryTypes.OR, photo, {type: SearchQueryTypes.any_text, value: ''} as TextSearch),
+        '()': group(SearchQueryTypes.AND),
+        'some of ()': group(SearchQueryTypes.SOME_OF),
+        'Photo or some of ()': group(SearchQueryTypes.OR, photo, group(SearchQueryTypes.SOME_OF))
+      };
+      const shareContext = (creator: Partial<UserEntity>, searchQuery: SearchQueryDTO): Promise<SessionContext> => {
+        const sm = ObjectManagers.getInstance().SessionManager;
+        return sm.buildContext(sm.createSharingUser({
+          sharingKey: 'key', searchQuery, creator: {id: 1, name: 'creator', role: UserRoles.Admin, ...creator}
+        } as unknown as SharingEntity));
+      };
+
+      for (const [name, query] of Object.entries(queries)) {
+        it('an allow or block query shows an empty gallery: ' + name, async () => {
+          await expectEmptyGallery(await buildContext({allowQuery: query}));
+          await expectEmptyGallery(await buildContext({blockQuery: query}));
+        });
+
+        it('a sharing opens with an empty gallery: ' + name, async () => {
+          await expectEmptyGallery(await shareContext({}, query));
+          await expectEmptyGallery(await shareContext({overrideAllowBlockList: true, allowQuery: query}, photo));
+          await expectEmptyGallery(await shareContext({overrideAllowBlockList: true, blockQuery: query}, photo));
+        });
+      }
+
+      it('the global lists show an empty gallery', async () => {
+        const {allowQuery, blockQuery} = Config.Users;
+        try {
+          Config.Users.allowQuery = queries['Photo or ()'];
+          await expectEmptyGallery(await buildContext({overrideAllowBlockList: false}));
+          Config.Users.allowQuery = allowQuery;
+          Config.Users.blockQuery = queries['Photo or ()'];
+          await expectEmptyGallery(await buildContext({overrideAllowBlockList: false}));
+        } finally {
+          Object.assign(Config.Users, {allowQuery, blockQuery});
+        }
+      });
+    });
+
+    it('an extension that breaks every search query shows an empty gallery', async () => {
+      const stub = mock.method(ObjectManagers.getInstance().SearchManager, 'prepareAndBuildWhereQuery', async () => {
+        throw new Error('extension error');
+      });
+      let context: SessionContext;
+      try {
+        context = await buildContext({allowQuery: photo});
+      } finally {
+        stub.mock.restore();
+      }
+      await expectEmptyGallery(context);
     });
   });
 
@@ -763,6 +872,49 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
       const trips = ['trip', 'trip/sub/trip', 'other/trip'];
       expect(await searchedFolders(DBTestHelper.defaultSession, trip)).to.deep.equal(trips);
       expect(await searchedFolders(await sharingContext({searchQuery: trip}))).to.deep.equal(trips);
+    });
+  });
+
+  describe('allow query and sharing that can not match', () => {
+    const fileName = (value: string): TextSearch => ({type: SearchQueryTypes.file_name, value} as TextSearch);
+    // both items match every photo, but only 2 items can't give 5 matches
+    const never = {type: SearchQueryTypes.SOME_OF, min: 5, list: [fileName('Photo'), fileName('.jpg')]} as SomeOfSearchQuery;
+
+    before(async () => {
+      await sqlHelper.initDB();
+      await sqlHelper.setUpNestedTestGallery();
+    });
+
+    after(sqlHelper.clearDB);
+
+    const expectNothing = async (context: SessionContext): Promise<void> => {
+      const om = ObjectManagers.getInstance();
+      const photo = (await om.SearchManager.search(DBTestHelper.defaultSession, fileName('privatePhoto'))).media[0];
+      expect((await om.SearchManager.search(context, fileName('Photo'))).media).to.deep.equal([]);
+      expect(await om.GalleryManager.authoriseMedia(context, 'private/' + photo.name)).to.equal(false);
+      const root = await om.GalleryManager.listDirectory(context, '.', undefined, undefined, {allowIndexing: false});
+      expect(root!.media).to.deep.equal([]);
+      expect(root!.cache!.recursiveMediaCount).to.equal(0);
+      expect(await om.PersonManager.getAll(context)).to.deep.equal([]);
+    };
+
+    it('the test gallery has the photo', async () => {
+      const om = ObjectManagers.getInstance();
+      const photo = (await om.SearchManager.search(DBTestHelper.defaultSession, fileName('privatePhoto'))).media[0];
+      expect(await om.GalleryManager.authoriseMedia(DBTestHelper.defaultSession, 'private/' + photo.name)).to.equal(true);
+    });
+
+    it('an allow query shows nothing', async () => {
+      await expectNothing(await ObjectManagers.getInstance().SessionManager.buildContext({
+        id: 1, name: 'user', role: UserRoles.User, overrideAllowBlockList: true, allowQuery: never
+      } as unknown as UserEntity));
+    });
+
+    it('a sharing shows nothing', async () => {
+      const sm = ObjectManagers.getInstance().SessionManager;
+      await expectNothing(await sm.buildContext(sm.createSharingUser({
+        sharingKey: 'key', searchQuery: never, creator: {id: 1, name: 'creator', role: UserRoles.Admin}
+      } as unknown as SharingEntity)));
     });
   });
 

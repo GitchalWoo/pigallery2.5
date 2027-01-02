@@ -5,6 +5,7 @@ import {
   type DatePatternSearch,
   type DistanceSearch,
   ListSearchQueryTypes,
+  type MediaTypeSearch,
   type NegatableSearchQuery,
   type OrientationSearch,
   type RangeSearch,
@@ -109,6 +110,10 @@ export class GallerySearchQueryEntryComponent
     return this.queryEntry as OrientationSearch;
   }
 
+  get AsMediaTypeQuery(): MediaTypeSearch {
+    return this.queryEntry as MediaTypeSearch;
+  }
+
   get AsDatePatternQuery(): DatePatternSearch {
     return this.queryEntry as DatePatternSearch;
   }
@@ -132,8 +137,8 @@ export class GallerySearchQueryEntryComponent
     if (this.IsTextQuery) {
       return TextSearchMatchingTypes.values;
     }
-    if (this.queryEntry?.type === SearchQueryTypes.orientation) {
-      // orientation has no negation: its opposite is the other orientation
+    if (this.queryEntry?.type === SearchQueryTypes.orientation || this.queryEntry?.type === SearchQueryTypes.media_type) {
+      // orientation and media type have no negation: the opposite is their other value
       return ['='];
     }
     return ['=', '!=']; //normal negatable query
@@ -190,7 +195,7 @@ export class GallerySearchQueryEntryComponent
       delete (this.AsTextQuery as {value?: unknown}).value;
       delete (this.AsTextQuery as {matchType?: unknown}).matchType;
     }
-    if (this.IsListQuery || this.queryEntry.type === SearchQueryTypes.orientation) {
+    if (this.IsListQuery || this.queryEntry.type === SearchQueryTypes.orientation || this.queryEntry.type === SearchQueryTypes.media_type) {
       delete (this.queryEntry as NegatableSearchQuery).negate;
     }
     if (this.queryEntry.type === SearchQueryTypes.distance) {
@@ -220,6 +225,12 @@ export class GallerySearchQueryEntryComponent
       this.AsOrientationQuery.landscape = true;
     } else {
       delete (this.AsOrientationQuery as {landscape?: unknown}).landscape;
+    }
+
+    if (this.queryEntry.type === SearchQueryTypes.media_type) {
+      this.AsMediaTypeQuery.mediaType = 'photo';
+    } else {
+      delete (this.AsMediaTypeQuery as {mediaType?: unknown}).mediaType;
     }
 
 

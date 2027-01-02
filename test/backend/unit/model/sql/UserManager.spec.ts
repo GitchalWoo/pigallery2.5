@@ -4,7 +4,7 @@ import {mock} from 'node:test';
 import * as bcrypt from 'bcrypt';
 import {PasswordHelper} from '../../../../../src/backend/model/PasswordHelper';
 import {UserDTO, UserRoles} from '../../../../../src/common/entities/UserDTO';
-import {DirectorySearch, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
+import {DirectorySearch, ORSearchQuery, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
 import {DBTestHelper} from '../../../DBTestHelper';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {Utils} from '../../../../../src/common/Utils';
@@ -192,6 +192,24 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
         expect(created.id).to.be.a('number');
         const stored = await um.findOne({name: fields.name, password: 'pass'});
         expect(stored).to.deep.include({...fields, id: created.id, allowDirectoryList: null, blockQuery: null});
+      });
+
+      it('should refuse an allow or block query with an empty group', async () => {
+        const um = new UserManager();
+        const before = (await readUser('test'))!;
+        // 'cat or ()' in the search field
+        const query = {
+          type: SearchQueryTypes.OR,
+          list: [{type: SearchQueryTypes.any_text, value: 'cat'} as TextSearch, {type: SearchQueryTypes.any_text, value: ''} as TextSearch]
+        } as ORSearchQuery;
+
+        for (const key of ['allowQuery', 'blockQuery']) {
+          await expect(um.createUser({name: 'new user', password: 'pass', role: UserRoles.User, [key]: query} as Partial<UserDTO> as UserDTO))
+            .to.be.rejectedWith('empty group');
+          await expect(um.updateSettings(before.id, {overrideAllowBlockList: true, [key]: query})).to.be.rejectedWith('empty group');
+        }
+        expect(await readUser('test')).to.deep.equal(before);
+        expect((await um.find({})).length).to.equal(1);
       });
     });
   });

@@ -437,6 +437,8 @@ export class ConfigDiagnostics {
 
   static async testUsersConfig(config: PrivateConfigClass): Promise<void> {
     Logger.debug(LOG_TAG, 'Testing users config');
+    SearchQueryUtils.validateSearchQuery(config.Users.allowQuery, 'Media allow list');
+    SearchQueryUtils.validateSearchQuery(config.Users.blockQuery, 'Media block list');
     SearchQueryUtils.validateDirectoryList(config.Users.allowDirectoryList, 'Directory allow list');
     SearchQueryUtils.validateDirectoryList(config.Users.blockDirectoryList, 'Directory block list');
   }
@@ -762,6 +764,16 @@ export class ConfigDiagnostics {
         String(ex)
       );
       Config.Sharing.enabled = false;
+    }
+
+    try {
+      await ConfigDiagnostics.testUsersConfig(Config);
+    } catch (ex) {
+      const err = String(ex);
+      // The lists are kept: without them, everyone would see everything. So no adjustConfigWarn, that suggests to delete config.json.
+      const errorText = 'The global allow or block lists are not valid. Users without their own lists may see an empty gallery until you fix them in the Users settings or in config.json.';
+      NotificationManager.error(errorText, err);
+      Logger.error(LOG_TAG, errorText, err);
     }
 
     try {

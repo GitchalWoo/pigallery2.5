@@ -5,7 +5,7 @@ import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {QueryParams} from '../../../../src/common/QueryParams';
-import {SearchQueryTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {SearchQueryTypes, SomeOfSearchQuery, TextSearch} from '../../../../src/common/entities/SearchQueryDTO';
 import {Utils} from '../../../../src/common/Utils';
 import {SuperAgentStatic} from 'superagent';
 import {RouteTestingHelper} from './RouteTestingHelper';
@@ -13,7 +13,7 @@ import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
 import {CookieNames} from '../../../../src/common/CookieNames';
 import {CustomHeaders} from '../../../../src/common/CustomHeaders';
 import {ErrorCodes} from '../../../../src/common/entities/Error';
-import {DatabaseType} from '../../../../src/common/config/private/PrivateConfig';
+import {DatabaseType, DirectorySearchConfig} from '../../../../src/common/config/private/PrivateConfig';
 import * as chai from "chai";
 import {default as chaiHttp, request} from "chai-http";
 import {DBTestHelper} from '../../DBTestHelper';
@@ -154,6 +154,28 @@ describe('UserRouter', () => {
       cookie.should.match(/;\s*httponly/i);
     });
 
+    it('should login with a "some of" block query, set for the user or for everyone', async () => {
+      Config.Users.authenticationRequired = true;
+      const blockQuery = {
+        type: SearchQueryTypes.SOME_OF, min: 2, list: ['a', 'b', 'c'].map(value => ({type: SearchQueryTypes.keyword, value} as TextSearch))
+      } as SomeOfSearchQuery;
+      const loginStatus = async (name: string): Promise<number> => (await request.execute(server.Server)
+        .post(Config.Server.apiPath + '/user/login')
+        .send({loginCredential: {username: name, password: 'pass', rememberMe: false} as LoginCredential})).status;
+      const um = ObjectManagers.getInstance().UserManager;
+      await um.createUser({name: 'blocked', password: 'pass', role: UserRoles.User, overrideAllowBlockList: true, blockQuery} as Partial<UserDTO> as UserDTO);
+      await um.createUser({name: 'boss', password: 'pass', role: UserRoles.Admin} as UserDTO);
+      const defaultQuery = Config.Users.blockQuery;
+      const status: Record<string, number> = {user: await loginStatus('blocked')};
+      Config.Users.blockQuery = blockQuery;
+      try {
+        status['global'] = await loginStatus('boss');
+      } finally {
+        Config.Users.blockQuery = defaultQuery;
+      }
+      status.should.deep.equal({user: 200, global: 200});
+    });
+
     it('uses a single signed session cookie and does not rewrite it on immediate follow-up requests', async () => {
       Config.Users.authenticationRequired = true;
       const loginRes = await request.execute(server.Server)
@@ -183,6 +205,20 @@ describe('UserRouter', () => {
       albumsRes.should.have.status(200);
       const albumsCookies = (albumsRes.headers['set-cookie'] as unknown as string[]) || [];
       albumsCookies.filter(c => c.startsWith(CookieNames.session)).should.have.length(0);
+    });
+
+    it('should login with an invalid directory list, also if it is set for everyone', async () => {
+      Config.Users.authenticationRequired = true;
+      await ObjectManagers.getInstance().UserManager.createUser({name: 'boss', password: 'pass', role: UserRoles.Admin} as UserDTO);
+      Config.Users.blockDirectoryList = [new DirectorySearchConfig('')];
+      try {
+        const result = await request.execute(server.Server)
+          .post(Config.Server.apiPath + '/user/login')
+          .send({loginCredential: {username: 'boss', password: 'pass', rememberMe: false} as LoginCredential});
+        result.should.have.status(200);
+      } finally {
+        Config.Users.blockDirectoryList = [];
+      }
     });
 
   });

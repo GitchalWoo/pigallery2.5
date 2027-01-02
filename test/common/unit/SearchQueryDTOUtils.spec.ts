@@ -4,7 +4,9 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DirectorySearch,
+  MediaTypeSearch,
   ORSearchQuery,
+  SearchListQuery,
   SearchQueryDTO,
   SearchQueryTypes,
   SomeOfSearchQuery,
@@ -12,6 +14,8 @@ import {
   TextSearchQueryMatchTypes,
 } from '../../../src/common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../src/common/SearchQueryUtils';
+import {SearchQueryParser} from '../../../src/common/SearchQueryParser';
+import {Utils} from '../../../src/common/Utils';
 
 const eq = (a: SearchQueryDTO, b: SearchQueryDTO) => {
   const sa = SearchQueryUtils.stringifyForComparison(a);
@@ -216,6 +220,59 @@ describe('SearchQueryDTOUtils.validateSearchQuery', () => {
     };
     assertValid(q);
   });
+
+  it('should refuse an empty group', () => {
+    const cat = {type: SearchQueryTypes.keyword, value: 'cat'} as TextSearch;
+    const empty = {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+    assertValid(empty); // no search at all
+    for (const type of [SearchQueryTypes.AND, SearchQueryTypes.OR, SearchQueryTypes.SOME_OF]) {
+      for (const list of [[], [cat, empty], [cat, cat, {type, list: []} as SearchListQuery]]) {
+        expect(() => SearchQueryUtils.validateSearchQuery({type, list} as SearchListQuery, 'Album'), JSON.stringify({type, list}))
+          .to.throw('Album is not valid. It has an empty group');
+      }
+    }
+  });
+});
+
+describe('SearchQueryDTOUtils.removeEmptyGroups', () => {
+  const parser = new SearchQueryParser();
+  const clean = (text: string): SearchQueryDTO => SearchQueryUtils.removeEmptyGroups(parser.parse(text));
+
+  it('should remove the empty brackets', () => {
+    for (const [text, expected] of [
+      ['abba or ()', 'abba'],
+      ['() or abba', 'abba'],
+      ['abba and ()', 'abba'],
+      ['abba ()', 'abba'],
+      ['abba or ', 'abba'],
+      ['abba or (() and ())', 'abba'],
+      ['abba or () or keyword:Őz', 'abba or keyword:Őz'],
+      ['abba and (cat or ())', 'abba and cat'],
+      ['abba and ((cat and dog) or ())', 'abba and cat and dog'],
+      ['some-of:(abba () cat)', 'some-of:(abba cat)'],
+      ['2-of:(abba cat dog (() or ()))', '2-of:(abba cat dog)'],
+      ['()', ''],
+      ['() or ()', ''],
+      ['some-of:()', '']
+    ]) {
+      const query = clean(text);
+      expect(query, text).to.deep.equal(parser.parse(expected));
+      expect(() => SearchQueryUtils.validateSearchQuery(query), text).to.not.throw();
+    }
+  });
+
+  it('should keep a query without empty brackets', () => {
+    for (const text of ['', 'abba', '(a or b) and (c or d)', '(a and b) and c', '2-of:(a b (c and d))', 'keyword:(big boom) or rating>=3']) {
+      expect(clean(text), text).to.deep.equal(parser.parse(text));
+    }
+  });
+
+  it('should not change its parameter', () => {
+    const query = parser.parse('abba or (cat and ())');
+    const before = Utils.clone(query);
+    SearchQueryUtils.removeEmptyGroups(query);
+    expect(query).to.deep.equal(before);
+  });
 });
 
 
@@ -263,6 +320,19 @@ describe('SearchQueryDTOUtils.urlify', () => {
     };
     assertValid(q);
     expect(SearchQueryUtils.urlify(q)).to.equal('{"t":1,"l":[{"t":105,"v":"bob"},{"t":104,"v":"k"}]}');
+  });
+
+  it('should shorten a media type search', () => {
+    const q: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'video'};
+    assertValid(q);
+    expect(SearchQueryUtils.urlify(q)).to.equal('{"t":52,"ty":"video"}');
+    expect(SearchQueryUtils.parseURLifiedQuery(SearchQueryUtils.urlify(q))).to.deep.equal(q);
+    expect(SearchQueryUtils.isKnownQuery(q)).to.equal(true);
+  });
+
+  it('should refuse an unknown media type', () => {
+    const q = {type: SearchQueryTypes.media_type, mediaType: 'audio'} as unknown as MediaTypeSearch;
+    expect(() => SearchQueryUtils.validateSearchQuery(q)).to.throw('not valid');
   });
 
   it('should use shortened JSON for complex/ambiguous queries if necessary', () => {
@@ -324,6 +394,23 @@ describe('SearchQueryDTOUtils.negate', () => {
     const q: DatePatternSearch = {type: SearchQueryTypes.date_pattern, daysLength: 0, frequency: DatePatternFrequency.every_year};
     expect(SearchQueryUtils.negate(q)).to.deep.equal({...q, negate: true});
   });
+
+  it('should negate a media type by flipping it', () => {
+    const video: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'video'};
+    const photo: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'photo'};
+    expect(SearchQueryUtils.negate(video)).to.deep.equal(photo);
+    expect(SearchQueryUtils.negate(photo)).to.deep.equal(video);
+  });
+
+  it('should negate "some of": enough items do not match', () => {
+    const someOf = (min: number | undefined, negate?: boolean): SomeOfSearchQuery => ({
+      type: SearchQueryTypes.SOME_OF, min,
+      list: ['a', 'b', 'c'].map(value => ({type: SearchQueryTypes.keyword, value, ...(negate && {negate})} as TextSearch))
+    });
+    for (const [min, negatedMin] of [[undefined, 3], [0, 3], [1, 3], [2, 2], [3, 1]]) {
+      expect(SearchQueryUtils.negate(someOf(min)), 'min: ' + min).to.deep.equal(someOf(negatedMin, true));
+    }
+  });
 });
 
 describe('SearchQueryDTOUtils.validateDirectoryList', () => {
@@ -366,7 +453,7 @@ describe('SearchQueryDTOUtils.directoryListToQuery', () => {
   it('should return the directory search for a single entry', () => {
     expect(SearchQueryUtils.directoryListToQuery([{type: SearchQueryTypes.directory, value: '/photos'}])).to.deep.equal({
       type: SearchQueryTypes.directory,
-      value: '/photos'
+      value: 'photos'
     } as TextSearch);
   });
 
@@ -377,8 +464,8 @@ describe('SearchQueryDTOUtils.directoryListToQuery', () => {
     ])).to.deep.equal({
       type: SearchQueryTypes.OR,
       list: [
-        {type: SearchQueryTypes.directory, value: '/photos'} as TextSearch,
-        {type: SearchQueryTypes.directory, value: './/photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
+        {type: SearchQueryTypes.directory, value: 'photos'} as TextSearch,
+        {type: SearchQueryTypes.directory, value: './photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
       ]
     } as ORSearchQuery);
   });

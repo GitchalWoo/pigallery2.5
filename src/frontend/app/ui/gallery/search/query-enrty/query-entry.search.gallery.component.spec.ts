@@ -6,6 +6,7 @@ import {GallerySearchQueryEntryComponent} from './query-entry.search.gallery.com
 import {
   type ANDSearchQuery,
   type DistanceSearch,
+  type MediaTypeSearch,
   type RangeSearch,
   type SearchQueryDTO,
   SearchQueryTypes,
@@ -34,6 +35,33 @@ describe('GallerySearchQueryEntryComponent match types', () => {
     const c = entry({type: SearchQueryTypes.orientation, landscape: true} as SearchQueryDTO);
     expect(c.MatchingTypes).toEqual(['=']);
     expect(c.SelectedMatchType).toBe('=');
+  });
+
+  it('offers no negation for media type, as it has none', async () => {
+    TestBed.configureTestingModule({
+      imports: [GallerySearchQueryEntryComponent, NgIconsModule.withIcons({ionAddOutline, ionTrashOutline})],
+    });
+    const fixture = TestBed.createComponent(GallerySearchQueryEntryComponent);
+    fixture.componentInstance.writeValue({type: SearchQueryTypes.media_type, mediaType: 'video'} as MediaTypeSearch);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.MatchingTypes).toEqual(['=']);
+    expect(fixture.componentInstance.SelectedMatchType).toBe('=');
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('select[id^="media-type-select"]')!;
+    expect(select).not.toBeNull();
+    expect(select.options[select.selectedIndex].text.trim()).toBe('Video');
+    select.selectedIndex = 0;
+    select.dispatchEvent(new Event('change'));
+    expect(fixture.componentInstance.queryEntry).toEqual({type: SearchQueryTypes.media_type, mediaType: 'photo'});
+  });
+
+  it('starts a new media type search with photos and drops the fields of the previous type', () => {
+    const c = entry({type: SearchQueryTypes.keyword, value: 'a', negate: true} as TextSearch);
+    c.onChange = vi.fn();
+    c.queryEntry.type = SearchQueryTypes.media_type;
+    c.onChangeType();
+    expect(c.queryEntry).toEqual({type: SearchQueryTypes.media_type, mediaType: 'photo'});
   });
 
   it('keeps the text match types', () => {
