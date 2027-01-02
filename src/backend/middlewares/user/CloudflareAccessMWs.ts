@@ -5,7 +5,6 @@ import {CustomHeaders} from '../../../common/CustomHeaders';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {Message} from '../../../common/entities/Message';
 import {Logger} from '../../Logger';
-import {CSRFProtection} from '../CSRFProtection';
 import {RequestSession} from '../RequestSession';
 import {AuthenticationMWs} from './AuthenticationMWs';
 import {BearerAuth} from './BearerAuth';
@@ -41,7 +40,13 @@ export class CloudflareAccessMWs {
           LOG_TAG,
           'Rejected Cloudflare Access request from IP `' + req.ip + '` (' + err.reason + ')'
         );
-        return CloudflareAccessMWs.sendRejection(req, res, err.httpStatus, err.errorCode, err.message);
+        return CloudflareAccessMWs.sendRejection(
+          req,
+          res,
+          err.httpStatus,
+          err.errorCode,
+          CloudflareAccessMWs.staticMessageForStatus(err.httpStatus)
+        );
       }
       Logger.error(LOG_TAG, 'Unexpected error during Cloudflare Access enforcement:', err);
       return CloudflareAccessMWs.sendRejection(
@@ -229,7 +234,8 @@ export class CloudflareAccessMWs {
         method: 'cloudflare',
         session: req.session.context!,
       });
-      CSRFProtection.rotateToken(req, res, () => { /* synchronous token rotation */ });
+      // Clearing csrfSecret forces PublicRouter.addTPl or GET /user/me to issue a freshly rotated CSRF token.
+      delete req.session.csrfSecret;
       return next();
     }
 
@@ -307,6 +313,17 @@ export class CloudflareAccessMWs {
     return !CloudflareAccessMWs.isStaticFrontendAsset(req);
   }
 
+  private static staticMessageForStatus(httpStatus: 401 | 403 | 503): string {
+    switch (httpStatus) {
+      case 401:
+        return 'Cloudflare Access authentication required';
+      case 403:
+        return 'Your Cloudflare Access account is not linked to a PiGallery user';
+      case 503:
+        return 'Cloudflare Access verification is temporarily unavailable';
+    }
+  }
+
   private static sendRejection(
     req: Request,
     res: Response,
@@ -320,6 +337,7 @@ export class CloudflareAccessMWs {
       res.json(new Message<null>(new ErrorDTO(errorCode, message), null));
       return;
     }
-    res.type('text/plain; charset=utf-8').send(message);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end(message);
   }
 }

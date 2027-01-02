@@ -6,7 +6,6 @@ import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 
 export class CSRFProtection {
   private static readonly TOKEN_BYTE_LENGTH = 32;
-  private static readonly issuedResponses = new WeakSet<Response>();
 
   /**
    * Generates or reuses a CSRF secret stored in the session, and sets a non-HttpOnly
@@ -17,24 +16,21 @@ export class CSRFProtection {
       if (!req.session.csrfSecret) {
         req.session.csrfSecret = crypto.randomBytes(CSRFProtection.TOKEN_BYTE_LENGTH).toString('hex');
       }
-      if (!CSRFProtection.issuedResponses.has(res)) {
-        CSRFProtection.issuedResponses.add(res);
-        // Check if secure cookie should be used
-        const isSecure = req.secure || req.protocol === 'https';
-        res.cookie(CookieNames.csrfToken, req.session.csrfSecret, {
-          path: '/',
-          httpOnly: false, // Must be readable by client JavaScript
-          sameSite: 'lax',
-          secure: isSecure
-        });
-      }
+
+      // Check if secure cookie should be used
+      const isSecure = req.secure || req.protocol === 'https';
+      res.cookie(CookieNames.csrfToken, req.session.csrfSecret, {
+        path: '/',
+        httpOnly: false, // Must be readable by client JavaScript
+        sameSite: 'lax',
+        secure: isSecure
+      });
     }
     return next();
   }
 
   public static rotateToken(req: Request, res: Response, next: NextFunction): void {
     delete req.session.csrfSecret;
-    CSRFProtection.issuedResponses.delete(res);
     CSRFProtection.issueToken(req, res, next);
   }
 

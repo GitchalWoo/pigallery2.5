@@ -20,6 +20,7 @@ import {ConfigClassOptions} from 'typeconfig/src/decorators/class/IConfigClass';
 import {ServerConfig} from '../common/config/private/PrivateConfig';
 import {HTTPSecurity} from './middlewares/HTTPSecurity';
 import {CSRFProtection} from './middlewares/CSRFProtection';
+import {RateLimiter} from './middlewares/RateLimiter';
 import {CloudflareAccessMWs} from './middlewares/user/CloudflareAccessMWs';
 
 import {SignedCookieSession} from './middlewares/SignedCookieSession';
@@ -130,7 +131,7 @@ export class Server {
       next();
     });
     await ObjectManagers.getInstance().init();
-    this.app.use(CloudflareAccessMWs.enforce);
+    this.app.use(RateLimiter.generalLimiter, CloudflareAccessMWs.enforce);
     this.app.use(ExtensionManager.EXTENSION_API_PATH, CSRFProtection.validateToken, (req, res, next) => {
       const manager = ObjectManagers.getInstance().ExtensionManager;
       if (manager) {
