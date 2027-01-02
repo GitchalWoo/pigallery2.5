@@ -13,6 +13,7 @@ import {SharingEntity} from '../model/database/enitites/SharingEntity';
 import type {UserEntity} from '../model/database/enitites/UserEntity';
 import {Config} from '../../common/config/private/Config';
 import {RequestSession} from './RequestSession';
+import {ServerTimeEntry, ServerTimingMWs} from './ServerTimingMWs';
 
 const forcedDebug = process.env['NODE_ENV'] === 'debug';
 
@@ -36,7 +37,19 @@ export class RenderingMWs {
       return next();
     }
 
-    return RenderingMWs.renderMessage(res, req.resultPipe);
+    if (!ServerTimingMWs.isEnabled()) {
+      return RenderingMWs.renderMessage(res, req.resultPipe);
+    }
+
+    // the same as res.json(), but measures how long it takes to create the JSON
+    const entry = new ServerTimeEntry('create JSON');
+    entry.start();
+    const body = JSON.stringify(new Message<unknown>(null, req.resultPipe));
+    entry.end();
+    entry.name += ` (${Math.round(Buffer.byteLength(body) / 1000)} kB)`; // before compression
+    req.timing = {...req.timing, '4.json': entry};
+    ServerTimingMWs.setHeader(req, res);
+    res.type('json').send(body);
   }
 
   public static renderSessionUser(

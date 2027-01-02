@@ -99,7 +99,7 @@ export class TimelineMWs {
         req.session.context!,
         options
       );
-      ThumbnailGeneratorMWs.addThumbnailInfoToMedia(page.media);
+      await ThumbnailGeneratorMWs.addThumbnailInfoToMedia(page.media);
       req.resultPipe = page;
       return next();
     } catch (error) {
