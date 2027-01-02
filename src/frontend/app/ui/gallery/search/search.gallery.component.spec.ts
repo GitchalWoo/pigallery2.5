@@ -70,7 +70,20 @@ describe('GallerySearchComponent - Enter key of phone keyboards (#1214)', () => 
     expect(buttons.map((b) => b.getAttribute('type'))).toEqual(['submit', 'button']);
   });
 
+  it('should not navigate when submitting an empty search or only empty brackets', async () => {
+    for (const text of ['', '   ', '()', '() or ()']) {
+      fixture.componentInstance.rawSearchText.set(text);
+      fixture.componentInstance.validateRawSearchText();
+      const form = (fixture.nativeElement as HTMLElement).querySelector('form.navbar-form');
+      form!.dispatchEvent(new Event('submit', {cancelable: true}));
+      await render();
+    }
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('should search and close the dialog when the dialog form is submitted', async () => {
+    fixture.componentInstance.rawSearchText.set('cat');
+    fixture.componentInstance.validateRawSearchText();
     const modalTrigger = (fixture.nativeElement as HTMLElement).querySelectorAll('form.navbar-form button')[1] as HTMLButtonElement;
     modalTrigger.click();
     await render();

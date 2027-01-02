@@ -10,7 +10,7 @@ import {
   NavigationLinkConfig,
   NavigationLinkTypes
 } from '../../../../../src/common/config/public/ClientConfig';
-import {SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
+import {SearchListQuery, SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
 import {TestHelper} from '../../../../TestHelper';
 import {NotificationManager} from '../../../../../src/backend/model/NotifocationManager';
 import {NotificationDTO} from '../../../../../src/common/entities/NotificationDTO';
@@ -200,6 +200,51 @@ describe('ConfigDiagnostics', () => {
       ConfigDiagnostics.warnDirectorySearchInMediaLists(configWith(emptyQuery, emptyQuery));
       ConfigDiagnostics.warnDirectorySearchInMediaLists(configWith(validQuery, {type: SearchQueryTypes.directory, value: ' '} as TextSearch));
       expect(NotificationManager.notifications).to.deep.equal([]);
+    });
+  });
+
+  describe('testUsersConfig', () => {
+    let origAllow: SearchQueryDTO;
+    let origBlock: SearchQueryDTO;
+
+    beforeEach(() => {
+      origAllow = Config.Users.allowQuery;
+      origBlock = Config.Users.blockQuery;
+    });
+
+    afterEach(() => {
+      Config.Users.allowQuery = origAllow;
+      Config.Users.blockQuery = origBlock;
+    });
+
+    const empty = {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+    const or = (...list: SearchQueryDTO[]): SearchListQuery => ({type: SearchQueryTypes.OR, list});
+
+    it('should accept the default, an empty and a valid allow and block query', async () => {
+      await ConfigDiagnostics.testUsersConfig(Config);
+      for (const key of ['allowQuery', 'blockQuery'] as const) {
+        for (const q of [empty, validQuery, or(validQuery, {type: SearchQueryTypes.keyword, value: 'dog'} as TextSearch)]) {
+          Config.Users[key] = q;
+          await ConfigDiagnostics.testUsersConfig(Config);
+        }
+      }
+    });
+
+    it('should refuse an allow or block query with empty brackets', async () => {
+      for (const [key, name] of [['allowQuery', 'Media allow list'], ['blockQuery', 'Media block list']] as const) {
+        for (const q of [or(), or(validQuery, empty), or(validQuery, or())]) {
+          Config.Users[key] = q;
+          let err: unknown = null;
+          try {
+            await ConfigDiagnostics.testUsersConfig(Config);
+          } catch (e) {
+            err = e;
+          }
+          expect(err, key + JSON.stringify(q)).to.be.instanceOf(Error);
+          expect((err as Error).message, key + JSON.stringify(q)).to.contain(name);
+        }
+        Config.Users[key] = empty;
+      }
     });
   });
 

@@ -1,4 +1,4 @@
-import {Component, forwardRef, input, output, ChangeDetectionStrategy} from '@angular/core';
+import {Component, forwardRef, input, model, output, ChangeDetectionStrategy} from '@angular/core';
 import {type SearchQueryDTO, SearchQueryTypes, type TextSearch,} from '../../../../../../common/entities/SearchQueryDTO';
 import { type ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, type Validator, FormsModule } from '@angular/forms';
 import {SearchQueryParserService} from '../search-query-parser.service';
@@ -41,7 +41,8 @@ export class GallerySearchQueryBuilderComponent
   readonly placeholder = input($localize`Search`);
   // the label of the Enter key of phone keyboards; only fields where Enter searches set it to 'search'
   readonly enterKeyHint = input<'search' | undefined>(undefined);
-  public rawSearchText = '';
+  // Two-way, so the search field that opens the builder shares its text: the query alone has no empty brackets
+  public readonly rawSearchText = model('');
 
   constructor(private searchQueryParserService: SearchQueryParserService) {
   }
@@ -60,7 +61,7 @@ export class GallerySearchQueryBuilderComponent
 
     try {
       const newDTO = this.searchQueryParserService.parse(
-          this.rawSearchText
+          this.rawSearchText()
       );
       if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryDTO, newDTO)) {
         return;
@@ -89,22 +90,24 @@ export class GallerySearchQueryBuilderComponent
   public onTouched(): void {
   }
 
-  public writeValue(obj: SearchQueryDTO): void {
+  public writeValue(obj: SearchQueryDTO | null): void {
+    if (!obj) {
+      return; // Angular writes null before the first value
+    }
     try {
       // do not trigger change if nothing changed
-      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryDTO, obj) &&
+      if (GallerySearchQueryBuilderComponent.isSameQuery(SearchQueryUtils.removeEmptyGroups(this.searchQueryDTO), obj) &&
           GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryParserService.parse(
-              this.rawSearchText
+              this.rawSearchText()
           ), obj)) {
         return;
       }
     } catch {
       // if cant parse they are not the same
     }
-    this.searchQueryDTO = obj;
-    this.rawSearchText = this.searchQueryParserService.stringify(
-        this.searchQueryDTO
-    );
+    // a copy: the rows change it, also before they are complete
+    this.searchQueryDTO = Utils.clone(obj);
+    this.updateRawSearchText();
   }
 
   registerOnChange(fn: (_: SearchQueryDTO) => void): void {
@@ -116,18 +119,27 @@ export class GallerySearchQueryBuilderComponent
   }
 
   public onChange(): void {
+    this.updateRawSearchText();
+    this.propagateQuery();
+  }
+
+  // Keeps the typed text as long as it means the same query
+  private updateRawSearchText(): void {
     try {
-      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryParserService.parse(this.rawSearchText), this.searchQueryDTO)) {
-        this.propagateChange(this.searchQueryDTO);
+      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryParserService.parse(this.rawSearchText()), this.searchQueryDTO)) {
         return;
       }
     } catch {
       // if cant parse they are not the same
     }
-    this.rawSearchText = this.searchQueryParserService.stringify(
+    this.rawSearchText.set(this.searchQueryParserService.stringify(
         this.searchQueryDTO
-    );
-    this.propagateChange(this.searchQueryDTO);
+    ));
+  }
+
+  // The rows that are not filled yet stay in the builder, they are not a part of the query
+  private propagateQuery(): void {
+    this.propagateChange(Utils.clone(SearchQueryUtils.removeEmptyGroups(this.searchQueryDTO)));
   }
 
   private propagateChange = (_: SearchQueryDTO): void => {

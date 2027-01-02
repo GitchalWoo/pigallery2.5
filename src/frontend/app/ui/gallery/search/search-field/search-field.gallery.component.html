@@ -35,6 +35,7 @@
       <app-gallery-search-query-builder
         name="search-query-builder"
         [(ngModel)]="searchQueryDTO"
+        [(rawSearchText)]="rawSearchText"
         [placeholder]="placeholder()"
         (ngModelChange)="onQueryChange()"
         (searchSubmit)="searchSubmit.emit()">
