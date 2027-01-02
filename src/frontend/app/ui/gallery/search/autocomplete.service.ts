@@ -23,7 +23,12 @@ export class AutoCompleteService {
         (k) =>
           k !== defaultQueryKeywords.or &&
           k !== defaultQueryKeywords.and &&
+          k !== defaultQueryKeywords.orientation &&
+          k !== defaultQueryKeywords.landscape &&
           k !== defaultQueryKeywords.portrait &&
+          k !== defaultQueryKeywords.mediaType &&
+          k !== defaultQueryKeywords.photo &&
+          k !== defaultQueryKeywords.video &&
           k !== defaultQueryKeywords.kmFrom &&
           k !== defaultQueryKeywords.NSomeOf &&
           k !== defaultQueryKeywords.rating &&
@@ -42,6 +47,13 @@ export class AutoCompleteService {
 
     this.keywords.push(defaultQueryKeywords.and);
     this.keywords.push(defaultQueryKeywords.or);
+    // these have only two values, so they are suggested with the value
+    this.keywords.push(
+      defaultQueryKeywords.orientation + ':' + defaultQueryKeywords.landscape,
+      defaultQueryKeywords.orientation + ':' + defaultQueryKeywords.portrait,
+      defaultQueryKeywords.mediaType + ':' + defaultQueryKeywords.photo,
+      defaultQueryKeywords.mediaType + ':' + defaultQueryKeywords.video
+    );
     for (let i = 0; i < 5; i++) {
       this.keywords.push(
         i + '-' + defaultQueryKeywords.NSomeOf + ':( )'
@@ -110,6 +122,12 @@ export class AutoCompleteService {
 
     this.noACKeywordsMap[defaultQueryKeywords.resolution]
       = SearchQueryTypes.resolution;
+
+    this.noACKeywordsMap[defaultQueryKeywords.orientation]
+      = SearchQueryTypes.orientation;
+
+    this.noACKeywordsMap[defaultQueryKeywords.mediaType]
+      = SearchQueryTypes.media_type;
   }
 
   public autoComplete(text: {

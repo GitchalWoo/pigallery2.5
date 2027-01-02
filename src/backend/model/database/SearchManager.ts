@@ -3,6 +3,7 @@ import {AutoCompleteItem} from '../../../common/entities/AutoCompleteItem';
 import {SearchResultDTO} from '../../../common/entities/SearchResultDTO';
 import {SQLConnection} from './SQLConnection';
 import {PhotoEntity} from './enitites/PhotoEntity';
+import {VideoEntity} from './enitites/VideoEntity';
 import {DirectoryEntity} from './enitites/DirectoryEntity';
 import {MediaEntity} from './enitites/MediaEntity';
 import {PersonEntry} from './enitites/person/PersonEntry';
@@ -13,6 +14,7 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  MediaTypeSearch,
   NegatableSearchQuery,
   OrientationSearch,
   ORSearchQuery,
@@ -815,6 +817,23 @@ export class SearchManager {
           }
           return q;
         });
+
+      case SearchQueryTypes.media_type: {
+        if (directoryOnly) {
+          throw new Error('not supported in directoryOnly mode');
+        }
+        const mediaType = (query as MediaTypeSearch).mediaType;
+        if (mediaType !== 'photo' && mediaType !== 'video') {
+          throw new Error('Invalid search query: unknown media type: ' + String(mediaType));
+        }
+        return new Brackets((q): unknown => {
+          const textParam: Record<string, unknown> = {};
+          // the discriminator column of the media table: TypeORM stores the entity class name
+          textParam['mediaType' + queryId] = mediaType === 'video' ? VideoEntity.name : PhotoEntity.name;
+          q.where(`media.type = :mediaType${queryId}`, textParam);
+          return q;
+        });
+      }
 
       case SearchQueryTypes.date_pattern: {
         if (directoryOnly) {

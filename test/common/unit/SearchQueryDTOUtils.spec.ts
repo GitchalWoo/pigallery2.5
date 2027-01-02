@@ -4,6 +4,7 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DirectorySearch,
+  MediaTypeSearch,
   ORSearchQuery,
   SearchQueryDTO,
   SearchQueryTypes,
@@ -265,6 +266,19 @@ describe('SearchQueryDTOUtils.urlify', () => {
     expect(SearchQueryUtils.urlify(q)).to.equal('{"t":1,"l":[{"t":105,"v":"bob"},{"t":104,"v":"k"}]}');
   });
 
+  it('should shorten a media type search', () => {
+    const q: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'video'};
+    assertValid(q);
+    expect(SearchQueryUtils.urlify(q)).to.equal('{"t":52,"ty":"video"}');
+    expect(SearchQueryUtils.parseURLifiedQuery(SearchQueryUtils.urlify(q))).to.deep.equal(q);
+    expect(SearchQueryUtils.isKnownQuery(q)).to.equal(true);
+  });
+
+  it('should refuse an unknown media type', () => {
+    const q = {type: SearchQueryTypes.media_type, mediaType: 'audio'} as unknown as MediaTypeSearch;
+    expect(() => SearchQueryUtils.validateSearchQuery(q)).to.throw('not valid');
+  });
+
   it('should use shortened JSON for complex/ambiguous queries if necessary', () => {
     // A query that might be hard for the parser to perfectly round-trip if it has weird text
     const q: TextSearch = {type: SearchQueryTypes.any_text, value: 'after:2020', negate: false};
@@ -323,6 +337,13 @@ describe('SearchQueryDTOUtils.negate', () => {
   it('should negate a date pattern (e.g. in a block list)', () => {
     const q: DatePatternSearch = {type: SearchQueryTypes.date_pattern, daysLength: 0, frequency: DatePatternFrequency.every_year};
     expect(SearchQueryUtils.negate(q)).to.deep.equal({...q, negate: true});
+  });
+
+  it('should negate a media type by flipping it', () => {
+    const video: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'video'};
+    const photo: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'photo'};
+    expect(SearchQueryUtils.negate(video)).to.deep.equal(photo);
+    expect(SearchQueryUtils.negate(photo)).to.deep.equal(video);
   });
 });
 
