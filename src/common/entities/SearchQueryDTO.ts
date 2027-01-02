@@ -163,9 +163,10 @@ export interface ResolutionSearch extends RangeSearch {
 }
 
 
-export interface OrientationSearch {
+export interface OrientationSearch extends NegatableSearchQuery {
   type: SearchQueryTypes.orientation;
   landscape: boolean;
+  negate?: boolean; // only set by SearchQueryUtils.negate, it has no text form
 }
 
 export interface MediaTypeSearch {
