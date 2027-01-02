@@ -146,6 +146,10 @@ export class FrameComponent {
     return typeof this.user()?.id === 'number';
   }
 
+  get isCloudflareLogout(): boolean {
+    return this.user()?.externalAuth === true && Config.Users.cloudflareAccess?.logoutRedirect === true;
+  }
+
   login(): void {
     this.navigation.toLogin(this.router.url).catch(console.error);
   }

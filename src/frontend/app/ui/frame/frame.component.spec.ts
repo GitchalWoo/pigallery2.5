@@ -126,4 +126,31 @@ describe('FrameComponent navbar', () => {
       Config.Users.authenticationRequired = original;
     }
   });
+
+  it('labels the logout button for Cloudflare Access only when signed in externally with redirect enabled', async () => {
+    const originalRedirect = Config.Users.cloudflareAccess.logoutRedirect;
+    try {
+      Config.Users.cloudflareAccess.logoutRedirect = true;
+      const session = signal<{id: number | undefined; role: UserRoles; externalAuth?: boolean}>({
+        id: 1,
+        role: UserRoles.Admin,
+        externalAuth: true,
+      });
+      const fixture = render(session);
+      const toggle = fixture.nativeElement.querySelector('#button-frame-menu') as HTMLButtonElement;
+      toggle.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const menu = document.querySelector('#dropdown-frame-menu');
+      expect(menu!.textContent).toContain('Sign out of Cloudflare Access');
+
+      session.set({id: 1, role: UserRoles.Admin, externalAuth: false});
+      fixture.detectChanges();
+      expect(menu!.textContent).not.toContain('Sign out of Cloudflare Access');
+      expect(menu!.textContent).toContain('Logout');
+    } finally {
+      Config.Users.cloudflareAccess.logoutRedirect = originalRedirect;
+    }
+  });
 });

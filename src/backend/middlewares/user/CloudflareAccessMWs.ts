@@ -1,3 +1,4 @@
+import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import {NextFunction, Request, Response} from 'express';
 import {Config} from '../../../common/config/private/Config';
@@ -223,6 +224,12 @@ export class CloudflareAccessMWs {
     }
 
     if (CloudflareAccessMWs.isBootstrapSafeRoute(req)) {
+      const hadDifferentSession =
+        (typeof req.session.context?.user?.id === 'number' && req.session.context.user.id !== user.id) ||
+        (req.session.externalAuth?.provider === 'cloudflare' && req.session.externalAuth.subject !== identity.subject);
+      if (hadDifferentSession) {
+        res.setHeader('Clear-Site-Data', '"cache"');
+      }
       // Bootstrap or switch the external session and rotate CSRF token.
       AuthenticationMWs.clearSession(req);
       await AuthenticationMWs.startExternalSession(req, user, {
@@ -324,6 +331,43 @@ export class CloudflareAccessMWs {
     }
   }
 
+  private static renderStaticErrorHtml(httpStatus: 401 | 403 | 503, nonce: string): string {
+    const page = httpStatus === 403
+      ? {
+        title: 'Account Not Linked',
+        heading: 'Cloudflare Access account not linked',
+        body: 'Your Cloudflare Access sign-in succeeded, but this identity is not mapped to a PiGallery account.',
+        detail: 'Ask your gallery administrator to obtain your Cloudflare Access subject (sub) from /cdn-cgi/access/get-identity and add a mapping under Users.cloudflareAccess.userMappings via local network administration or server configuration.',
+      }
+      : httpStatus === 503
+        ? {
+          title: 'Verification Temporarily Unavailable',
+          heading: 'Cloudflare Access verification unavailable',
+          body: 'PiGallery could not verify your Cloudflare Access credentials right now because signing keys are temporarily unreachable.',
+          detail: 'Please try again shortly. Local network access remains unaffected.',
+        }
+        : {
+          title: 'Authentication Required',
+          heading: 'Cloudflare Access authentication required',
+          body: 'A valid Cloudflare Access session is required to open this gallery.',
+          detail: 'Reload the page to authenticate through Cloudflare Access.',
+        };
+
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      `<title>${page.title}</title>` +
+      `<style nonce="${nonce}">` +
+      'body{font-family:system-ui,-apple-system,sans-serif;background:#121417;color:#eef1f4;margin:0;display:grid;place-items:center;min-height:100vh;padding:1.5rem;}' +
+      'main{max-width:34rem;background:#1b1f24;border:1px solid #2d333b;border-radius:12px;padding:1.75rem;line-height:1.55;}' +
+      'h1{font-size:1.25rem;margin:0 0 .75rem;}p{margin:.5rem 0;color:#c9d1d9;}' +
+      'code{background:#121417;padding:.1rem .35rem;border-radius:4px;font-size:.9em;}' +
+      '</style></head><body><main>' +
+      `<h1>${page.heading}</h1>` +
+      `<p>${page.body}</p>` +
+      `<p>${page.detail}</p>` +
+      '</main></body></html>';
+  }
+
   private static sendRejection(
     req: Request,
     res: Response,
@@ -332,12 +376,23 @@ export class CloudflareAccessMWs {
     message: string
   ): void {
     res.set('Cache-Control', 'private, no-store');
+    res.set('X-Content-Type-Options', 'nosniff');
     res.status(httpStatus);
     if (CloudflareAccessMWs.isApiPath(req.path)) {
       res.json(new Message<null>(new ErrorDTO(errorCode, message), null));
       return;
     }
+    if (req.method === 'GET') {
+      const nonce = crypto.randomBytes(24).toString('base64');
+      res.set(
+        'Content-Security-Policy',
+        `default-src 'none'; style-src 'nonce-${nonce}'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+      );
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.end(CloudflareAccessMWs.renderStaticErrorHtml(httpStatus, nonce));
+      return;
+    }
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.end(message);
+    res.end(CloudflareAccessMWs.staticMessageForStatus(httpStatus));
   }
 }

@@ -62,12 +62,15 @@ export class RenderingMWs {
       return next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'User not exists'));
     }
 
+    const isExternalAuth = req.session.externalAuth?.provider === 'cloudflare' ||
+      RequestSession.getAuthContext(req)?.method === 'cloudflare';
     const user = {
       id: req.session.context.user.id,
       name: req.session.context.user.name,
       role: req.session.context.user.role,
       usedSharingKey: req.session.context.user.usedSharingKey,
       ...(req.session.context.user.usedSharingKey ? {preventDownload: req.session.context.user.preventDownload === true} : {}),
+      ...(isExternalAuth ? {externalAuth: true} : {}),
       projectionKey: req.session.context.user.projectionKey,
     } as UserDTO;
 
@@ -120,7 +123,12 @@ export class RenderingMWs {
     res: Response,
     next: NextFunction
   ): void {
-    return RenderingMWs.sendFile(req, res, next, 'private, max-age=86400');
+    // External Cloudflare Access sessions revalidate thumbnails via ETag so direct cached URLs
+    // cannot survive an account switch in a shared browser.
+    const cacheControl = RequestSession.getAuthContext(req)?.method === 'cloudflare'
+      ? 'private, no-cache'
+      : 'private, max-age=86400';
+    return RenderingMWs.sendFile(req, res, next, cacheControl);
   }
 
   /**
