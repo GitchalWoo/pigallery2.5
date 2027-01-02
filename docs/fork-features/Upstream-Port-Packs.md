@@ -85,7 +85,7 @@ The workflow for every pack — presence check, impact report and approval, port
 | P25 | Security & access-control hardening (#1513, #1478, #1487, #1488, #1484, #1496, #1486, #1499, #1501; ported in [PR #121](https://github.com/GitchalWoo/pigallery2.5/pull/121)) | M | P22 | **Yes** (XSS, sharing isolation, sandbox, OIDC, timing) |
 | P26 | Search & allow/block list hardening + media-type search (#1438, #1485, #1489–#1495, #1497, #1498; ported in [PR #122](https://github.com/GitchalWoo/pigallery2.5/pull/122)) | M | P25 (queue order) | **Yes** (DoS, fail-closed projections, query validation) |
 | P23 | Large listings, client cache and server timing (#1466; ported in [PR #123](https://github.com/GitchalWoo/pigallery2.5/pull/123)) | M | P22 (queue order) | Preserve cache ownership and response headers |
-| P24 | Faster listing serialization (#1467) | M | P23 (measure separately) | Preserve visibility and packed data |
+| P24 | Faster listing serialization (#1467; ported in [PR #125](https://github.com/GitchalWoo/pigallery2.5/pull/125)) | M | P23 (measure separately) | Preserve visibility and packed data |
 | P27 | Performance, reliability & backend follow-ups (#1470, #1473, #1427, selective #1506/#1433/#1503, #1507, `4853fe59`, `7307125f`) | M | P23, P24 | Keep FI3 atomic writes, SMTP timeouts, log containment |
 | P28 | Media metadata, face thumbnails & indexing folder (#1483, `b3455649`, #1346, #1509) | M–L | P27 (queue order) | **Schema step 48 → 49** (`PersonJunctionTable.hasThumbnail`); `SafePath` on `IndexingJob` |
 | P29 | Frontend display polish: DPR thumbnails, lightbox preload, folder tiles (#1216, #1512, #1517) | S–M | — | Preserve Prism styling & fork lightbox |
@@ -509,7 +509,7 @@ Branch `port/upstream-p29-frontend-polish`. Independent of P23–P28.
 
 ## 5. Finishing
 
-As of 2027-01-02, P19, P22 ([PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)), P25 ([PR #121](https://github.com/GitchalWoo/pigallery2.5/pull/121)), P26 ([PR #122](https://github.com/GitchalWoo/pigallery2.5/pull/122)), and P23 ([PR #123](https://github.com/GitchalWoo/pigallery2.5/pull/123)) are done. The queued order is **P24** (listing serialization), **P27** (performance/reliability), **P28** (media metadata & face thumbnails), and **P29** (frontend display polish). P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474`, `#1475`, `#1477`), and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
+As of 2027-01-02, P19, P22 ([PR #117](https://github.com/GitchalWoo/pigallery2.5/pull/117)), P25 ([PR #121](https://github.com/GitchalWoo/pigallery2.5/pull/121)), P26 ([PR #122](https://github.com/GitchalWoo/pigallery2.5/pull/122)), P23 ([PR #123](https://github.com/GitchalWoo/pigallery2.5/pull/123)), and P24 ([PR #125](https://github.com/GitchalWoo/pigallery2.5/pull/125)) are done. The queued order is **P27** (performance/reliability), **P28** (media metadata & face thumbnails), and **P29** (frontend display polish). P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474`, `#1475`, `#1477`), and the extension series remain deferred. See the [combined priority order](Fork-Packs.md#maintenance-priorities) for the fork work around these ports.
 
 After the final queued pack:
 - The ledger's **Planned** queue is empty, and **Deferred** contains only items the user deferred.
