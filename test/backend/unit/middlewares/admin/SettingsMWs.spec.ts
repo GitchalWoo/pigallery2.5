@@ -133,6 +133,117 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
     }
   });
 
+  it('prevents Admin from mapping or hijacking Cloudflare Access settings for a Developer user', async () => {
+    const dev = await ObjectManagers.getInstance().UserManager.createUser({
+      name: 'dev_owner',
+      password: 'dev-password',
+      role: UserRoles.Developer,
+    });
+    const regularAdmin = await ObjectManagers.getInstance().UserManager.createUser({
+      name: 'regular_admin',
+      password: 'admin-password',
+      role: UserRoles.Admin,
+    });
+
+    const runUpdate = (req: any): Promise<ErrorDTO | undefined> =>
+      new Promise<ErrorDTO | undefined>((resolve) => {
+        SettingsMWs.updateSettings(req, null!, (err?: unknown) => resolve(err as ErrorDTO | undefined)).catch(resolve as any);
+      });
+
+    // 1. Admin cannot add a mapping targeting a Developer (by userId or username)
+    const adminAddDevReq: any = {
+      session: {context: {user: {role: UserRoles.Admin}}},
+      body: {
+        settingsPath: 'Users',
+        settings: {
+          cloudflareAccess: {
+            enabled: true,
+            teamDomain: 'https://myteam.cloudflareaccess.com',
+            audTag: 'aud-1',
+            externalHostname: 'photos.example.com',
+            tunnelPeerIps: ['10.89.0.15'],
+            userMappings: [{subject: 'cf-dev-sub', userId: dev.id, username: dev.name}],
+          },
+        },
+      },
+    };
+    let error = await runUpdate(adminAddDevReq);
+    expect(error?.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+    expect(error?.message?.toString()).to.include('above your own');
+
+    // 2. Developer CAN save the mapping and trust settings
+    const devSaveReq: any = {
+      session: {context: {user: {role: UserRoles.Developer}}},
+      body: adminAddDevReq.body,
+    };
+    error = await runUpdate(devSaveReq);
+    expect(error).to.be.undefined;
+
+    // 3. While a Developer is mapped, Admin CANNOT change trust settings (e.g. teamDomain or tunnelPeerIps)
+    const adminTamperTrustReq: any = {
+      session: {context: {user: {role: UserRoles.Admin}}},
+      body: {
+        settingsPath: 'Users',
+        settings: {
+          cloudflareAccess: {
+            enabled: true,
+            teamDomain: 'https://attacker.cloudflareaccess.com',
+            audTag: 'aud-1',
+            externalHostname: 'photos.example.com',
+            tunnelPeerIps: ['10.89.0.15'],
+            userMappings: [{subject: 'cf-dev-sub', userId: dev.id, username: dev.name}],
+          },
+        },
+      },
+    };
+    error = await runUpdate(adminTamperTrustReq);
+    expect(error?.code).to.equal(ErrorCodes.SETTINGS_ERROR);
+    expect(error?.message?.toString()).to.include('above your own');
+
+    // 4. Admin CAN still add a mapping for a user at or below Admin role when trust settings are unchanged
+    const adminAddSelfReq: any = {
+      session: {context: {user: {role: UserRoles.Admin}}},
+      body: {
+        settingsPath: 'Users',
+        settings: {
+          cloudflareAccess: {
+            enabled: true,
+            teamDomain: 'https://myteam.cloudflareaccess.com',
+            audTag: 'aud-1',
+            externalHostname: 'photos.example.com',
+            tunnelPeerIps: ['10.89.0.15'],
+            userMappings: [
+              {subject: 'cf-dev-sub', userId: dev.id, username: dev.name},
+              {subject: 'cf-admin-sub', userId: regularAdmin.id, username: regularAdmin.name},
+            ],
+          },
+        },
+      },
+    };
+    error = await runUpdate(adminAddSelfReq);
+    expect(error).to.be.undefined;
+
+    // Clean up Cloudflare Access config so later tests start disabled
+    const resetReq: any = {
+      session: {context: {user: {role: UserRoles.Developer}}},
+      body: {
+        settingsPath: 'Users',
+        settings: {
+          cloudflareAccess: {
+            enabled: false,
+            teamDomain: '',
+            audTag: '',
+            externalHostname: '',
+            tunnelPeerIps: [],
+            userMappings: [],
+          },
+        },
+      },
+    };
+    error = await runUpdate(resetReq);
+    expect(error).to.be.undefined;
+  });
+
   describe('config.json protection', () => {
     let configPath: string;
     let savedFile: string | null;

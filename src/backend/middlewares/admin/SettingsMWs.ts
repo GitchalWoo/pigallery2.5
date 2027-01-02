@@ -8,6 +8,8 @@ import {ExtensionConfigWrapper} from '../../model/extension/ExtensionConfigWrapp
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {isDeepStrictEqual} from 'node:util';
 import {RequestSession} from '../RequestSession';
+import {ServerUserCloudflareAccessConfig} from '../../../common/config/private/PrivateConfig';
+import {CloudflareAccessAuthService} from '../user/CloudflareAccessAuthService';
 
 interface RoleState {
   type?: unknown;
@@ -58,6 +60,13 @@ export class SettingsMWs {
         if (!isDeepStrictEqual(protectedAccounts(original.Users.enforcedUsers), protectedAccounts(transformer.Users.enforcedUsers))) {
           throw new Error('Cannot change enforced users above your own role.');
         }
+        await SettingsMWs.checkCloudflareAccessChanges(
+          original.Users.cloudflareAccess,
+          transformer.Users.cloudflareAccess,
+          original.Users.enforcedUsers,
+          transformer.Users.enforcedUsers,
+          ownRole
+        );
       }
       // only updating explicitly set config (not saving config set by the diagnostics)
       (original as unknown as Record<string, unknown>)[settingsPath] = settings;
@@ -65,6 +74,10 @@ export class SettingsMWs {
       (Config as unknown as Record<string, unknown>)[settingsPath] = settings;
       await original.save();
       await ConfigDiagnostics.runDiagnostics();
+      if (settingsPath === 'Users') {
+        CloudflareAccessAuthService.reset();
+        ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
+      }
       // restart all schedule timers. In case they have changed
       ObjectManagers.getInstance().JobManager.runSchedules();
     //  Logger.info(LOG_TAG, 'new config:');
@@ -78,6 +91,80 @@ export class SettingsMWs {
     }
   }
 
+
+  /**
+   * Prevents privilege escalation through Cloudflare Access settings:
+   * - Nobody may add, change, or remove mappings referencing a user above their own role.
+   * - Nobody may change Cloudflare trust settings while any mapped user has a role above their own.
+   */
+  private static async checkCloudflareAccessChanges(
+    current: ServerUserCloudflareAccessConfig,
+    updated: ServerUserCloudflareAccessConfig,
+    currentEnforced: { name: string; role: UserRoles }[],
+    updatedEnforced: { name: string; role: UserRoles }[],
+    ownRole: UserRoles
+  ): Promise<void> {
+    const serialize = (cfg: ServerUserCloudflareAccessConfig) => ({
+      enabled: cfg.enabled,
+      logoutRedirect: cfg.logoutRedirect,
+      teamDomain: cfg.teamDomain,
+      audTag: cfg.audTag,
+      externalHostname: cfg.externalHostname,
+      tunnelPeerIps: [...(cfg.tunnelPeerIps ?? [])],
+      userMappings: (cfg.userMappings ?? []).map(m => ({
+        subject: m.subject,
+        userId: m.userId,
+        username: m.username,
+      })),
+    });
+    const cur = serialize(current);
+    const next = serialize(updated);
+    if (isDeepStrictEqual(cur, next)) {
+      return;
+    }
+
+    const dbUsers = await ObjectManagers.getInstance().UserManager.find({});
+    const roleById = new Map<number, UserRoles>();
+    const roleByName = new Map<string, UserRoles>();
+    for (const u of dbUsers) {
+      roleById.set(u.id, u.role);
+      roleByName.set(u.name, u.role);
+    }
+    for (const e of [...(currentEnforced ?? []), ...(updatedEnforced ?? [])]) {
+      const existing = roleByName.get(e.name);
+      if (existing === undefined || e.role > existing) {
+        roleByName.set(e.name, e.role);
+      }
+    }
+
+    const isAboveOwnRole = (m: { userId: number; username: string }): boolean => {
+      const byId = roleById.get(m.userId);
+      const byName = roleByName.get(m.username);
+      return (byId !== undefined && Number(byId) > Number(ownRole)) ||
+        (byName !== undefined && Number(byName) > Number(ownRole));
+    };
+
+    const protectedMappings = (mappings: { subject: string; userId: number; username: string }[]) =>
+      mappings.filter(isAboveOwnRole)
+        .sort((a, b) => a.subject.localeCompare(b.subject));
+
+    if (!isDeepStrictEqual(protectedMappings(cur.userMappings), protectedMappings(next.userMappings))) {
+      throw new Error('Cannot change Cloudflare Access mappings for users above your own role.');
+    }
+
+    const hasProtectedExisting = cur.userMappings.some(isAboveOwnRole);
+    if (hasProtectedExisting) {
+      const trustEqual =
+        cur.enabled === next.enabled &&
+        cur.teamDomain === next.teamDomain &&
+        cur.audTag === next.audTag &&
+        cur.externalHostname === next.externalHostname &&
+        isDeepStrictEqual(cur.tunnelPeerIps, next.tunnelPeerIps);
+      if (!trustEqual) {
+        throw new Error('Cannot change Cloudflare Access trust settings while a user above your own role is mapped.');
+      }
+    }
+  }
 
   /**
    * Nobody can grant a role above their own (e.g. an Admin can't set anything to Developer).

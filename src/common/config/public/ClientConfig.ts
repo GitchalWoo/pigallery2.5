@@ -1752,6 +1752,28 @@ export class ClientUserOIDCConfig {
 }
 
 @SubConfigClass({tags: {client: true}, softReadonly: true})
+export class ClientUserCloudflareAccessConfig {
+  @ConfigProperty({
+    tags: {
+      name: $localize`Enabled`,
+      priority: ConfigPriority.advanced,
+      uiResetNeeded: {server: true},
+    }
+  })
+  enabled: boolean = false;
+
+  @ConfigProperty({
+    tags: {
+      name: $localize`Redirect on logout`,
+      priority: ConfigPriority.advanced,
+      relevant: (c: ClientUserCloudflareAccessConfig) => c.enabled,
+    },
+    description: $localize`Redirect explicit logouts from a Cloudflare Access session to /cdn-cgi/access/logout.`
+  })
+  logoutRedirect: boolean = true;
+}
+
+@SubConfigClass({tags: {client: true}, softReadonly: true})
 export class ClientUserConfig {
 
   @ConfigProperty<boolean, ClientConfig>({
@@ -1792,6 +1814,17 @@ export class ClientUserConfig {
     description: $localize`Setup SSO with external authentication apps like Authentik or Authelia`,
   })
   oidc: ClientUserOIDCConfig = new ClientUserOIDCConfig();
+
+  @ConfigProperty({
+    tags: {
+      name: $localize`Cloudflare Access`,
+      priority: ConfigPriority.advanced,
+      uiResetNeeded: {server: true},
+      uiIcon: 'ionFingerPrint',
+    },
+    description: $localize`Authenticate external requests arriving through Cloudflare Tunnel using verified Cloudflare Access JWT assertions while keeping local LAN login independent.`,
+  })
+  cloudflareAccess: ClientUserCloudflareAccessConfig = new ClientUserCloudflareAccessConfig();
 }
 
 

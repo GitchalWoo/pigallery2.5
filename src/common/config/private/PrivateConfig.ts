@@ -19,6 +19,7 @@ import {
   ClientSharingConfig,
   ClientSortingConfig,
   ClientUploadConfig,
+  ClientUserCloudflareAccessConfig,
   ClientUserConfig,
   ClientUserOIDCConfig,
   ClientVideoConfig,
@@ -448,6 +449,109 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
   strictLinkMaxRole: UserRoles = UserRoles.User;
 }
 
+@SubConfigClass({softReadonly: true})
+export class CloudflareAccessUserMappingConfig {
+  @ConfigProperty({
+    tags: {
+      name: $localize`Subject`,
+      priority: ConfigPriority.advanced,
+    },
+    description: $localize`Exact case-sensitive Cloudflare Access JWT sub claim for this identity.`
+  })
+  subject: string = '';
+
+  @ConfigProperty({
+    type: 'unsignedInt',
+    tags: {
+      name: $localize`User ID`,
+      priority: ConfigPriority.advanced,
+    },
+    description: $localize`Local PiGallery user ID. Validated together with username so deleting and recreating an account does not silently reassign access.`
+  })
+  userId: number = 0;
+
+  @ConfigProperty({
+    tags: {
+      name: $localize`Username`,
+      priority: ConfigPriority.advanced,
+    },
+    description: $localize`Local PiGallery username that must match the configured User ID.`
+  })
+  username: string = '';
+
+  constructor(subject = '', userId = 0, username = '') {
+    this.subject = subject;
+    this.userId = userId;
+    this.username = username;
+  }
+}
+
+@SubConfigClass({softReadonly: true})
+export class ServerUserCloudflareAccessConfig extends ClientUserCloudflareAccessConfig {
+  @ConfigProperty({
+    tags: {
+      name: $localize`Team domain`,
+      priority: ConfigPriority.advanced,
+      uiResetNeeded: {server: true},
+      uiOptional: true,
+      relevant: (c: ServerUserCloudflareAccessConfig) => c.enabled,
+      hint: 'https://myteam.cloudflareaccess.com',
+    },
+    description: $localize`Cloudflare Access team origin (e.g. https://myteam.cloudflareaccess.com). Keys are fetched only from /cdn-cgi/access/certs on this origin.`
+  })
+  teamDomain: string = '';
+
+  @ConfigProperty({
+    tags: {
+      name: $localize`Application Audience (AUD) tag`,
+      priority: ConfigPriority.advanced,
+      uiResetNeeded: {server: true},
+      uiOptional: true,
+      relevant: (c: ServerUserCloudflareAccessConfig) => c.enabled,
+    },
+    description: $localize`Exact Cloudflare Access Application Audience (AUD) tag for this route.`
+  })
+  audTag: string = '';
+
+  @ConfigProperty({
+    tags: {
+      name: $localize`External hostname`,
+      priority: ConfigPriority.advanced,
+      uiResetNeeded: {server: true},
+      uiOptional: true,
+      relevant: (c: ServerUserCloudflareAccessConfig) => c.enabled,
+      hint: 'photos.example.com',
+    },
+    description: $localize`Expected public hostname for requests arriving via Cloudflare Tunnel.`
+  })
+  externalHostname: string = '';
+
+  @ConfigProperty({
+    arrayType: 'string',
+    tags: {
+      name: $localize`Tunnel peer IPs`,
+      priority: ConfigPriority.advanced,
+      uiResetNeeded: {server: true},
+      uiOptional: true,
+      relevant: (c: ServerUserCloudflareAccessConfig) => c.enabled,
+    },
+    description: $localize`Exact socket peer IP addresses or CIDRs of the cloudflared connector (independent of Server.trustProxy).`
+  })
+  tunnelPeerIps: string[] = [];
+
+  @ConfigProperty({
+    arrayType: CloudflareAccessUserMappingConfig,
+    tags: {
+      name: $localize`User mappings`,
+      priority: ConfigPriority.advanced,
+      uiOptional: true,
+      relevant: (c: ServerUserCloudflareAccessConfig) => c.enabled,
+    },
+    description: $localize`Explicit bindings from Cloudflare Access JWT subject (sub) to local PiGallery user ID and username.`
+  })
+  userMappings: CloudflareAccessUserMappingConfig[] = [];
+}
+
 
 @SubConfigClass({softReadonly: true})
 export class DirectorySearchConfig implements DirectorySearch {
@@ -588,6 +692,17 @@ export class ServerUserConfig extends ClientUserConfig {
     description:  $localize`Setup SSO with external authentication apps like Authentik or Authelia`,
   })
   override oidc: ServerUserOIDCConfig = new ServerUserOIDCConfig();
+
+  @ConfigProperty({
+    tags: {
+      name: $localize`Cloudflare Access`,
+      priority: ConfigPriority.advanced,
+      uiResetNeeded: {server: true},
+      uiIcon: 'ionFingerPrint',
+    },
+    description: $localize`Authenticate external requests arriving through Cloudflare Tunnel using verified Cloudflare Access JWT assertions while keeping local LAN login independent.`,
+  })
+  override cloudflareAccess: ServerUserCloudflareAccessConfig = new ServerUserCloudflareAccessConfig();
 }
 
 

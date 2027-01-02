@@ -2,6 +2,10 @@
 import {LoginCredential} from '../../../common/entities/LoginCredential';
 import {SessionContext} from '../../model/SessionContext';
 import {DirectoryAccessTypes} from '../../model/DirectoryAccess';
+import type {
+  CloudflareAccessRequestContext,
+  CloudflareExternalAuthSession,
+} from '../user/CloudflareAccessAuthService';
 
 declare global {
   namespace Express {
@@ -10,6 +14,8 @@ declare global {
       resultPipe?: unknown;
       // set by AuthenticationMWs.authoriseDirectory
       directoryAccess?: DirectoryAccessTypes;
+      // set by CloudflareAccessMWs.enforce on tunnel requests
+      cloudflareAccess?: CloudflareAccessRequestContext;
       body?: {
         loginCredential?: LoginCredential;
       };
@@ -22,6 +28,7 @@ declare global {
         csrfSecret?: string;
         // see SessionManager.getSessionStamp
         stamp?: string | null;
+        externalAuth?: CloudflareExternalAuthSession;
         oidc?: {
           state: string;
           verifier: string;

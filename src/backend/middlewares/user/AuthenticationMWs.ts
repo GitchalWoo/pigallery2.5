@@ -20,6 +20,7 @@ import {CustomHeaders} from '../../../common/CustomHeaders';
 import {RequestSession} from '../RequestSession';
 import {BearerAuth} from './BearerAuth';
 import {PersonalAccessTokenScope} from '../../../common/entities/PersonalAccessTokenDTO';
+import type {CloudflareExternalAuthSession} from './CloudflareAccessAuthService';
 
 const LOG_TAG = 'AuthenticationMWs';
 
@@ -60,6 +61,10 @@ export class AuthenticationMWs {
     next: NextFunction
   ): Promise<void> {
     if (BearerAuth.hasBearerHeader(req)) {
+      return next();
+    }
+    if (RequestSession.getAuthContext(req)?.method === 'cloudflare') {
+      res.locals.pageUser = RequestSession.getContext(req).user;
       return next();
     }
     try {
@@ -104,6 +109,9 @@ export class AuthenticationMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
+    if (RequestSession.getAuthContext(req)?.method === 'cloudflare') {
+      return next();
+    }
     try {
       const hadAccount = typeof req.session.context?.user?.id === 'number';
       if (await AuthenticationMWs.restoreSession(req)) {
@@ -140,6 +148,9 @@ export class AuthenticationMWs {
   }
 
   private static async establishContext(req: Request): Promise<boolean> {
+    if (req.cloudflareAccess?.isTunnel) {
+      return false;
+    }
     const user = await AuthenticationMWs.getSharingUser(req).catch((): null => null);
     if (user) {
       await AuthenticationMWs.startSession(req, user);
@@ -468,7 +479,8 @@ export class AuthenticationMWs {
     try {
       const user = await ObjectManagers.getInstance().UserManager.findOne({id});
       if (user) {
-        await AuthenticationMWs.startSession(req, user, req.session.rememberMe);
+        const externalAuth = req.session.externalAuth;
+        await AuthenticationMWs.startSession(req, user, req.session.rememberMe, externalAuth);
       }
       return next();
     } catch (err) {
@@ -485,18 +497,36 @@ export class AuthenticationMWs {
     return next();
   }
 
-  private static clearSession(req: Request): void {
+  public static clearSession(req: Request): void {
     delete req.session.context;
     delete req.session.stamp;
     delete req.session.rememberMe;
     delete req.session.expires;
+    delete req.session.externalAuth;
+  }
+
+  public static async startExternalSession(
+    req: Request,
+    user: SessionUser,
+    externalAuth: CloudflareExternalAuthSession
+  ): Promise<void> {
+    await AuthenticationMWs.startSession(req, user, false, externalAuth);
+  }
+
+  public static async restoreExternalSession(req: Request): Promise<boolean> {
+    return AuthenticationMWs.restoreSession(req);
   }
 
   /**
    * Logs in the user (or sharing guest) for this session.
    * Only "remember me" sessions survive closing the browser.
    */
-  private static async startSession(req: Request, user: SessionUser, rememberMe = false): Promise<void> {
+  private static async startSession(
+    req: Request,
+    user: SessionUser,
+    rememberMe = false,
+    externalAuth?: CloudflareExternalAuthSession
+  ): Promise<void> {
     const sm = ObjectManagers.getInstance().SessionManager;
     const sessionUser = Utils.clone(user);
     delete sessionUser.password;
@@ -510,10 +540,15 @@ export class AuthenticationMWs {
     req.session.context = context;
     req.session.stamp = stamp;
     req.session.rememberMe = rememberMe;
+    if (externalAuth) {
+      req.session.externalAuth = {...externalAuth};
+    } else {
+      delete req.session.externalAuth;
+    }
     AuthenticationMWs.extendSession(req, true);
     if (req.authContext) {
       RequestSession.setAuthContext(req, {
-        method: sessionUser.usedSharingKey ? 'sharing' : 'session',
+        method: externalAuth ? 'cloudflare' : (sessionUser.usedSharingKey ? 'sharing' : 'session'),
         session: context,
       });
     }
@@ -527,6 +562,11 @@ export class AuthenticationMWs {
   private static async restoreSession(req: Request): Promise<boolean> {
     const context = req.session.context;
     if (typeof context === 'undefined') {
+      return false;
+    }
+    // Never restore an external Cloudflare Access session outside a verified Cloudflare Tunnel request.
+    if (req.session.externalAuth?.provider === 'cloudflare' && !req.cloudflareAccess?.isTunnel) {
+      AuthenticationMWs.clearSession(req);
       return false;
     }
     const requestedKey = AuthenticationMWs.getSharingKey(req);

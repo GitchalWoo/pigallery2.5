@@ -44,7 +44,7 @@ P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474` 
 | Skipped upstream changes with user-visible impact | **Port them as U packs**, one PR each. | Audit of 2026-11-28: the upstream commits up to the watermark that change `src/` and have no port trailer in the fork (148). Most are framework work covered by S1–S4 or came with fork PR #45. P15 swept the runtime hunks of only some stack PRs; #1272, #1275 and #1299 were not swept, and the translation updates were skipped as translation-only although the fork's own files lack those translations. |
 | Zoneless | **Do it** (S4). | User decision: upstream has been zoneless since #1272 (`d2a4b3b8`), so future upstream frontend ports conflict less when the fork works the same way. Supersedes the F7 evaluation that kept Zone.js. |
 | Grid size menu on the Timeline | **Add it** (UX1), right after the guardrails, reusing the existing components. Done in #84. | User request of 2026-11-29: the Timeline should offer the same grid size menu as the folder and search pages, on the right side. |
-| Optional login & gateway identity | **Do Optional login next (FI5); skip gateway header/JWT identity.** | User decision (2026-11-29): `Users.authenticationRequired = false` should mean login is optional rather than disabled, so visitors can browse with `unAuthenticatedUserRole` (e.g. `Guest`) while local/OIDC accounts (e.g. `Admin`) can still log in. No custom reverse-proxy header or gateway JWT auth path: keep security aligned with upstream. Candidate to offer upstream. |
+| Optional login & gateway identity | **Optional login done (FI5, #78); Lean Cloudflare Access SSO planned (FI7).** | User decision (2026-11-29): `Users.authenticationRequired = false` keeps login available for higher roles while visitors use `unAuthenticatedUserRole`. User decision (2027-01-02): supersede the earlier gateway-auth skip with **Lean FI7** (verified Cloudflare Access RS256 JWT via `jose`, dedicated `tunnelPeerIps` separation, config-based `(subject, userId, username)` mappings, no DB migration, and LAN login preserved). |
 | U1 and U2 together, T9 after | **One PR for U1 and U2** (one commit per pack); T9 in its own PR right after. | User decision (2026-11-29). U1 is a few lines and both are upstream ports checked the same way. T9 changes how long browsers cache frontend files (a year, `immutable`), which a revert cannot undo, so it gets its own review and CI run. |
 | Strings still English after the upstream import | **Translated in U2 by Claude (AI).** | User request (2026-11-29), replacing the earlier "no machine translation" choice for this PR. |
 | Messages missing from the `.xlf` files | **Sync the files with the code in U2.** | User decision (2026-11-29). The fork's `.xlf` files lacked 106 messages of its code (English in every language; upstream has 51 of them translated) and kept 22 unused ones. |
@@ -87,6 +87,7 @@ P20, P21 (`#1458`, `ab918f63`, `#1510`), optional UI/locale candidates (`#1474` 
 | FI4 | MySQL/MariaDB startup readiness (done, #88) | S | — | — |
 | FI5 | Optional login (`authenticationRequired = false` keeps login available) (done, #78) | S–M | — | **Yes** |
 | FI6 | [Personal access tokens for read-only access and album creation](Personal-Access-Tokens.md) (implemented) | L | FI5 | **Yes** |
+| FI7 | Cloudflare Access SSO (Lean, config-mapped, no DB migration) (in progress) | M | FI5 | **Yes** |
 | S1a | Runtime dependency catch-up (done, #89) | S | — | Mail and zip output |
 | S1b | Test and lint tooling catch-up (done, #90) | M | S1a | — |
 | S2 | Node 26 everywhere (done, #91) | S–M | S1a, S1b | Docker images |
@@ -172,6 +173,31 @@ Branch `fork/fi5-optional-login`. Candidate to offer upstream.
 - **Security**: keep signed `httpOnly` `SameSite=Lax` cookies, `CSRFProtection`, `HTTPSecurity` origin/Fetch-Metadata checks, rate limits, and fail2ban logging active on login and authenticated writes; ensure `CSRFProtection` also covers any mutating requests allowed for the unauthenticated role. No reverse-proxy header or gateway JWT auth.
 - **Frontend**: when `authenticationRequired === false` and browsing as the unauthenticated fallback, show a **Log in** entry in the menu and allow `/login`; when signed in as a real user, show the user menu / **Log out** (returning to the unauthenticated role without a login-redirect loop) and enable Users settings for Admins. Guard `ErrorInterceptor` against 401/403 logout loops.
 - **Tests & gates**: Mocha (SQLite and MariaDB) for unauthenticated fallback (`Guest` and `Admin`), local login/logout and OIDC login while `authenticationRequired === false`, CSRF/origin checks, and role enforcement; Vitest for `AuthenticationService`, `ErrorInterceptor`, and menu UI; Cypress smoke + browser check; `ng lint` with 0 errors; container verification.
+
+### FI7 — Cloudflare Access SSO (M, security, in progress)
+
+Branch `fork/fi7-cloudflare-access`. Supersedes the earlier FI5 decision to skip gateway authentication (user decision, 2027-01-02). Keeps local password login, OIDC, optional login, and PATs intact on LAN while enabling seamless zero-click external sign-in behind Cloudflare Access (GitHub, Microsoft, or any Access IdP) with zero database schema changes (avoiding collision with P28's `48 → 49` migration).
+
+**Stage FI7a — Authentication and security**
+- **Dependency**: declare existing transitive `jose` (`6.3.1`, already resolved via `openid-client`) directly in `package.json`.
+- **Configuration**: `Users.cloudflareAccess` (disabled by default): `enabled`, `teamDomain` (strict HTTPS Cloudflare Access origin), single `audTag`, `externalHostname`, dedicated `tunnelPeerIps` (independent of `Server.trustProxy`), `userMappings` (`{ subject, userId, username }` — validates both ID and username against the live DB user to prevent accidental reassignment after delete/recreate), and `logoutRedirect`.
+- **Settings privilege-escalation guard**: in `SettingsMWs.updateSettings`, prevent an `Admin` from adding/modifying `userMappings` targeting a higher role (`Developer`) or altering Cloudflare trust settings while a higher-role mapping exists; invalidate Cloudflare caches on settings save.
+- **Ingress & JWT verification (`CloudflareAccessAuthService`, `CloudflareAccessMWs`)**: mounted early in `server.ts` after `SignedCookieSession` and before `ExtensionManager` and `Router.route`.
+  - Classifies tunnel vs. LAN using `tunnelPeerIps` (normalizing IPv4-mapped IPv6), independent of `Server.trustProxy`.
+  - LAN: preserves normal login/OIDC/PAT/sharing/optional-login; rejects unexpected `Cf-Access-Jwt-Assertion` headers; discards copied external session cookies (even if Cloudflare Access is later disabled).
+  - Tunnel: exempts `GET /heartbeat`; requires `externalHostname` match; blocks mixed Bearer/PAT credentials and alternate login endpoints (`POST /user/login`, `/auth/oidc/*`, share login); validates a single `Cf-Access-Jwt-Assertion` via `jose` (RS256, exact issuer, exact `audTag`, `type === 'app'`, non-empty `sub` & `email`, service tokens rejected, JWKS rotation with rate-limited refresh and timeout); fails closed with `401` (missing/invalid/expired), `403` (unmapped/mismatched), or `503` (JWKS outage — LAN unaffected).
+- **Session, account-switch & CSRF hardening**: bootstrap or switch external sessions only on safe requests (`GET /` or `GET /pgapi/user/me`), rotate CSRF token on fresh sign-in or switch, persist external binding (`provider`, `issuer`, `subject`) in the signed session and preserve across `refreshSession()`, require a live matching external session + valid CSRF token for all writes, and reject stale requests when `PI-GALLERY2-ACCOUNT` mismatches the resolved user.
+
+**Stage FI7b — User experience and deployment**
+- Automatic external login on initial page render (`PublicRouter`) and `/user/me`, exposing only an `externalAuth` boolean to the frontend.
+- Self-contained CSP-safe HTML error page for unlinked external accounts (`403`, no local account disclosure).
+- Explicit user-initiated Cloudflare logout (`POST /user/logout` + redirect to `/cdn-cgi/access/logout` only on explicit click, never from `ErrorInterceptor` auto-logout).
+- External thumbnail and client cache isolation (`Cache-Control: private, no-cache` revalidation for external media + `Clear-Site-Data: "cache"` on explicit logout/account switch).
+- Setup documentation and real Cloudflare Tunnel deployment verification.
+
+**Explicitly excluded from v1**: database migrations, external-identity Admin UI, pairing codes, automatic account creation, email-based automatic linking, anonymous external sharing, and generic trusted-header authentication.
+
+**Tests & gates**: Mocha on SQLite and MariaDB (mocked RS256 JWKS, key rotation, JWKS outage `503`, tunnel/LAN separation, mapping validation, `SettingsMWs` privilege guard, CSRF/account-switch/stale-tab/PAT/alternate-login enforcement), Vitest, Cypress, `npm run verify`, and container verification.
 
 ---
 
