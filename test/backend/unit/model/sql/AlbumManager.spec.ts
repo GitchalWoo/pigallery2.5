@@ -2,7 +2,7 @@ import {DBTestHelper} from '../../../DBTestHelper';
 import {ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {AlbumManager} from '../../../../../src/backend/model/database/AlbumManager';
-import {SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../../src/common/entities/SearchQueryDTO';
+import {SearchQueryTypes, SomeOfSearchQuery, TextSearch, TextSearchQueryMatchTypes} from '../../../../../src/common/entities/SearchQueryDTO';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import {AlbumBaseEntity} from '../../../../../src/backend/model/database/enitites/album/AlbumBaseEntity';
 import {Utils} from '../../../../../src/common/Utils';
@@ -10,6 +10,7 @@ import {MediaDTO} from '../../../../../src/common/entities/MediaDTO';
 import {SavedSearchDTO} from '../../../../../src/common/entities/album/SavedSearchDTO';
 import {ProjectedAlbumCacheEntity} from '../../../../../src/backend/model/database/enitites/album/ProjectedAlbumCacheEntity';
 import {SessionContext} from '../../../../../src/backend/model/SessionContext';
+import {NotificationManager} from '../../../../../src/backend/model/NotifocationManager';
 
 
 const deepEqualInAnyOrder = require('deep-equal-in-any-order');
@@ -211,6 +212,26 @@ describe('AlbumManager', (sqlHelper: DBTestHelper) => {
         expect(albums[0].cache!.itemCount).to.equal(0);
         expect(albums[0].cache!.cover ?? null).to.be.null;
       }
+    });
+
+    it('should list the albums when the search of one is too large', async () => {
+      const am = new AlbumManager();
+      const query: TextSearch = {value: 'photo1', type: SearchQueryTypes.any_text};
+      await am.addSavedSearch('Too large', {
+        type: SearchQueryTypes.SOME_OF,
+        min: 4,
+        list: Array.from({length: 40}, (_, i) => ({type: SearchQueryTypes.file_name, value: 'item ' + i} as TextSearch))
+      } as SomeOfSearchQuery);
+      await am.addSavedSearch('Test Album', query);
+      NotificationManager.notifications = [];
+
+      const albums = await am.getAll(DBTestHelper.defaultSession);
+      expect(albums.map(a => a.name)).to.have.members(['Too large', 'Test Album']);
+      expect(albums.find(a => a.name === 'Test Album')!.cache!.itemCount).to.equal(1);
+      expect(NotificationManager.notifications.map(n => n.message)).to.have.length(1);
+      expect(NotificationManager.notifications[0].message).to.contain('Too large');
+      expect(JSON.stringify(NotificationManager.notifications[0].details)).to.contain('too large for the database');
+      NotificationManager.notifications = [];
     });
   });
 
