@@ -178,7 +178,6 @@ App CLI options:
   --Media-Photo-supportedFormats                                            Photo formats that are supported. Browser needs to support these formats natively. Also sharp (libvips) package should be able to convert these formats. (default: ["gif","jpeg","jpg","jpe","png","webp","svg","avif","heic","dng","arw","tiff","cr2","jxl"])
   --Media-Photo-useLanczos3                                                 if true, 'lanczos3' will used to scale photos, otherwise faster but lower quality 'nearest'. (default: true)
   --Media-Photo-quality                                                     Between 0-100. (default: 80)
-  --Media-Photo-smartSubsample                                              Use high quality chroma subsampling in webp. See: https://sharp.pixelplumbing.com/api-output#webp. (default: true)
   --Media-Photo-sharpOptions                                                Add any sharp options here. They will be added to sharp constructor as raw params. See: https://sharp.pixelplumbing.com/api-constructor/. (default: {"test":444})
   --Media-Photo-personFaceMargin                                            This ratio of the face bounding box will be added to the face as a margin. Higher number add more margin. (default: 0.7)
   --Media-Photo-animateGif                                                  Converts Gif to animated webp. (default: true)
@@ -208,7 +207,7 @@ App CLI options:
   --Search-AutoComplete-ItemsPerCategory-keyword                            Maximum number autocomplete items shown per keyword category. (default: 5)
   --Search-AutoComplete-ItemsPerCategory-title                              Maximum number autocomplete items shown per title category. (default: 3)
   --Search-AutoComplete-cacheTimeout                                        Autocomplete cache timeout.  (default: 3600000)
-  --Search-maxMediaResult                                                   Maximum number of photos and videos that are listed in one search result. (default: 10000)
+  --Search-maxMediaResult                                                   Maximum number of photos and videos that are listed in one search result. (default: 25000)
   --Search-maxDirectoryResult                                               Maximum number of directories that are listed in one search result. (default: 200)
   --Search-listDirectories                                                  Search returns also with directories, not just media. (default: false)
   --Search-listMetafiles                                                    Search also returns with metafiles from directories that contain a media file of the matched search result. (default: true)
@@ -380,7 +379,6 @@ Environmental variables:
   Media-Photo-supportedFormats                                          Photo formats that are supported. Browser needs to support these formats natively. Also sharp (libvips) package should be able to convert these formats. (default: ["gif","jpeg","jpg","jpe","png","webp","svg","avif","heic","dng","arw","tiff","cr2","jxl"])
   Media-Photo-useLanczos3                                               if true, 'lanczos3' will used to scale photos, otherwise faster but lower quality 'nearest'. (default: true)
   Media-Photo-quality                                                   Between 0-100. (default: 80)
-  Media-Photo-smartSubsample                                            Use high quality chroma subsampling in webp. See: https://sharp.pixelplumbing.com/api-output#webp. (default: true)
   Media-Photo-sharpOptions                                              Add any sharp options here. They will be added to sharp constructor as raw params. See: https://sharp.pixelplumbing.com/api-constructor/. (default: {"test":444})
   Media-Photo-personFaceMargin                                          This ratio of the face bounding box will be added to the face as a margin. Higher number add more margin. (default: 0.7)
   Media-Photo-animateGif                                                Converts Gif to animated webp. (default: true)
@@ -410,7 +408,7 @@ Environmental variables:
   Search-AutoComplete-ItemsPerCategory-keyword                          Maximum number autocomplete items shown per keyword category. (default: 5)
   Search-AutoComplete-ItemsPerCategory-title                            Maximum number autocomplete items shown per title category. (default: 3)
   Search-AutoComplete-cacheTimeout                                      Autocomplete cache timeout.  (default: 3600000)
-  Search-maxMediaResult                                                 Maximum number of photos and videos that are listed in one search result. (default: 10000)
+  Search-maxMediaResult                                                 Maximum number of photos and videos that are listed in one search result. (default: 25000)
   Search-maxDirectoryResult                                             Maximum number of directories that are listed in one search result. (default: 200)
   Search-listDirectories                                                Search returns also with directories, not just media. (default: false)
   Search-listMetafiles                                                  Search also returns with metafiles from directories that contain a media file of the matched search result. (default: true)
@@ -807,8 +805,6 @@ Environmental variables:
             "useLanczos3": true,
             "//[quality]": "Between 0-100.",
             "quality": 80,
-            "//[smartSubsample]": "Use high quality chroma subsampling in webp. See: https://sharp.pixelplumbing.com/api-output#webp.",
-            "smartSubsample": true,
             "//[sharpOptions]": "Add any sharp options here. They will be added to sharp constructor as raw params. See: https://sharp.pixelplumbing.com/api-constructor/.",
             "sharpOptions": {
                 "test": 444
@@ -889,7 +885,7 @@ Environmental variables:
             "cacheTimeout": 3600000
         },
         "//[maxMediaResult]": "Maximum number of photos and videos that are listed in one search result.",
-        "maxMediaResult": 10000,
+        "maxMediaResult": 25000,
         "//[maxDirectoryResult]": "Maximum number of directories that are listed in one search result.",
         "maxDirectoryResult": 200,
         "//[listDirectories]": "Search returns also with directories, not just media.",

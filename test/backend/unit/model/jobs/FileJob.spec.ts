@@ -47,7 +47,7 @@ describe('FileJob processing loop', () => {
     const originalError = console.error;
     console.error = () => undefined;
     try {
-      expect(await job.runStep()).to.equal(true);
+      // #1427 drains the loaded fileQueue in one step via processFileQueue()
       expect(await job.runStep()).to.equal(true);
       expect(await job.runStep()).to.equal(false);
     } finally {

@@ -727,16 +727,6 @@ export class ServerPhotoConfig extends ClientPhotoConfig {
     description: $localize`Between 0-100.`
   })
   quality = 80;
-  @ConfigProperty({
-    type: 'boolean',
-    tags:
-      {
-        name: $localize`Use chroma subsampling`,
-        priority: ConfigPriority.underTheHood
-      },
-    description: $localize`Use high quality chroma subsampling in webp. See: https://sharp.pixelplumbing.com/api-output#webp.`
-  })
-  smartSubsample = true;
 
   @ConfigProperty({
     type: 'object',
@@ -962,6 +952,11 @@ export class ServerLogConfig {
       priority: ConfigPriority.advanced,
       uiOptional: true,
       githubIssue: 519,
+    },
+    constraint: {
+      assert: (v: string) => !v || v.trim() !== '',
+      assertReason: 'Server.Log.file can\'t be only spaces. Leave it empty to only log to the console.',
+      fallBackValue: ''
     },
     description: $localize`If set, the app also writes its log to this file inside the configured DB/data folder (e.g. "logs/pigallery2.log"), e.g. for Fail2Ban. Paths outside the data folder are rejected. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.`
   })

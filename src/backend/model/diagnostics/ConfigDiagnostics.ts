@@ -549,7 +549,6 @@ export class ConfigDiagnostics {
             size: 10,
             useLanczos3: Config.Media.Photo.useLanczos3,
             quality: Config.Media.Photo.quality,
-            smartSubsample: Config.Media.Photo.smartSubsample,
           } as MediaRendererInput, true
         );
         Logger.debug(LOG_TAG, `✔️ ${ext} image formats tested successfully.`);

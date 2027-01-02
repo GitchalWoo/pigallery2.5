@@ -264,7 +264,7 @@ export class ClientSearchConfig {
       },
     description: $localize`Maximum number of photos and videos that are listed in one search result.`
   })
-  maxMediaResult: number = 10000;
+  maxMediaResult: number = 25000;
   @ConfigProperty({
     type: 'unsignedInt', tags:
       {
@@ -1405,6 +1405,7 @@ export class ClientPhotoConfig {
   thumbnailSizes: number[] = [320, 540, 1080, 2160];
 
   @ConfigProperty({
+    type: 'unsignedInt',
     volatile: true,
     description: 'Updated to match the number of CPUs. This manny thumbnail will be concurrently generated.',
   })
@@ -1412,7 +1413,7 @@ export class ClientPhotoConfig {
 
 
   @ConfigProperty({
-
+    type: 'unsignedInt',
     tags: {
       name: $localize`Concurrent photo generation limit`,
       priority: ConfigPriority.underTheHood,

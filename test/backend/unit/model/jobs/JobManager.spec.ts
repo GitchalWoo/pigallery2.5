@@ -61,6 +61,37 @@ class BrokenFileJob extends FileJob {
   }
 }
 
+// a file job that works on 3 files at once; a file is in progress until the test finishes it
+class ParallelFileJob extends FileJob {
+  readonly Name = 'Parallel file test job #1425';
+  readonly Supported = true;
+  readonly started: string[] = [];
+  readonly inProgress = new Map<string, () => void>();
+
+  constructor() {
+    super({noMetaFile: true, noVideo: true});
+  }
+
+  protected override get concurrency(): number {
+    return 3;
+  }
+
+  finishFile(name: string): void {
+    this.inProgress.get(name)!();
+    this.inProgress.delete(name);
+  }
+
+  protected async shouldProcess(): Promise<boolean> {
+    return true;
+  }
+
+  protected processFile(filePath: string): Promise<void> {
+    const name = path.basename(filePath);
+    this.started.push(name);
+    return new Promise(resolve => this.inProgress.set(name, resolve));
+  }
+}
+
 class TestJobManager extends JobManager {
   get scheduledCount(): number {
     return this.timers.length;
@@ -157,6 +188,71 @@ describe('JobManager progress and schedules', () => {
     expect(progress!.state).to.equal(JobProgressStates.finished);
     expect(fileJob.processed.sort()).to.deep.equal(['beach.jpg', 'mountain.jpg']);
     expect(progress!.logs.map(log => log.comment).join('\n')).to.match(/broken\.jpg.*Unsupported image/);
+  });
+
+  describe('file job with parallel processing (#1425)', () => {
+    let parallelFileJob: ParallelFileJob;
+
+    const waitForStarted = async (count: number): Promise<void> => {
+      await until(() => parallelFileJob.started.length >= count);
+      // give the event loop several turns to start more than expected if there were a bug
+      for (let i = 0; i < 5; i++) {
+        await yieldToJobs();
+      }
+      expect(parallelFileJob.started.length).to.equal(count);
+    };
+
+    beforeEach(async () => {
+      parallelFileJob = new ParallelFileJob();
+      JobRepository.Instance.register(parallelFileJob);
+      for (let i = 0; i < 6; i++) {
+        await writeFile(path.join(directory, i + '.jpg'), '');
+      }
+      await start();
+      await manager.run(parallelFileJob.Name, {indexedOnly: false}, true, false);
+    });
+
+    afterEach(async () => {
+      manager.stop(parallelFileJob.Name);
+      for (const resolve of parallelFileJob.inProgress.values()) {
+        resolve();
+      }
+      parallelFileJob.inProgress.clear();
+      await until(() => !parallelFileJob.InProgress);
+      delete JobRepository.Instance.availableJobs[parallelFileJob.Name];
+    });
+
+    it('should start the next file as soon as one is done, up to the limit', async () => {
+      await waitForStarted(3);
+      const slow = parallelFileJob.started[0];
+      // the slow file doesn't hold up the others
+      for (let done = 1; done <= 5; done++) {
+        parallelFileJob.finishFile([...parallelFileJob.inProgress.keys()].find(n => n !== slow)!);
+        await waitForStarted(Math.min(6, 3 + done));
+      }
+      expect([...parallelFileJob.inProgress.keys()]).to.deep.equal([slow]);
+      expect(parallelFileJob.InProgress).to.be.true;
+
+      parallelFileJob.finishFile(slow);
+      await until(() => !parallelFileJob.InProgress);
+      const progress = progressOf(parallelFileJob)!;
+      expect(progress.state).to.equal(JobProgressStates.finished);
+      expect(progress.steps).to.deep.equal({all: 6, processed: 6, skipped: 0});
+    });
+
+    it('should start no new file when stopped and end once the started ones are done', async () => {
+      await waitForStarted(3);
+      manager.stop(parallelFileJob.Name);
+      const [first, ...others] = [...parallelFileJob.inProgress.keys()];
+      parallelFileJob.finishFile(first);
+      await waitForStarted(3);
+      expect(parallelFileJob.InProgress).to.be.true;
+
+      others.forEach(n => parallelFileJob.finishFile(n));
+      await until(() => !parallelFileJob.InProgress);
+      expect(parallelFileJob.started.length).to.equal(3);
+      expect(progressOf(parallelFileJob)!.state).to.equal(JobProgressStates.canceled);
+    });
   });
 
   it('logs a failed index and continues with other folders', async () => {

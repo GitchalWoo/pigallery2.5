@@ -23,6 +23,8 @@ export class PhotoProcessing {
     return this.taskQueInstance;
   }
   private static readonly CONVERTED_EXTENSION = '.webp';
+  /** cs: smart chroma subsampling. Always on, it stays in the name to keep the already generated files valid. */
+  private static readonly CONVERTED_POSTFIX = 'cs' + PhotoProcessing.CONVERTED_EXTENSION;
   /**
    * Formats that can hold an animation, rendered animated when `Media.Photo.animateGif` is on.
    * Other multi-page formats (e.g. TIFF) render their first page.
@@ -45,7 +47,7 @@ export class PhotoProcessing {
 
     Config.Media.Photo.concurrentThumbnailGenerations = Math.max(
       1,
-      os.cpus().length - 1
+      os.availableParallelism() - 1
     );
 
     if (Config.Media.Photo.concurrentThumbnailGenerationsLimit > 0) {
@@ -144,7 +146,6 @@ export class PhotoProcessing {
       },
       useLanczos3: Config.Media.Photo.useLanczos3,
       quality: Config.Media.Photo.quality,
-      smartSubsample: Config.Media.Photo.smartSubsample,
     } as MediaRendererInput;
 
     await fsp.mkdir(ProjectPath.FacesFolder, {recursive: true});
@@ -176,8 +177,7 @@ export class PhotoProcessing {
     const animated = PhotoProcessing.isAnimated(mediaName);
     return mediaName + '_' + size + 'q' + Config.Media.Photo.quality +
       (animated ? 'anim' : '') +
-      (Config.Media.Photo.smartSubsample ? 'cs' : '') +
-      PhotoProcessing.CONVERTED_EXTENSION;
+      PhotoProcessing.CONVERTED_POSTFIX;
   }
 
   public static generatePersonThumbnailPath(
@@ -270,19 +270,7 @@ export class PhotoProcessing {
     }
 
 
-    if (Config.Media.Photo.smartSubsample) {
-      if (convertedPath.substring(
-        nextIndex,
-        nextIndex + 2
-      ) != 'cs') {
-        return false;
-      }
-      nextIndex += 2;
-    }
-
-    if (convertedPath.substring(
-      nextIndex
-    ).toLowerCase() !== path.extname(convertedPath)) {
+    if (convertedPath.substring(nextIndex) !== PhotoProcessing.CONVERTED_POSTFIX) {
       return false;
     }
 
@@ -347,7 +335,6 @@ export class PhotoProcessing {
       makeSquare,
       useLanczos3: Config.Media.Photo.useLanczos3,
       quality: Config.Media.Photo.quality,
-      smartSubsample: Config.Media.Photo.smartSubsample,
       sharpOptions: Config.Media.Photo.sharpOptions,
       animate: PhotoProcessing.isAnimated(mediaPath)
     } as MediaRendererInput;
@@ -408,7 +395,6 @@ viewBox="${svgIcon.viewBox || '0 0 512 512'}">${svgIcon.items}</svg>`, size, out
       animate: false,
       useLanczos3: Config.Media.Photo.useLanczos3,
       quality: Config.Media.Photo.quality,
-      smartSubsample: Config.Media.Photo.smartSubsample,
     } as SvgRendererInput;
 
     const outDir = path.dirname(hashedOutPath);

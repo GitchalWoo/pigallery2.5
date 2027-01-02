@@ -32,7 +32,6 @@ describe('PhotoWorker Video Rendering', () => {
       outPath,
       quality: 80,
       useLanczos3: false,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false,
     });
@@ -53,7 +52,6 @@ describe('PhotoWorker Video Rendering', () => {
       outPath,
       quality: 80,
       useLanczos3: false,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false,
     });
@@ -75,7 +73,6 @@ describe('PhotoWorker Video Rendering', () => {
       outPath,
       quality: 80,
       useLanczos3: false,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false,
     });
@@ -95,7 +92,6 @@ describe('PhotoWorker Video Rendering', () => {
         outPath,
         quality: 80,
         useLanczos3: false,
-        smartSubsample: false,
         sharpOptions: {},
         animate: false,
       });
@@ -138,7 +134,6 @@ describe('PhotoWorker Photo & RAW Rendering', () => {
       outPath,
       quality: 80,
       useLanczos3: false,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false,
     });
@@ -163,7 +158,6 @@ describe('PhotoWorker Photo & RAW Rendering', () => {
       outPath,
       quality: 80,
       useLanczos3: false,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false,
     });
@@ -188,7 +182,6 @@ describe('PhotoWorker Photo & RAW Rendering', () => {
       outPath,
       quality: 80,
       useLanczos3: false,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false,
     });
@@ -213,7 +206,6 @@ describe('PhotoWorker Photo & RAW Rendering', () => {
       outPath,
       quality: 80,
       useLanczos3: false,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false,
     }, true);
@@ -235,7 +227,6 @@ describe('PhotoWorker Photo & RAW Rendering', () => {
       outPath,
       quality: 80,
       useLanczos3: false,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false,
     });
