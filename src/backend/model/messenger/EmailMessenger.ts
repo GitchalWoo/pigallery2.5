@@ -39,20 +39,19 @@ export class EmailMessenger extends Messenger<{
 
   constructor() {
     super();
+    const smtp = Config.Messaging.Email.smtp;
     this.transporter = createTransport({
-      host: Config.Messaging.Email.smtp?.host,
-      port: Config.Messaging.Email.smtp?.port,
-      secure: Config.Messaging.Email.smtp?.secure,
-      requireTLS: Config.Messaging.Email.smtp?.requireTLS,
+      host: smtp?.host,
+      port: smtp?.port,
+      secure: smtp?.secure,
+      requireTLS: smtp?.requireTLS,
       // nodemailer waits up to 2 min to connect and 10 min on an idle socket by default;
       // a stalled SMTP server should fail the job sooner, but a slow link still has time
       connectionTimeout: EmailMessenger.CONNECTION_TIMEOUT_MS,
       greetingTimeout: EmailMessenger.GREETING_TIMEOUT_MS,
       socketTimeout: EmailMessenger.SOCKET_TIMEOUT_MS,
-      auth: {
-        user: Config.Messaging.Email.smtp?.user,
-        pass: Config.Messaging.Email.smtp?.password
-      }
+      // some servers (e.g. a local relay) need no login; nodemailer fails on empty credentials
+      auth: smtp?.user ? {user: smtp.user, pass: smtp.password} : undefined
     });
   }
 
