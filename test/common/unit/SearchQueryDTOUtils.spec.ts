@@ -387,7 +387,7 @@ describe('SearchQueryDTOUtils.directoryListToQuery', () => {
   it('should return the directory search for a single entry', () => {
     expect(SearchQueryUtils.directoryListToQuery([{type: SearchQueryTypes.directory, value: '/photos'}])).to.deep.equal({
       type: SearchQueryTypes.directory,
-      value: '/photos'
+      value: 'photos'
     } as TextSearch);
   });
 
@@ -398,8 +398,8 @@ describe('SearchQueryDTOUtils.directoryListToQuery', () => {
     ])).to.deep.equal({
       type: SearchQueryTypes.OR,
       list: [
-        {type: SearchQueryTypes.directory, value: '/photos'} as TextSearch,
-        {type: SearchQueryTypes.directory, value: './/photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
+        {type: SearchQueryTypes.directory, value: 'photos'} as TextSearch,
+        {type: SearchQueryTypes.directory, value: './photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
       ]
     } as ORSearchQuery);
   });
