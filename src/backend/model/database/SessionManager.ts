@@ -1,4 +1,5 @@
 import * as crypto from 'node:crypto';
+import {Brackets} from 'typeorm';
 import {ContextUser, SessionUser, SessionContext} from '../SessionContext';
 import {DirectoryAccess, DirectoryFilter} from '../DirectoryAccess';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
@@ -22,11 +23,15 @@ const hashProjectionKey = (value: string): string =>
 export class SessionManager {
 
   public static readonly NO_PROJECTION_KEY = hashProjectionKey('No Key');
+  // Projection of the sessions whose allow / block lists can't be used: they see an empty gallery
+  public static readonly NOTHING_PROJECTION_KEY = hashProjectionKey('Nothing');
 
   // Session stamps by user id or sharing key (see getSessionStamp), so they do not need a DB query per request.
   private stamps = new Map<string, { stamp: string | null, expires?: number, preventDownload?: boolean }>();
   private tokenContexts = new Map<number, { context: SessionContext, projectionKey: string, dayKey: string }>();
   private stampGeneration = 0;
+  // The context is built for every request: log the same problem only once
+  private loggedInvalidLists = new Set<string>();
 
   private static andQueries(...queries: (SearchQueryDTO | null | undefined)[]): SearchQueryDTO | null {
     const list = queries.filter((q): q is SearchQueryDTO => !SearchQueryUtils.isQueryEmpty(q));
@@ -124,14 +129,19 @@ export class SessionManager {
       return this.buildContext(user);
     }
     const dayKey = SessionManager.getDayKey();
-    const projectionKey = this.getProjectionKeyForUser(user);
+    let projectionKey: string | null = null;
+    try {
+      projectionKey = this.getProjectionKeyForUser(user);
+    } catch {
+      // buildContext handles invalid lists by failing closed to an empty gallery
+    }
     const cached = this.tokenContexts.get(user.id);
-    if (cached && cached.dayKey === dayKey && cached.projectionKey === projectionKey && cached.context.user.role === user.role) {
+    if (cached && projectionKey !== null && cached.dayKey === dayKey && cached.projectionKey === projectionKey && cached.context.user.role === user.role) {
       return cached.context;
     }
     const generation = this.stampGeneration;
     const context = await this.buildContext(user);
-    if (generation === this.stampGeneration) {
+    if (generation === this.stampGeneration && context.user.projectionKey !== SessionManager.NOTHING_PROJECTION_KEY) {
       this.tokenContexts.set(user.id, {context, projectionKey: context.user.projectionKey, dayKey});
     }
     return context;
@@ -198,13 +208,37 @@ export class SessionManager {
     return SearchQueryUtils.hasRelativeDate(q);
   }
 
+  /**
+   * The allow and block lists only hide folders and media, they never block the login.
+   * If they can't be used (invalid, or temporarily: the extension of a search term fails or a place can't be looked up),
+   * the session sees an empty gallery: showing everything would not be safe.
+   */
   public async buildContext(user: SessionUser): Promise<SessionContext> {
     if (ObjectManagers.isReady()) {
       // Daily cleanup of relative-date caches. A string compare unless the day changed.
       await ObjectManagers.getInstance().onDayChangeIfNeeded();
     }
-    const context = new SessionContext();
     delete user.password;
+    try {
+      return await this.buildContextFromLists(user);
+    } catch (e) {
+      const msg = 'The allow and block lists of the user ' + JSON.stringify(user.name) + ' can\'t be used, so the gallery is empty for them: '
+        + ((e as Error)?.message ?? e);
+      if (!this.loggedInvalidLists.has(msg)) {
+        this.loggedInvalidLists.add(msg);
+        Logger.error(LOG_TAG, msg);
+      }
+      const context = new SessionContext();
+      context.user = Object.assign(user, {projectionKey: SessionManager.NOTHING_PROJECTION_KEY});
+      // not built by the SearchManager: a failing extension could break that too
+      context.projectionQuery = new Brackets((q): unknown => q.where('FALSE'));
+      context.directoryAccess = new DirectoryAccess(context, {nothing: true});
+      return context;
+    }
+  }
+
+  private async buildContextFromLists(user: SessionUser): Promise<SessionContext> {
+    const context = new SessionContext();
     const finalQuery = this.getQueryForUser(user);
     user.projectionKey = this.createProjectionKey(finalQuery);
     context.user = user as ContextUser; // the projection key is set above

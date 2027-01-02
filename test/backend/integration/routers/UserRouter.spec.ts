@@ -13,7 +13,7 @@ import {RateLimiter} from '../../../../src/backend/middlewares/RateLimiter';
 import {CookieNames} from '../../../../src/common/CookieNames';
 import {CustomHeaders} from '../../../../src/common/CustomHeaders';
 import {ErrorCodes} from '../../../../src/common/entities/Error';
-import {DatabaseType} from '../../../../src/common/config/private/PrivateConfig';
+import {DatabaseType, DirectorySearchConfig} from '../../../../src/common/config/private/PrivateConfig';
 import * as chai from "chai";
 import {default as chaiHttp, request} from "chai-http";
 import {DBTestHelper} from '../../DBTestHelper';
@@ -205,6 +205,20 @@ describe('UserRouter', () => {
       albumsRes.should.have.status(200);
       const albumsCookies = (albumsRes.headers['set-cookie'] as unknown as string[]) || [];
       albumsCookies.filter(c => c.startsWith(CookieNames.session)).should.have.length(0);
+    });
+
+    it('should login with an invalid directory list, also if it is set for everyone', async () => {
+      Config.Users.authenticationRequired = true;
+      await ObjectManagers.getInstance().UserManager.createUser({name: 'boss', password: 'pass', role: UserRoles.Admin} as UserDTO);
+      Config.Users.blockDirectoryList = [new DirectorySearchConfig('')];
+      try {
+        const result = await request.execute(server.Server)
+          .post(Config.Server.apiPath + '/user/login')
+          .send({loginCredential: {username: 'boss', password: 'pass', rememberMe: false} as LoginCredential});
+        result.should.have.status(200);
+      } finally {
+        Config.Users.blockDirectoryList = [];
+      }
     });
 
   });
