@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import {ConfigDiagnostics} from '../../../../../src/backend/model/diagnostics/ConfigDiagnostics';
 import {ProjectPath} from '../../../../../src/backend/ProjectPath';
-import {DatabaseType, ServerDataBaseConfig, ServerLogConfig} from '../../../../../src/common/config/private/PrivateConfig';
+import {DatabaseType, DirectorySearchConfig, ServerDataBaseConfig, ServerLogConfig} from '../../../../../src/common/config/private/PrivateConfig';
 import {
   NavBarConfig,
   NavigationLinkConfig,
@@ -244,6 +244,79 @@ describe('ConfigDiagnostics', () => {
           expect((err as Error).message, key + JSON.stringify(q)).to.contain(name);
         }
         Config.Users[key] = empty;
+      }
+    });
+
+    it('should keep the broken global allow and block lists and notify the admins during runDiagnostics', async () => {
+      const savedNotifications = NotificationManager.notifications;
+      const savedDbType = Config.Database.type;
+      const savedDbFolder = Config.Database.dbFolder;
+      const savedTempFolder = Config.Media.tempFolder;
+      const savedPhotoFormats = [...Config.Media.Photo.supportedFormats];
+      const savedVideoEnabled = Config.Media.Video.enabled;
+      const savedGpx = Config.MetaFile.gpx;
+      const savedAlbumEnabled = Config.Album.enabled;
+      const savedSearchEnabled = Config.Search.enabled;
+      const savedFacesEnabled = Config.Faces.enabled;
+      const savedSharingEnabled = Config.Sharing.enabled;
+      const savedMapProvider = Config.Map.mapProvider;
+      const savedAllowDir = Config.Users.allowDirectoryList;
+      const savedBlockDir = Config.Users.blockDirectoryList;
+      const listNotifications = (): NotificationDTO[] =>
+        NotificationManager.notifications.filter(n => n.message.includes('allow or block lists'));
+
+      try {
+        NotificationManager.notifications = [];
+        Config.Database.type = DatabaseType.sqlite;
+        Config.Database.dbFolder = TestHelper.TMP_DIR;
+        Config.Media.tempFolder = path.join(TestHelper.TMP_DIR, 'tmp');
+        fs.mkdirSync(Config.Media.tempFolder, {recursive: true});
+        ProjectPath.reset();
+
+        const before = listNotifications().length;
+        await ConfigDiagnostics.runDiagnostics();
+        expect(listNotifications().length).to.equal(before);
+
+        const query: SearchListQuery = {type: SearchQueryTypes.OR, list: [validQuery, {type: SearchQueryTypes.AND, list: []} as SearchListQuery]};
+        for (const [key, value, name] of [
+          ['allowQuery', query, 'Media allow list'],
+          ['blockQuery', query, 'Media block list'],
+          ['allowDirectoryList', [new DirectorySearchConfig('')], 'Directory allow list'],
+          ['blockDirectoryList', [new DirectorySearchConfig('')], 'Directory block list']
+        ] as const) {
+          Config.Users.allowQuery = empty;
+          Config.Users.blockQuery = empty;
+          Config.Users.allowDirectoryList = [];
+          Config.Users.blockDirectoryList = [];
+          Object.assign(Config.Users, {[key]: value});
+          const saved = JSON.stringify(Config.Users[key]);
+          const count = listNotifications().length;
+
+          await ConfigDiagnostics.runDiagnostics();
+
+          // without the list, everyone would see everything
+          expect(JSON.stringify(Config.Users[key]), key).to.equal(saved);
+          expect(listNotifications().length, key).to.equal(count + 1);
+          expect(listNotifications().pop()!.details, key).to.contain(name);
+        }
+      } finally {
+        Config.Users.allowDirectoryList = savedAllowDir;
+        Config.Users.blockDirectoryList = savedBlockDir;
+        Config.Database.type = savedDbType;
+        Config.Database.dbFolder = savedDbFolder;
+        Config.Media.tempFolder = savedTempFolder;
+        Config.Media.Photo.supportedFormats = savedPhotoFormats;
+        SupportedFormats.init();
+        Config.Media.Video.enabled = savedVideoEnabled;
+        Config.MetaFile.gpx = savedGpx;
+        Config.Album.enabled = savedAlbumEnabled;
+        Config.Search.enabled = savedSearchEnabled;
+        Config.Faces.enabled = savedFacesEnabled;
+        Config.Sharing.enabled = savedSharingEnabled;
+        Config.Map.mapProvider = savedMapProvider;
+        ProjectPath.reset();
+        await SQLConnection.close();
+        NotificationManager.notifications = savedNotifications;
       }
     });
   });
