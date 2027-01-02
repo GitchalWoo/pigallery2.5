@@ -1405,6 +1405,7 @@ export class ClientPhotoConfig {
   thumbnailSizes: number[] = [320, 540, 1080, 2160];
 
   @ConfigProperty({
+    type: 'unsignedInt',
     volatile: true,
     description: 'Updated to match the number of CPUs. This manny thumbnail will be concurrently generated.',
   })
@@ -1412,7 +1413,7 @@ export class ClientPhotoConfig {
 
 
   @ConfigProperty({
-
+    type: 'unsignedInt',
     tags: {
       name: $localize`Concurrent photo generation limit`,
       priority: ConfigPriority.underTheHood,

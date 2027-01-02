@@ -45,7 +45,7 @@ export class PhotoProcessing {
 
     Config.Media.Photo.concurrentThumbnailGenerations = Math.max(
       1,
-      os.cpus().length - 1
+      os.availableParallelism() - 1
     );
 
     if (Config.Media.Photo.concurrentThumbnailGenerationsLimit > 0) {
