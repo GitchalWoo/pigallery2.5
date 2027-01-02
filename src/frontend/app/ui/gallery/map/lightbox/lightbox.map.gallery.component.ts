@@ -39,7 +39,6 @@ import {Subscription} from 'rxjs';
 import {MarkerFactory} from '../MarkerFactory';
 import {ionImageOutline, ionSpeedometerOutline, ionTimeOutline, ionTrailSignOutline, ionWarningOutline} from '@ng-icons/ionicons';
 import {LeafletControlLayersConfig, LeafletModule} from '@bluehalo/ngx-leaflet';
-import {LeafletResizeGuardDirective} from '../leaflet-resize-guard.directive';
 
 import {NgIconComponent} from '@ng-icons/core';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
@@ -54,7 +53,7 @@ import {QueryService} from '../../../../model/query.service';
   templateUrl: './lightbox.map.gallery.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
-    LeafletModule, LeafletResizeGuardDirective,
+    LeafletModule,
     NgIconComponent
 ]
 })

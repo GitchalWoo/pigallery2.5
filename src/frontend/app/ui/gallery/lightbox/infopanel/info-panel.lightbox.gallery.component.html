@@ -307,7 +307,7 @@
     @if (mapEnabled && mapCenter(); as mapCenter) {
       <div
         id="map"
-        leaflet appLeafletResizeGuard
+        leaflet
         [leafletOptions]="mapOptions"
         [leafletCenter]="mapCenter"
         [leafletZoom]="10"
