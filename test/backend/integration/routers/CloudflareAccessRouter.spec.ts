@@ -167,7 +167,14 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
         .set('Host', EXTERNAL_HOST)
         .set('Cf-Access-Jwt-Assertion', jwt);
       expect(pageRes.status).to.equal(403);
+      expect(pageRes.headers['content-type']).to.include('text/html');
+      expect(pageRes.headers['cache-control']).to.equal('private, no-store');
+      expect(pageRes.headers['x-content-type-options']).to.equal('nosniff');
+      expect(pageRes.headers['content-security-policy']).to.match(/^default-src 'none'; style-src 'nonce-[^']+';/);
+      expect(pageRes.text).to.include('Cloudflare Access account not linked');
+      expect(pageRes.text).to.include('/cdn-cgi/access/get-identity');
       expect(pageRes.text).to.not.include('alice');
+      expect(pageRes.text).to.not.include('bob');
     });
 
     it('returns 503 on tunnel when JWKS verification is unavailable', async () => {
@@ -250,6 +257,8 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
       expect(meRes.status).to.equal(200);
       expect(meRes.body.result.id).to.equal(aliceId);
       expect(meRes.body.result.name).to.equal('alice');
+      expect(meRes.body.result.externalAuth).to.equal(true);
+      expect(meRes.headers['clear-site-data']).to.be.undefined;
 
       const cookie = getCookieHeader(meRes);
       const csrf = RouteTestingHelper.getCsrfToken(meRes);
@@ -272,7 +281,7 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
         .set('Cookie', cookie);
       expect(writeNoCsrf.status).to.equal(403);
 
-      // Write WITH CSRF header -> succeeds
+      // Write WITH CSRF header -> succeeds and clears browser cache via Clear-Site-Data
       const writeWithCsrf = await request.execute(server.Server)
         .post(Config.Server.apiPath + '/user/logout')
         .set('Host', EXTERNAL_HOST)
@@ -280,14 +289,16 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
         .set('Cookie', cookie)
         .set(CustomHeaders.csrfToken, csrf);
       expect(writeWithCsrf.status).to.equal(200);
+      expect(writeWithCsrf.headers['clear-site-data']).to.equal('"cache"');
 
-      // Bootstrap on GET / with Microsoft subject maps to the same Alice account
+      // Bootstrap on GET / with Microsoft subject maps to the same Alice account and injects externalAuth
       const pageRes = await request.execute(server.Server)
         .get('/')
         .set('Host', EXTERNAL_HOST)
         .set('Cf-Access-Jwt-Assertion', msJwt);
       expect(pageRes.status).to.equal(200);
       expect(pageRes.text).to.include('"name":"alice"');
+      expect(pageRes.text).to.include('"externalAuth":true');
       expect(RouteTestingHelper.getCsrfToken(pageRes)).to.not.be.empty;
     });
 
@@ -322,7 +333,7 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
         .set(CustomHeaders.csrfToken, aliceCsrf);
       expect(writeDuringSwitch.status).to.equal(401);
 
-      // 4. Fresh reload / bootstrap on GET /user/me switches to Bob and rotates CSRF token
+      // 4. Fresh reload / bootstrap on GET /user/me switches to Bob, emits Clear-Site-Data, and rotates CSRF token
       const bobMe = await request.execute(server.Server)
         .get(Config.Server.apiPath + '/user/me')
         .set('Host', EXTERNAL_HOST)
@@ -331,6 +342,8 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
       expect(bobMe.status).to.equal(200);
       expect(bobMe.body.result.id).to.equal(bobId);
       expect(bobMe.body.result.name).to.equal('bob');
+      expect(bobMe.body.result.externalAuth).to.equal(true);
+      expect(bobMe.headers['clear-site-data']).to.equal('"cache"');
 
       const bobCookie = getCookieHeader(bobMe);
       const bobCsrf = RouteTestingHelper.getCsrfToken(bobMe);
@@ -361,12 +374,21 @@ DBTestHelper.describe()('CloudflareAccessRouter (FI7a)', (sqlHelper) => {
       configureLanMode();
       mockCf.outageStatus = 503;
 
-      // Local password login works normally
+      // Local password login works normally and does not mark externalAuth or emit Clear-Site-Data on logout
       const loginRes = await request.execute(server.Server)
         .post(Config.Server.apiPath + '/user/login')
         .send({loginCredential: {username: 'alice', password: 'alice-password'}});
       expect(loginRes.status).to.equal(200);
       expect(loginRes.body.result.name).to.equal('alice');
+      expect(loginRes.body.result.externalAuth).to.be.undefined;
+      const lanCookie = getCookieHeader(loginRes);
+      const lanCsrf = RouteTestingHelper.getCsrfToken(loginRes);
+      const lanLogout = await request.execute(server.Server)
+        .post(Config.Server.apiPath + '/user/logout')
+        .set('Cookie', lanCookie)
+        .set(CustomHeaders.csrfToken, lanCsrf);
+      expect(lanLogout.status).to.equal(200);
+      expect(lanLogout.headers['clear-site-data']).to.be.undefined;
 
       // Personal access token works normally on LAN
       const pat = await ObjectManagers.getInstance().PersonalAccessTokenManager.create(

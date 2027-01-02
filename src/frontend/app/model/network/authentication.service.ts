@@ -114,6 +114,10 @@ export class AuthenticationService {
     return typeof this.user()?.id === 'number';
   }
 
+  public isExternalAuth(): boolean {
+    return this.user()?.externalAuth === true;
+  }
+
   public isAuthorized(role: UserRoles): boolean {
     const user = this.user();
     return !!user && user.role >= role;
@@ -140,9 +144,28 @@ export class AuthenticationService {
   }
 
   private async endSession(reason: ErrorCodes | undefined, sessionEnded: boolean): Promise<void> {
+    const wasExternalAuth = this.isExternalAuth();
+    const explicitUserLogout = reason === undefined && !sessionEnded;
     this.loggedOutByUser = !sessionEnded;
-    await this.userService.logout();
+    try {
+      await this.userService.logout();
+    } catch (error) {
+      // On a stale external tab (e.g. after an account switch at Cloudflare Access),
+      // /user/logout may answer 401; proceed with local cleanup/reload rather than aborting.
+      if (explicitUserLogout || !wasExternalAuth) {
+        throw error;
+      }
+    }
     this.sessionEpoch.next();
+    if (wasExternalAuth) {
+      this.setUser(null);
+      if (explicitUserLogout && Config.Users.cloudflareAccess?.logoutRedirect) {
+        this.navigateExternal('/cdn-cgi/access/logout');
+      } else if (!explicitUserLogout && sessionEnded) {
+        this.reloadWindow();
+      }
+      return;
+    }
     await this.shareService.wait();
     const resumeSharing = this.shareService.isSharing() && reason !== ErrorCodes.NOT_AUTHENTICATED_SHARING;
     const publicSharing = resumeSharing ? await this.shareService.getPublicSharing() : null;
@@ -160,6 +183,14 @@ export class AuthenticationService {
     } else {
       this.setUser(null);
     }
+  }
+
+  protected navigateExternal(url: string): void {
+    window.location.assign(url);
+  }
+
+  protected reloadWindow(): void {
+    window.location.reload();
   }
 
   public async getSessionUser(): Promise<UserDTO | null> {

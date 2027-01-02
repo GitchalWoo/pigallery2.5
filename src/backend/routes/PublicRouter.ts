@@ -112,12 +112,14 @@ export class PublicRouter {
     const addTPl = (req: Request, res: Response, next: NextFunction) => {
       res.tpl = {};
       const user = res.locals.pageUser;
+      const isExternalAuth = req.session.externalAuth?.provider === 'cloudflare';
       res.tpl['user'] = user ? {
         id: user.id,
         name: user.name,
         role: user.role,
         usedSharingKey: user.usedSharingKey,
         ...(user.usedSharingKey ? {preventDownload: user.preventDownload === true} : {}),
+        ...(isExternalAuth ? {externalAuth: true} : {}),
         projectionKey: user.projectionKey,
       } satisfies UserDTO : null;
       const confCopy = Config.getClientConfig();

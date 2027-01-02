@@ -15,6 +15,7 @@ export interface UserDTO {
   role: UserRoles;
   usedSharingKey?: string;
   preventDownload?: boolean;
+  externalAuth?: boolean;
   projectionKey?: string; // allow- and blocklist projection hash. if null, no projection
   // Optional per-user query overrides
   overrideAllowBlockList?: boolean;

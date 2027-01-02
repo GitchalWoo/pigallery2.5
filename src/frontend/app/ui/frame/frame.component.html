@@ -285,9 +285,17 @@
                   }
                   @if (hasSession) {
                     <li role="menuitem">
-                      <button type="button" class="dropdown-item btn btn-link" (click)="logout()">
+                      <button
+                        type="button"
+                        class="dropdown-item btn btn-link"
+                        [attr.title]="isCloudflareLogout ? 'Signs you out of PiGallery and Cloudflare Access across all applications in this organization.' : null"
+                        (click)="logout()">
                         <ng-icon name="ionLogOutOutline"></ng-icon>
-                        <ng-container i18n>Logout</ng-container>
+                        @if (isCloudflareLogout) {
+                          <ng-container i18n>Sign out of Cloudflare Access</ng-container>
+                        } @else {
+                          <ng-container i18n>Logout</ng-container>
+                        }
                       </button>
                     </li>
                   } @else if (!authenticationRequired && user()) {

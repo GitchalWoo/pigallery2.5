@@ -209,4 +209,78 @@ describe('AuthenticationService', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  describe('Cloudflare Access external logout behavior', () => {
+    let originalRedirect: boolean;
+
+    beforeEach(() => {
+      originalRedirect = Config.Users.cloudflareAccess.logoutRedirect;
+      Config.Users.cloudflareAccess.logoutRedirect = true;
+    });
+
+    afterEach(() => {
+      Config.Users.cloudflareAccess.logoutRedirect = originalRedirect;
+      vi.unstubAllGlobals();
+    });
+
+    it('redirects to /cdn-cgi/access/logout only on explicit user logout when logoutRedirect is enabled', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      const apiLogout = vi.spyOn(userService, 'logout');
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+      const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
+
+      expect(auth.isExternalAuth()).toBe(true);
+      await auth.logout();
+
+      expect(apiLogout).toHaveBeenCalledOnce();
+      expect(navigate).toHaveBeenCalledWith('/cdn-cgi/access/logout');
+      expect(reload).not.toHaveBeenCalled();
+      expect(auth.user()).toBe(null);
+    });
+
+    it('does not redirect to /cdn-cgi/access/logout when logoutRedirect is disabled or on LAN sessions', async () => {
+      Config.Users.cloudflareAccess.logoutRedirect = false;
+      vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+
+      await auth.logout();
+      expect(navigate).not.toHaveBeenCalled();
+
+      // Normal LAN login session never triggers external redirect even if logoutRedirect is true
+      Config.Users.cloudflareAccess.logoutRedirect = true;
+      await auth.login({} as LoginCredential);
+      expect(auth.isExternalAuth()).toBe(false);
+      await auth.logout();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('never redirects to /cdn-cgi/access/logout on automatic error-driven logout, and reloads on ended external session', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      // Simulate stale tab where /user/logout returns 401 after Cloudflare account switch
+      vi.spyOn(userService, 'logout').mockRejectedValue(new Error('401 Session ended'));
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+      const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
+
+      await auth.logout(ErrorCodes.NOT_AUTHENTICATED, true);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledOnce();
+      expect(auth.user()).toBe(null);
+    });
+
+    it('does not redirect or reload on automatic 403 NOT_AUTHORISED logout', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+      const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
+
+      await auth.logout(ErrorCodes.NOT_AUTHORISED, false);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
+  });
 });
