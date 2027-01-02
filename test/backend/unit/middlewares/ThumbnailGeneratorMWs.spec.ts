@@ -160,4 +160,12 @@ describe('ThumbnailGeneratorMWs', () => {
     ]);
     expect(readFolders).to.deep.equal([path.join(ProjectPath.TranscodedFolder, 'tl-a')]);
   });
+
+  it('should not mutate Config.Media.Photo.thumbnailSizes or change client config hash', async () => {
+    Config.Media.Photo.thumbnailSizes = [320, 540, 1080, 2160];
+    const before = JSON.stringify(Config.getClientConfig());
+    await search(photos({path: './', name: 'a'}, '1.jpg', '2.jpg', '3.jpg'));
+    expect(Config.Media.Photo.thumbnailSizes).to.deep.equal([320, 540, 1080, 2160]);
+    expect(JSON.stringify(Config.getClientConfig())).to.equal(before);
+  });
 });
