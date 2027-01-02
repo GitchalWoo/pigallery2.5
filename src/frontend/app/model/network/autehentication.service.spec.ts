@@ -11,8 +11,8 @@ import {ShareService} from '../../ui/gallery/share.service';
 import {NavigationService} from '../navigation.service';
 
 class MockUserService {
-  public logout(): Promise<void> {
-    return Promise.resolve();
+  public logout(_accountId?: number): Promise<string> {
+    return Promise.resolve('ok');
   }
 
   public login(_credential: LoginCredential): Promise<UserDTO> {
@@ -208,5 +208,109 @@ describe('AuthenticationService', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  describe('Cloudflare Access external logout behavior', () => {
+    let originalRedirect: boolean;
+
+    beforeEach(() => {
+      originalRedirect = Config.Users.cloudflareAccess.logoutRedirect;
+      Config.Users.cloudflareAccess.logoutRedirect = true;
+    });
+
+    afterEach(() => {
+      Config.Users.cloudflareAccess.logoutRedirect = originalRedirect;
+      vi.unstubAllGlobals();
+    });
+
+    it('redirects to /cdn-cgi/access/logout only on confirmed explicit user logout with originating accountId', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      const apiLogout = vi.spyOn(userService, 'logout');
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+      const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
+
+      expect(auth.isExternalAuth()).toBe(true);
+      await auth.logout();
+
+      expect(apiLogout).toHaveBeenCalledWith(42);
+      expect(navigate).toHaveBeenCalledWith('/cdn-cgi/access/logout');
+      expect(reload).not.toHaveBeenCalled();
+      expect(auth.user()).toBe(null);
+    });
+
+    it('keeps user state, emits externalLogoutFailed, and does not redirect when backend logout is rejected or fails', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      let failedCount = 0;
+      auth.externalLogoutFailed.subscribe(() => { failedCount++; });
+      // NetworkService resolves globally handled 401/403 responses to undefined.
+      const apiLogout = vi.spyOn(userService, 'logout').mockResolvedValue(undefined as unknown as string);
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+
+      await auth.logout();
+
+      expect(apiLogout).toHaveBeenCalledWith(42);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(auth.user()).toEqual({id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true});
+      expect(auth.loggedOutByUser).toBe(false);
+      expect(failedCount).toBe(1);
+
+      // Network/500 rejection also triggers failure warning without clearing state or redirecting
+      apiLogout.mockRejectedValueOnce(new Error('Network error'));
+      await auth.logout();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(auth.user()).toEqual({id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true});
+      expect(failedCount).toBe(2);
+    });
+
+    it('does not redirect to /cdn-cgi/access/logout when logoutRedirect is disabled or on LAN sessions', async () => {
+      Config.Users.cloudflareAccess.logoutRedirect = false;
+      vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+
+      await auth.logout();
+      expect(navigate).not.toHaveBeenCalled();
+
+      // Normal LAN login session never triggers external redirect even if logoutRedirect is true
+      Config.Users.cloudflareAccess.logoutRedirect = true;
+      await auth.login({} as LoginCredential);
+      expect(auth.isExternalAuth()).toBe(false);
+      await auth.logout();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('never calls POST /user/logout or redirects to Cloudflare on automatic 401 external session end, and reloads cleanly', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      const apiLogout = vi.spyOn(userService, 'logout');
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+      const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
+
+      await auth.logout(ErrorCodes.NOT_AUTHENTICATED, true);
+      expect(apiLogout).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledOnce();
+      expect(auth.user()).toBe(null);
+    });
+
+    it('never calls POST /user/logout, redirects, or reloads on automatic 403 NOT_AUTHORISED logout', async () => {
+      vi.stubGlobal('ServerInject', {user: {id: 1, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
+      const auth = TestBed.inject(AuthenticationService);
+      const userService = TestBed.inject(UserService);
+      const apiLogout = vi.spyOn(userService, 'logout');
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+      const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
+
+      await auth.logout(ErrorCodes.NOT_AUTHORISED, false);
+      expect(apiLogout).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(auth.user()).toBe(null);
+    });
   });
 });

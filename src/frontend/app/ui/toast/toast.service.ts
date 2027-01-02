@@ -76,6 +76,14 @@ export class ToastService implements OnDestroy {
       }
       hadSession = hasSession;
     });
+    if (authService.externalLogoutFailed) {
+      this.subscription.add(authService.externalLogoutFailed.subscribe(() => {
+        const text = $localize`Sign out did not complete. Your PiGallery and Cloudflare Access sessions may still be active. Reload the page and try again.`;
+        if (!this.isShown(text)) {
+          this.open({type: 'warning', text, keepOnLogout: true});
+        }
+      }));
+    }
   }
 
   ngOnDestroy(): void {

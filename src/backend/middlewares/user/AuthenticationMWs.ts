@@ -493,6 +493,9 @@ export class AuthenticationMWs {
       res.status(403);
       return next(new ErrorDTO(ErrorCodes.PERMISSION_DENIED, 'Personal access token cannot log out a browser session'));
     }
+    if (req.session.externalAuth?.provider === 'cloudflare') {
+      res.setHeader('Clear-Site-Data', '"cache"');
+    }
     AuthenticationMWs.clearSession(req);
     return next();
   }

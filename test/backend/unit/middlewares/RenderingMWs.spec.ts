@@ -3,6 +3,7 @@ import {AddressInfo} from 'node:net';
 import express, {NextFunction, Request, Response} from 'express';
 import {expect} from 'chai';
 import {RenderingMWs} from '../../../../src/backend/middlewares/RenderingMWs';
+import {RequestSession} from '../../../../src/backend/middlewares/RequestSession';
 import {ErrorCodes, ErrorDTO} from '../../../../src/common/entities/Error';
 import {NotificationManager} from '../../../../src/backend/model/NotifocationManager';
 
@@ -194,6 +195,10 @@ describe('RenderingMWs', () => {
         next();
       };
       app.get('/thumbnail', pipe(existing), RenderingMWs.renderFile);
+      app.get('/thumbnail-cloudflare', (req: Request, _res: Response, next: NextFunction) => {
+        RequestSession.setAuthContext(req, {method: 'cloudflare', session: {} as any});
+        next();
+      }, pipe(existing), RenderingMWs.renderFile);
       app.get('/person', pipe(existing), RenderingMWs.renderFileNoCache);
       app.get('/preset', (_req: Request, res: Response, next: NextFunction) => {
         res.setHeader('Cache-Control', 'private, no-store');
@@ -217,6 +222,13 @@ describe('RenderingMWs', () => {
       const res = await fetch(base + '/thumbnail');
       expect(res.status).to.equal(200);
       expect(res.headers.get('cache-control')).to.equal('private, max-age=86400');
+    });
+
+    it('revalidates thumbnails via private, no-cache for Cloudflare Access sessions', async () => {
+      const res = await fetch(base + '/thumbnail-cloudflare');
+      expect(res.status).to.equal(200);
+      expect(res.headers.get('cache-control')).to.equal('private, no-cache');
+      expect(res.headers.get('etag')).to.be.a('string');
     });
 
     it('revalidates files that can change under the same URL', async () => {

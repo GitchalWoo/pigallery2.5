@@ -9095,6 +9095,30 @@
         </context-group>
         <target>No personal access tokens.</target>
       </trans-unit>
+      <trans-unit id="8934820624787312501" datatype="html">
+        <source>Sign out of Cloudflare Access</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
+          <context context-type="linenumber">295</context>
+        </context-group>
+        <target>Sign out of Cloudflare Access</target>
+      </trans-unit>
+      <trans-unit id="8903231263520040490" datatype="html">
+        <source>Signs you out of PiGallery and Cloudflare Access across all applications in this organization.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.ts</context>
+          <context context-type="linenumber">154</context>
+        </context-group>
+        <target>Signs you out of PiGallery and Cloudflare Access across all applications in this organization.</target>
+      </trans-unit>
+      <trans-unit id="3223722313356286890" datatype="html">
+        <source>Sign out did not complete. Your PiGallery and Cloudflare Access sessions may still be active. Reload the page and try again.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/toast/toast.service.ts</context>
+          <context context-type="linenumber">81</context>
+        </context-group>
+        <target>Sign out did not complete. Your PiGallery and Cloudflare Access sessions may still be active. Reload the page and try again.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

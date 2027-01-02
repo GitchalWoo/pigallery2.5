@@ -92,8 +92,8 @@ export class NetworkService {
       .catch(err);
   }
 
-  public postJson<T>(url: string, data = {}): Promise<T> {
-    return this.callJson('post', url, data);
+  public postJson<T>(url: string, data = {}, extraHeaders?: Record<string, string>): Promise<T> {
+    return this.callJson('post', url, data, extraHeaders);
   }
 
   public postFormData<T>(url: string, data: FormData): Observable<HttpEvent<Message<T>>> {
@@ -142,7 +142,8 @@ export class NetworkService {
   private callJson<T>(
     method: 'get' | 'post' | 'delete' | 'put',
     url: string,
-    data = {}
+    data = {},
+    extraHeaders?: Record<string, string>
   ): Promise<T> {
     const body = data;
 
@@ -192,14 +193,21 @@ export class NetworkService {
           }))
           .then(process)
           .catch(err);
-      case 'post':
+      case 'post': {
+        let headers = this.getCsrfHeaders();
+        if (extraHeaders) {
+          for (const [k, v] of Object.entries(extraHeaders)) {
+            headers = headers.set(k, v);
+          }
+        }
         return lastValueFrom(this.http
           .post<Message<T>>(this.apiBaseUrl + url, body, {
-            headers: this.getCsrfHeaders(),
+            headers,
             observe: 'response',
           }))
           .then(process)
           .catch(err);
+      }
       case 'put':
         return lastValueFrom(this.http
           .put<Message<T>>(this.apiBaseUrl + url, body, {

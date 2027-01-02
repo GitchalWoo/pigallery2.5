@@ -9,6 +9,10 @@ import {AuthenticationService} from '../authentication.service';
 import {NavigationService} from '../../navigation.service';
 import {ShareService} from '../../../ui/gallery/share.service';
 import {ToastService} from '../../../ui/toast/toast.service';
+import {NetworkService} from '../network.service';
+import {UserService} from '../user.service';
+import {LoadingBarService} from '../../loading-bar.service';
+import {VersionService} from '../../version.service';
 import {Config} from '../../../../../common/config/public/Config';
 import {CustomHeaders} from '../../../../../common/CustomHeaders';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
@@ -199,5 +203,107 @@ describe('errorInterceptor', () => {
     sent.flush({error: {code: ErrorCodes.NOT_AUTHENTICATED, message: 'ended'}}, {status: 401, statusText: 'Unauthorized'});
     expect(await request).toEqual({code: ErrorCodes.NOT_AUTHENTICATED, message: 'ended'});
     expect(logout).toHaveBeenCalledExactlyOnceWith(ErrorCodes.NOT_AUTHENTICATED, true);
+  });
+
+  describe('Cloudflare Access real-stack logout regressions', () => {
+    let originalRedirect: boolean;
+
+    beforeEach(() => {
+      originalRedirect = Config.Users.cloudflareAccess.logoutRedirect;
+      Config.Users.cloudflareAccess.logoutRedirect = true;
+    });
+
+    afterEach(() => {
+      Config.Users.cloudflareAccess.logoutRedirect = originalRedirect;
+      vi.unstubAllGlobals();
+    });
+
+    const configureRealStack = (userId: number) => {
+      vi.stubGlobal('ServerInject', {
+        user: {id: userId, name: 'alice', role: UserRoles.Admin, externalAuth: true},
+      });
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([accountInterceptor, errorInterceptor])),
+          provideHttpClientTesting(),
+          NetworkService,
+          UserService,
+          AuthenticationService,
+          VersionService,
+          ToastService,
+          {provide: LoadingBarService, useValue: {start: vi.fn(), complete: vi.fn()}},
+          {provide: NavigationService, useValue: {toError: vi.fn()}},
+          {provide: ShareService, useValue: {isSharing: () => false, onNewUser: vi.fn(), wait: () => Promise.resolve()}},
+        ],
+      });
+      const auth = TestBed.inject(AuthenticationService);
+      const toastService = TestBed.inject(ToastService);
+      const httpMock = TestBed.inject(HttpTestingController);
+      const network = TestBed.inject(NetworkService);
+      const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
+      const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
+      return {auth, toastService, httpMock, network, navigate, reload};
+    };
+
+    it('stale external tab receiving 401 reloads without posting /user/logout (cannot log out another account)', async () => {
+      const {auth, httpMock, network, navigate, reload} = configureRealStack(7);
+      const reqPromise = network.getJson('/gallery/content');
+      const req = httpMock.expectOne(Config.Server.getApiUrl('/gallery/content'));
+      expect(req.request.headers.get(CustomHeaders.account)).toBe('7');
+      req.flush(
+        {error: {code: ErrorCodes.NOT_AUTHENTICATED, message: 'Session ended'}},
+        {status: 401, statusText: 'Unauthorized'}
+      );
+      await reqPromise;
+      // Flush microtasks from errorInterceptor -> auth.logout
+      await Promise.resolve();
+      await Promise.resolve();
+
+      httpMock.expectNone(Config.Server.getApiUrl('/user/logout'));
+      httpMock.verify();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledOnce();
+      expect(auth.user()).toBe(null);
+    });
+
+    for (const [status, code] of [
+      [401, ErrorCodes.NOT_AUTHENTICATED],
+      [403, ErrorCodes.NOT_AUTHORISED],
+    ] as const) {
+      it(`explicit external logout rejected with ${status} keeps user state, shows persistent warning, and does NOT redirect to Cloudflare`, async () => {
+        const {auth, toastService, httpMock, navigate} = configureRealStack(7);
+        const logoutPromise = auth.logout();
+        const req = httpMock.expectOne(Config.Server.getApiUrl('/user/logout'));
+        expect(req.request.method).toBe('POST');
+        expect(req.request.headers.get(CustomHeaders.account)).toBe('7');
+        req.flush(
+          {error: {code, message: 'rejected'}},
+          {status, statusText: 'Rejected'}
+        );
+        await logoutPromise;
+        httpMock.verify();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(auth.user()?.id).toBe(7);
+        expect(toastService.toasts().length).toBe(1);
+        expect(toastService.toasts()[0]).toEqual(expect.objectContaining({
+          type: 'warning',
+          keepOnLogout: true,
+        }));
+        expect(toastService.toasts()[0].timeout).toBeUndefined();
+        expect(toastService.toasts()[0].text).toContain('Cloudflare Access');
+      });
+    }
+
+    it('explicit external logout sends PI-GALLERY2-ACCOUNT and redirects to /cdn-cgi/access/logout when backend returns ok', async () => {
+      const {auth, httpMock, navigate} = configureRealStack(7);
+      const logoutPromise = auth.logout();
+      const req = httpMock.expectOne(Config.Server.getApiUrl('/user/logout'));
+      expect(req.request.method).toBe('POST');
+      expect(req.request.headers.get(CustomHeaders.account)).toBe('7');
+      req.flush({error: null, result: 'ok'});
+      await logoutPromise;
+      httpMock.verify();
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/cdn-cgi/access/logout');
+    });
   });
 });

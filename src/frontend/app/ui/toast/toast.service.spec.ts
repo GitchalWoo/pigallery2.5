@@ -1,4 +1,5 @@
 import type {UserDTO} from '../../../../common/entities/UserDTO';
+import {Subject} from 'rxjs';
 import {fakeUser} from '../../../testing/fake-user';
 import {TestBed} from '@angular/core/testing';
 import {ToastService} from './toast.service';
@@ -8,6 +9,7 @@ class MockAuthenticationService {
   readonly state = fakeUser({id: 1} as UserDTO);
   readonly user = this.state.signal;
   readonly userChanges = this.state.changes;
+  readonly externalLogoutFailed = new Subject<void>();
 
   hasSession(): boolean {
     return typeof this.user()?.id === 'number';
@@ -98,5 +100,17 @@ describe('ToastService', () => {
     auth.state.next({id: 2} as UserDTO);
     auth.state.next({id: 2} as UserDTO);
     expect(service.toasts().length).toBe(1);
+  });
+
+  it('should open a single persistent warning toast when explicit Cloudflare Access logout fails', () => {
+    auth.externalLogoutFailed.next();
+    auth.externalLogoutFailed.next();
+    expect(service.toasts().length).toBe(1);
+    expect(service.toasts()[0]).toEqual(expect.objectContaining({
+      type: 'warning',
+      keepOnLogout: true,
+    }));
+    expect(service.toasts()[0].timeout).toBeUndefined();
+    expect(service.toasts()[0].text).toContain('Cloudflare Access');
   });
 });

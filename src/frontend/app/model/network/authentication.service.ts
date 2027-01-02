@@ -1,6 +1,6 @@
 import {Injectable, type Signal, signal, type WritableSignal} from '@angular/core';
 import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
-import {BehaviorSubject, type Observable} from 'rxjs';
+import {BehaviorSubject, type Observable, Subject} from 'rxjs';
 import {UserService} from './user.service';
 import {LoginCredential} from '../../../../common/entities/LoginCredential';
 import {Config} from '../../../../common/config/public/Config';
@@ -26,6 +26,8 @@ export class AuthenticationService {
    * change detection and see just the last of several changes.
    */
   public readonly userChanges: Observable<UserDTO | null>;
+  /** Emits when an explicit Cloudflare Access logout is rejected or fails so ToastService warns the user. */
+  public readonly externalLogoutFailed = new Subject<void>();
   private readonly currentUser: WritableSignal<UserDTO | null>;
   private readonly userSubject: BehaviorSubject<UserDTO | null>;
   // the user logged out (not: the session ended), so the login page does not take them back to where they were
@@ -114,6 +116,10 @@ export class AuthenticationService {
     return typeof this.user()?.id === 'number';
   }
 
+  public isExternalAuth(): boolean {
+    return this.user()?.externalAuth === true;
+  }
+
   public isAuthorized(role: UserRoles): boolean {
     const user = this.user();
     return !!user && user.role >= role;
@@ -140,7 +146,46 @@ export class AuthenticationService {
   }
 
   private async endSession(reason: ErrorCodes | undefined, sessionEnded: boolean): Promise<void> {
+    const wasExternalAuth = this.isExternalAuth();
+    const accountId = this.user()?.id;
+    const explicitUserLogout = reason === undefined && !sessionEnded;
     this.loggedOutByUser = !sessionEnded;
+
+    if (wasExternalAuth) {
+      if (!explicitUserLogout) {
+        // Never POST /user/logout from a stale external tab: another tab may already have
+        // switched Cloudflare Access to a different user, so posting would log out the new account.
+        this.sessionEpoch.next();
+        this.setUser(null);
+        if (sessionEnded) {
+          this.reloadWindow();
+        }
+        return;
+      }
+
+      // Bind explicit external logout to the originating account and require confirmed backend success
+      // ('ok') before clearing local state or triggering org-wide /cdn-cgi/access/logout. Globally
+      // handled 401/403 errors resolve to undefined in NetworkService and must NOT appear as a
+      // successful sign-out or trigger a Cloudflare redirect.
+      let result: string | undefined;
+      try {
+        result = await this.userService.logout(typeof accountId === 'number' ? accountId : undefined);
+      } catch {
+        result = undefined;
+      }
+      if (result !== 'ok') {
+        this.loggedOutByUser = false;
+        this.externalLogoutFailed.next();
+        return;
+      }
+      this.sessionEpoch.next();
+      this.setUser(null);
+      if (Config.Users.cloudflareAccess?.logoutRedirect) {
+        this.navigateExternal('/cdn-cgi/access/logout');
+      }
+      return;
+    }
+
     await this.userService.logout();
     this.sessionEpoch.next();
     await this.shareService.wait();
@@ -160,6 +205,14 @@ export class AuthenticationService {
     } else {
       this.setUser(null);
     }
+  }
+
+  protected navigateExternal(url: string): void {
+    window.location.assign(url);
+  }
+
+  protected reloadWindow(): void {
+    window.location.reload();
   }
 
   public async getSessionUser(): Promise<UserDTO | null> {

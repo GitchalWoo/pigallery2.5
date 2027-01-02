@@ -5,6 +5,7 @@ import {type UserDTO} from '../../../../common/entities/UserDTO';
 import {Config} from '../../../../common/config/public/Config';
 import {ShareService} from '../../ui/gallery/share.service';
 import {QueryParams} from '../../../../common/QueryParams';
+import {CustomHeaders} from '../../../../common/CustomHeaders';
 
 @Injectable()
 export class UserService {
@@ -14,8 +15,11 @@ export class UserService {
   ) {
   }
 
-  public async logout(): Promise<string> {
-    return this.networkService.postJson('/user/logout');
+  public async logout(accountId?: number): Promise<string> {
+    const extraHeaders = typeof accountId === 'number'
+      ? {[CustomHeaders.account]: String(accountId)}
+      : undefined;
+    return this.networkService.postJson('/user/logout', {}, extraHeaders);
   }
 
   public async login(credential: LoginCredential): Promise<UserDTO> {
