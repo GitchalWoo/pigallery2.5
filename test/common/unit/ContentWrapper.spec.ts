@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {ContentWrapper, ContentWrapperUtils} from '../../../src/common/entities/ContentWrapper';
+import {ContentWrapper, ContentWrapperUtils, PackedContentWrapper} from '../../../src/common/entities/ContentWrapper';
 import {TestHelper} from '../../TestHelper';
 import {DirectoryPathDTO, ParentDirectoryDTO} from '../../../src/common/entities/DirectoryDTO';
 import {SearchResultDTO} from '../../../src/common/entities/SearchResultDTO';
@@ -104,6 +104,195 @@ describe('ContentWrapper', () => {
 
     const cw = ContentWrapperUtils.build(null, sr);
     expect(ContentWrapperUtils.unpack(ContentWrapperUtils.pack(Utils.clone(cw)))).to.deep.equals(cleanUpCW(cw));
+  });
+
+  describe('packed format', () => {
+    const directory = {id: 5, path: './', name: 'Árvíztűrő'};
+    const directoryAltOrder = {name: 'Árvíztűrő', path: './', id: 5};
+    const photo = () => ({
+      id: 1, name: 'a.jpg', directory: {...directory}, missingThumbnails: 4,
+      metadata: {
+        size: {width: 40, height: 30}, creationDate: 2000, creationDateOffset: '+02:00', fileSize: 9,
+        rating: 5, caption: 'caption', title: 'title', keywords: ['k1', 'k2'],
+        faces: [{name: 'Person', box: {top: 1, left: 2, height: 3, width: 4}}],
+        cameraData: {ISO: 100, make: 'make', model: 'model', lens: 'lens', fStop: 2, exposure: 0.5, focalLength: 35},
+        positionData: {country: 'country', city: 'city', state: 'state', GPSData: {latitude: 47, longitude: 0}},
+        bitRate: null, duration: null, fps: null
+      }
+    });
+    // a photo with nothing but the mandatory data, like the DB returns it
+    const emptyPhoto = () => ({
+      id: 2, name: 'b.jpg', directory: {...directory},
+      metadata: {
+        size: {width: 1, height: 2}, creationDate: 0, creationDateOffset: undefined, fileSize: 0,
+        rating: 0, caption: '', title: '', keywords: [], faces: null,
+        cameraData: {ISO: null, make: null, model: null, lens: null, fStop: 0, exposure: null, focalLength: null},
+        positionData: {country: null, city: null, state: null, GPSData: {latitude: 47, longitude: 0}},
+        bitRate: null, duration: null, fps: null
+      }
+    });
+    const offsetPhoto = () => ({
+      id: 7, name: 'offset.jpg', directory: {...directory},
+      metadata: {
+        size: {width: 10, height: 20}, creationDate: 5000, creationDateOffset: '-05:30', fileSize: 12,
+        rating: null, caption: null, title: null, keywords: [], faces: [],
+        cameraData: {ISO: null, make: null, model: null, lens: null, fStop: null, exposure: null, focalLength: null},
+        positionData: {country: null, city: null, state: null, GPSData: {latitude: null, longitude: null}},
+        bitRate: null, duration: null, fps: null
+      }
+    });
+    const utcOffsetPhoto = () => ({
+      id: 8, name: 'utc.jpg', directory: {...directory},
+      metadata: {
+        size: {width: 10, height: 20}, creationDate: 6000, creationDateOffset: '+00:00', fileSize: 12
+      }
+    });
+    const video = () => ({
+      id: 3, name: 'c.MP4', directory: {...directory}, liveVideoPath: 'l.mov', liveVideoInfo: {name: 'l.mov', fps: null},
+      metadata: {
+        size: {width: 1, height: 2}, creationDate: 1000, fileSize: 3, bitRate: 7, duration: 8, fps: 25,
+        title: 'video title', caption: 'c', faces: [], cameraData: {ISO: 1}, positionData: {country: 'country'}, keywords: ['k2']
+      }
+    });
+    const emptyTitleVideo = () => ({
+      id: 9, name: 'd.mp4', directory: {...directory},
+      metadata: {
+        size: {width: 1, height: 2}, creationDate: 0, fileSize: 0, bitRate: 0, duration: 0, fps: 0,
+        title: '', caption: 'dropped', rating: 0
+      }
+    });
+
+    const packedMedia = [
+      {
+        n: 'a.jpg', t: 4, m: {
+          d: [40, 30], t: 2, o: 120, s: 9, r: 5, a: 'caption', h: 'title', k: [0, 1], f: [[1, 2, 3, 4, 0]],
+          c: {i: 100, m: 0, o: 1, l: 0, s: 2, e: 0.5, a: 35}, p: {c: 2, cy: 3, s: 4, g: [47, 0]}
+        }
+      },
+      {n: 'b.jpg', m: {d: [1, 2], t: 0, s: 0, rating: 0, caption: '', title: '', c: {fStop: 0}, p: {g: [47, 0]}}},
+      {n: 'offset.jpg', m: {d: [10, 20], t: 5, o: -330, s: 12}},
+      {n: 'utc.jpg', m: {d: [10, 20], t: 6, o: 0, s: 12}},
+      {n: 'c.MP4', l: 'l.mov', li: {name: 'l.mov'}, m: {d: [1, 2], t: 1, s: 3, bitRate: 7, duration: 8, fps: 25, h: 'video title', k: [1]}},
+      {n: 'd.mp4', m: {d: [1, 2], t: 0, s: 0, bitRate: 0, duration: 0, fps: 0, rating: 0, title: ''}}
+    ];
+    const packedMap = {
+      faces: ['Person'], keywords: ['k1', 'k2', 'country', 'city', 'state'], lens: ['lens'], camera: ['make', 'model']
+    };
+
+    it('should pack a search result and share map.directories entries regardless of key order', () => {
+      const searchQuery = {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+      const packed = ContentWrapperUtils.pack({
+        searchResult: {
+          searchQuery, resultOverflow: false, directories: [],
+          media: [photo(), emptyPhoto(), offsetPhoto(), utcOffsetPhoto(), video(), emptyTitleVideo()],
+          metaFile: [
+            {id: 4, name: 'd.gpx', directory: {...directory}},
+            {id: 10, name: 'e.gpx', directory: {...directoryAltOrder}}
+          ]
+        } as unknown as SearchResultDTO
+      });
+      expect(packed).to.deep.equal({
+        map: {...packedMap, directories: [{path: './', name: 'Árvíztűrő'}]},
+        searchResult: {
+          searchQuery, resultOverflow: false,
+          media: packedMedia.map(m => ({...m, d: 0})),
+          metaFile: [{n: 'd.gpx', d: 0}, {n: 'e.gpx', d: 0}]
+        }
+      });
+    });
+
+    it('should pack a directory while keeping contentAvailable, availableParents, and cloning cover', () => {
+      const sharedCover = photo();
+      const packed = ContentWrapperUtils.pack({
+        directory: {
+          ...directory, lastModified: 1, contentAvailable: true, availableParents: [true, false, true],
+          cache: {id: 1, valid: true, projectionKey: 'key', mediaCount: 6, oldestMedia: null},
+          media: [photo(), emptyPhoto(), offsetPhoto(), utcOffsetPhoto(), video(), emptyTitleVideo()],
+          metaFile: [{id: 4, name: 'd.gpx', directory: {...directory}}],
+          directories: [{id: 6, path: 'Árvíztűrő/', name: 'sub', media: [], parent: {}, cache: {mediaCount: 0, cover: sharedCover}}]
+        } as unknown as ParentDirectoryDTO
+      });
+      const {id: _id, ...cover} = photo();
+      expect(Utils.clone(packed)).to.deep.equal({
+        map: packedMap,
+        directory: {
+          ...directory, lastModified: 1, contentAvailable: true, availableParents: 0b1101,
+          cache: {mediaCount: 6}, media: packedMedia, metaFile: [{n: 'd.gpx'}],
+          directories: [{
+            id: 6, path: 'Árvíztűrő/', name: 'sub',
+            cache: {mediaCount: 0, cover: Utils.removeNullOrEmptyObj({...cover, directory: {path: './', name: 'Árvíztűrő'}})}
+          }]
+        }
+      });
+      // Cover is cloned before clearing cache.cover.id so the source photo object stays untouched.
+      expect(sharedCover.id).to.equal(1);
+    });
+
+    it('should omit empty text fields inside cameraData and positionData', () => {
+      const packed = ContentWrapperUtils.pack({
+        searchResult: {
+          searchQuery: {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
+          resultOverflow: false,
+          directories: [],
+          media: [{
+            id: 11, name: 'empty-text.jpg', directory: {...directory},
+            metadata: {
+              size: {width: 1, height: 2}, creationDate: 1000, fileSize: 1,
+              cameraData: {lens: '', make: '', model: ''},
+              positionData: {country: '', city: '', state: ''}
+            }
+          }],
+          metaFile: []
+        } as unknown as SearchResultDTO
+      });
+      expect(packed).to.deep.equal({
+        map: {directories: [{path: './', name: 'Árvíztűrő'}]},
+        searchResult: {
+          searchQuery: {type: SearchQueryTypes.any_text, value: ''},
+          resultOverflow: false,
+          media: [{d: 0, n: 'empty-text.jpg', m: {d: [1, 2], t: 1, s: 1}}]
+        }
+      });
+    });
+
+    it('should unpack pre-P24 cached packed fixtures equivalently to newly packed responses', () => {
+      const preP24Cached: PackedContentWrapper = {
+        map: {...packedMap, directories: [{path: './', name: 'Árvíztűrő'}]},
+        searchResult: {
+          searchQuery: {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
+          resultOverflow: false,
+          media: packedMedia.map(m => ({...Utils.clone(m), d: 0})),
+          metaFile: [{n: 'd.gpx', d: 0}, {n: 'e.gpx', d: 0}]
+        } as unknown as SearchResultDTO
+      };
+      const packedNow = ContentWrapperUtils.pack({
+        searchResult: {
+          searchQuery: {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
+          resultOverflow: false,
+          directories: [],
+          media: [photo(), emptyPhoto(), offsetPhoto(), utcOffsetPhoto(), video(), emptyTitleVideo()],
+          metaFile: [
+            {id: 4, name: 'd.gpx', directory: {...directory}},
+            {id: 10, name: 'e.gpx', directory: {...directoryAltOrder}}
+          ]
+        } as unknown as SearchResultDTO
+      });
+      const unpackedOld = ContentWrapperUtils.unpack(preP24Cached);
+      const unpackedNew = ContentWrapperUtils.unpack(packedNow);
+      expect(unpackedNew).to.deep.equal(unpackedOld);
+      expect(unpackedNew.searchResult!.media[0].metadata.title).to.equal('title');
+      expect(unpackedNew.searchResult!.media[1].metadata.title).to.equal('');
+      expect(unpackedNew.searchResult!.media[1].metadata.rating).to.equal(0);
+      expect((unpackedNew.searchResult!.media[1] as PhotoDTO).metadata.cameraData?.fStop).to.equal(0);
+      expect((unpackedNew.searchResult!.media[1] as PhotoDTO).metadata.positionData?.GPSData).to.deep.equal({latitude: 47, longitude: 0});
+      expect(unpackedNew.searchResult!.media[2].metadata.creationDateOffset).to.equal('-05:30');
+      expect(unpackedNew.searchResult!.media[3].metadata.creationDateOffset).to.equal('+00:00');
+      expect(unpackedNew.searchResult!.media[4].metadata.title).to.equal('video title');
+      expect((unpackedNew.searchResult!.media[4] as VideoDTO).metadata.fps).to.equal(25);
+      expect(unpackedNew.searchResult!.media[4].liveVideoPath).to.equal('l.mov');
+      expect(unpackedNew.searchResult!.media[5].metadata.title).to.equal('');
+      expect((unpackedNew.searchResult!.media[5] as VideoDTO).metadata.fps).to.equal(0);
+    });
   });
 
   describe('equals', () => {
