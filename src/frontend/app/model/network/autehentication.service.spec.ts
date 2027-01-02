@@ -240,10 +240,12 @@ describe('AuthenticationService', () => {
       expect(auth.user()).toBe(null);
     });
 
-    it('does not redirect to /cdn-cgi/access/logout when backend logout is rejected and swallowed by NetworkService', async () => {
+    it('keeps user state, emits externalLogoutFailed, and does not redirect when backend logout is rejected or fails', async () => {
       vi.stubGlobal('ServerInject', {user: {id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true}});
       const auth = TestBed.inject(AuthenticationService);
       const userService = TestBed.inject(UserService);
+      let failedCount = 0;
+      auth.externalLogoutFailed.subscribe(() => { failedCount++; });
       // NetworkService resolves globally handled 401/403 responses to undefined.
       const apiLogout = vi.spyOn(userService, 'logout').mockResolvedValue(undefined as unknown as string);
       const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
@@ -252,7 +254,16 @@ describe('AuthenticationService', () => {
 
       expect(apiLogout).toHaveBeenCalledWith(42);
       expect(navigate).not.toHaveBeenCalled();
-      expect(auth.user()).toBe(null);
+      expect(auth.user()).toEqual({id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true});
+      expect(auth.loggedOutByUser).toBe(false);
+      expect(failedCount).toBe(1);
+
+      // Network/500 rejection also triggers failure warning without clearing state or redirecting
+      apiLogout.mockRejectedValueOnce(new Error('Network error'));
+      await auth.logout();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(auth.user()).toEqual({id: 42, name: 'cf-user', role: UserRoles.Admin, externalAuth: true});
+      expect(failedCount).toBe(2);
     });
 
     it('does not redirect to /cdn-cgi/access/logout when logoutRedirect is disabled or on LAN sessions', async () => {

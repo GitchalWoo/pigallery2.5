@@ -230,18 +230,19 @@ describe('errorInterceptor', () => {
           UserService,
           AuthenticationService,
           VersionService,
+          ToastService,
           {provide: LoadingBarService, useValue: {start: vi.fn(), complete: vi.fn()}},
           {provide: NavigationService, useValue: {toError: vi.fn()}},
           {provide: ShareService, useValue: {isSharing: () => false, onNewUser: vi.fn(), wait: () => Promise.resolve()}},
-          {provide: ToastService, useValue: {open: vi.fn(), isShown: () => false}},
         ],
       });
       const auth = TestBed.inject(AuthenticationService);
+      const toastService = TestBed.inject(ToastService);
       const httpMock = TestBed.inject(HttpTestingController);
       const network = TestBed.inject(NetworkService);
       const navigate = vi.spyOn(auth as unknown as { navigateExternal: (url: string) => void }, 'navigateExternal').mockImplementation(() => undefined);
       const reload = vi.spyOn(auth as unknown as { reloadWindow: () => void }, 'reloadWindow').mockImplementation(() => undefined);
-      return {auth, httpMock, network, navigate, reload};
+      return {auth, toastService, httpMock, network, navigate, reload};
     };
 
     it('stale external tab receiving 401 reloads without posting /user/logout (cannot log out another account)', async () => {
@@ -269,8 +270,8 @@ describe('errorInterceptor', () => {
       [401, ErrorCodes.NOT_AUTHENTICATED],
       [403, ErrorCodes.NOT_AUTHORISED],
     ] as const) {
-      it(`explicit external logout sends PI-GALLERY2-ACCOUNT and does NOT redirect to Cloudflare when backend rejects with ${status}`, async () => {
-        const {auth, httpMock, navigate} = configureRealStack(7);
+      it(`explicit external logout rejected with ${status} keeps user state, shows persistent warning, and does NOT redirect to Cloudflare`, async () => {
+        const {auth, toastService, httpMock, navigate} = configureRealStack(7);
         const logoutPromise = auth.logout();
         const req = httpMock.expectOne(Config.Server.getApiUrl('/user/logout'));
         expect(req.request.method).toBe('POST');
@@ -282,6 +283,14 @@ describe('errorInterceptor', () => {
         await logoutPromise;
         httpMock.verify();
         expect(navigate).not.toHaveBeenCalled();
+        expect(auth.user()?.id).toBe(7);
+        expect(toastService.toasts().length).toBe(1);
+        expect(toastService.toasts()[0]).toEqual(expect.objectContaining({
+          type: 'warning',
+          keepOnLogout: true,
+        }));
+        expect(toastService.toasts()[0].timeout).toBeUndefined();
+        expect(toastService.toasts()[0].text).toContain('Cloudflare Access');
       });
     }
 

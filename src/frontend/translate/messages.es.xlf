@@ -9097,6 +9097,14 @@
         </context-group>
         <target>Cierra tu sesión en PiGallery y Cloudflare Access en todas las aplicaciones de esta organización.</target>
       </trans-unit>
+      <trans-unit id="3223722313356286890" datatype="html">
+        <source>Sign out did not complete. Your PiGallery and Cloudflare Access sessions may still be active. Reload the page and try again.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/toast/toast.service.ts</context>
+          <context context-type="linenumber">81</context>
+        </context-group>
+        <target>No se completó el cierre de sesión. Tus sesiones de PiGallery y Cloudflare Access pueden seguir activas. Recarga la página e inténtalo de nuevo.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

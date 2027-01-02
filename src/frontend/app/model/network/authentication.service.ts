@@ -1,6 +1,6 @@
 import {Injectable, type Signal, signal, type WritableSignal} from '@angular/core';
 import {type UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
-import {BehaviorSubject, type Observable} from 'rxjs';
+import {BehaviorSubject, type Observable, Subject} from 'rxjs';
 import {UserService} from './user.service';
 import {LoginCredential} from '../../../../common/entities/LoginCredential';
 import {Config} from '../../../../common/config/public/Config';
@@ -26,6 +26,8 @@ export class AuthenticationService {
    * change detection and see just the last of several changes.
    */
   public readonly userChanges: Observable<UserDTO | null>;
+  /** Emits when an explicit Cloudflare Access logout is rejected or fails so ToastService warns the user. */
+  public readonly externalLogoutFailed = new Subject<void>();
   private readonly currentUser: WritableSignal<UserDTO | null>;
   private readonly userSubject: BehaviorSubject<UserDTO | null>;
   // the user logged out (not: the session ended), so the login page does not take them back to where they were
@@ -162,12 +164,23 @@ export class AuthenticationService {
       }
 
       // Bind explicit external logout to the originating account and require confirmed backend success
-      // ('ok') before triggering org-wide /cdn-cgi/access/logout. Globally handled 401/403 errors
-      // resolve to undefined in NetworkService and must NOT trigger a Cloudflare sign-out.
-      const result = await this.userService.logout(typeof accountId === 'number' ? accountId : undefined);
+      // ('ok') before clearing local state or triggering org-wide /cdn-cgi/access/logout. Globally
+      // handled 401/403 errors resolve to undefined in NetworkService and must NOT appear as a
+      // successful sign-out or trigger a Cloudflare redirect.
+      let result: string | undefined;
+      try {
+        result = await this.userService.logout(typeof accountId === 'number' ? accountId : undefined);
+      } catch {
+        result = undefined;
+      }
+      if (result !== 'ok') {
+        this.loggedOutByUser = false;
+        this.externalLogoutFailed.next();
+        return;
+      }
       this.sessionEpoch.next();
       this.setUser(null);
-      if (result === 'ok' && Config.Users.cloudflareAccess?.logoutRedirect) {
+      if (Config.Users.cloudflareAccess?.logoutRedirect) {
         this.navigateExternal('/cdn-cgi/access/logout');
       }
       return;

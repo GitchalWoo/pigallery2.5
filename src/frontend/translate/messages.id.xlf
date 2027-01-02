@@ -9097,6 +9097,14 @@
         </context-group>
         <target>Mengeluarkan Anda dari PiGallery dan Cloudflare Access di semua aplikasi dalam organisasi ini.</target>
       </trans-unit>
+      <trans-unit id="3223722313356286890" datatype="html">
+        <source>Sign out did not complete. Your PiGallery and Cloudflare Access sessions may still be active. Reload the page and try again.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/toast/toast.service.ts</context>
+          <context context-type="linenumber">81</context>
+        </context-group>
+        <target>Keluar tidak selesai. Sesi PiGallery dan Cloudflare Access Anda mungkin masih aktif. Muat ulang halaman dan coba lagi.</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>
